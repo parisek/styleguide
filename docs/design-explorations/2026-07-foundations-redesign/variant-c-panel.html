@@ -1,0 +1,836 @@
+<title>Tailwind Base — Brand Foundations</title>
+<style>
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-400.woff2') format('woff2');
+		font-weight: 400;
+		font-style: normal;
+		font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-500.woff2') format('woff2');
+		font-weight: 500;
+		font-style: normal;
+		font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-600.woff2') format('woff2');
+		font-weight: 600;
+		font-style: normal;
+		font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-700.woff2') format('woff2');
+		font-weight: 700;
+		font-style: normal;
+		font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-800.woff2') format('woff2');
+		font-weight: 800;
+		font-style: normal;
+		font-display: swap;
+	}
+
+	:root {
+		--bg: #0C0C0D;
+		--panel: #19191E;
+		--panel-raised: #1F1F26;
+		--border: #30303A;
+		--border-soft: #232329;
+		--text: #F0F0F3;
+		--text-dim: #9898A8;
+		--text-faint: #646476;
+		--red: #FE4942;
+		--red-strong: #FE0900;
+		--green: #4ADE80;
+		--amber: #FBBF24;
+
+		--p50: #FFEAEA; --p100: #FEDBDA; --p200: #FFB4B2; --p300: #FF928E; --p400: #FF6A65;
+		--p500: #FE4942; --p600: #FE0900; --p700: #C10600; --p800: #800300; --p900: #410200; --p950: #1F0000;
+
+		--s50: #F0F0F3; --s100: #E6E6E9; --s200: #CACAD2; --s300: #B1B1BD; --s400: #9898A8;
+		--s500: #7E7E92; --s600: #646476; --s700: #4B4B58; --s800: #30303A; --s900: #19191E; --s950: #0C0C0D;
+	}
+
+	* { box-sizing: border-box; }
+
+	html, body {
+		margin: 0;
+		padding: 0;
+		background: var(--bg);
+		color: var(--text);
+		font-family: 'Poppins', sans-serif;
+		-webkit-font-smoothing: antialiased;
+	}
+
+	body {
+		width: 1440px;
+		margin: 0 auto;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.mono {
+		font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+	}
+
+	/* ---------- topbar ---------- */
+	.topbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 14px 32px;
+		border-bottom: 1px solid var(--border-soft);
+		font-family: ui-monospace, monospace;
+		font-size: 11px;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--text-faint);
+	}
+	.topbar .dot { color: var(--green); }
+	.topbar-left { display: flex; align-items: center; gap: 10px; }
+	.topbar-right { display: flex; align-items: center; gap: 24px; }
+
+	/* ---------- hero ---------- */
+	.hero {
+		margin: 32px;
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: 4px;
+		padding: 64px 56px 56px;
+		position: relative;
+		overflow: hidden;
+	}
+	.hero::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background:
+			linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px) 0 0 / 40px 40px,
+			linear-gradient(0deg, rgba(255,255,255,0.025) 1px, transparent 1px) 0 0 / 40px 40px;
+		pointer-events: none;
+	}
+	.hero-accent-rule {
+		width: 64px;
+		height: 3px;
+		background: var(--red);
+		margin-bottom: 28px;
+		position: relative;
+	}
+	.hero-kicker {
+		font-family: ui-monospace, monospace;
+		font-size: 11px;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--red);
+		margin-bottom: 18px;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		position: relative;
+	}
+	.hero-kicker span.line { width: 24px; height: 1px; background: var(--red); display: inline-block; }
+	.hero h1 {
+		font-family: 'Poppins', sans-serif;
+		font-weight: 800;
+		font-size: 108px;
+		line-height: 0.98;
+		letter-spacing: -0.03em;
+		margin: 0 0 20px;
+		color: #FFFFFF;
+		position: relative;
+	}
+	.hero-sub {
+		font-family: ui-monospace, monospace;
+		font-size: 13px;
+		color: var(--text-dim);
+		max-width: 560px;
+		line-height: 1.7;
+		position: relative;
+	}
+	.hero-meta-row {
+		display: flex;
+		gap: 48px;
+		margin-top: 44px;
+		padding-top: 24px;
+		border-top: 1px solid var(--border-soft);
+		position: relative;
+	}
+	.hero-meta {
+		font-family: ui-monospace, monospace;
+		font-size: 11px;
+	}
+	.hero-meta .label { color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.08em; display: block; margin-bottom: 6px; }
+	.hero-meta .value { color: var(--text); }
+	.hero-meta .value.red { color: var(--red); }
+	.hero-logo-mark {
+		position: absolute;
+		top: 56px;
+		right: 56px;
+		width: 96px;
+		height: 96px;
+		background: #FFFFFF;
+		border-radius: 4px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 20px;
+	}
+	.hero-logo-mark img { width: 100%; height: auto; }
+
+	/* ---------- section shell ---------- */
+	.section {
+		margin: 0 32px 32px;
+	}
+	.section-head {
+		display: flex;
+		align-items: baseline;
+		gap: 14px;
+		margin-bottom: 20px;
+	}
+	.section-index {
+		font-family: ui-monospace, monospace;
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--red);
+		background: rgba(254,73,66,0.1);
+		border: 1px solid rgba(254,73,66,0.35);
+		border-radius: 3px;
+		padding: 3px 8px;
+		letter-spacing: 0.04em;
+	}
+	.section-title {
+		font-family: 'Poppins', sans-serif;
+		font-weight: 700;
+		font-size: 24px;
+		letter-spacing: -0.01em;
+		color: #FFFFFF;
+		position: relative;
+		padding-bottom: 12px;
+	}
+	.section-title::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		bottom: 0;
+		width: 36px;
+		height: 3px;
+		background: var(--red);
+	}
+	.section-note {
+		font-family: ui-monospace, monospace;
+		font-size: 11px;
+		color: var(--text-faint);
+		margin-left: auto;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+	}
+
+	.panel {
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: 4px;
+	}
+
+	.row { display: flex; gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+	.row > .cell { background: var(--panel); flex: 1; }
+
+	.cell-label {
+		font-family: ui-monospace, monospace;
+		font-size: 10px;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--text-faint);
+		padding: 12px 16px 0;
+	}
+
+	/* ---------- 01 logo ---------- */
+	.logo-swatch {
+		height: 220px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 24px;
+	}
+	.logo-swatch.on-dark { background: #0C0C0D; }
+	.logo-swatch.on-light { background: #FFFFFF; }
+	.logo-swatch.on-red { background: var(--red); }
+	.logo-swatch img { max-width: 68%; height: auto; }
+	.logo-swatch.on-light img,
+	.logo-swatch.on-red img { filter: none; }
+	.logo-foot {
+		display: flex;
+		justify-content: space-between;
+		padding: 10px 16px 14px;
+		font-family: ui-monospace, monospace;
+		font-size: 10px;
+		color: var(--text-faint);
+		border-top: 1px solid var(--border-soft);
+	}
+	.logo-foot b { color: var(--text); font-weight: 500; }
+
+	.clearspace-panel {
+		padding: 28px 24px;
+		display: flex;
+		align-items: center;
+		gap: 28px;
+	}
+	.clearspace-diagram {
+		width: 200px;
+		height: 140px;
+		border: 1px dashed var(--border);
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+	.clearspace-diagram img { width: 56%; }
+	.clearspace-diagram::before,
+	.clearspace-diagram::after {
+		content: '';
+		position: absolute;
+		border-color: var(--red);
+		opacity: 0.5;
+	}
+	.clearspace-diagram::before { inset: 16px; border: 1px dotted var(--red); }
+	.clearspace-text { font-family: ui-monospace, monospace; font-size: 11px; color: var(--text-dim); line-height: 1.8; }
+	.clearspace-text b { color: var(--text); }
+
+	/* ---------- 02 / 03 device frames ---------- */
+	.device-row { display: flex; gap: 16px; margin-bottom: 16px; }
+	.device-card {
+		flex: 1;
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: 4px;
+		overflow: hidden;
+	}
+	.device-card-label {
+		font-family: ui-monospace, monospace;
+		font-size: 10px;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--text-faint);
+		padding: 10px 14px;
+		border-bottom: 1px solid var(--border-soft);
+		display: flex;
+		justify-content: space-between;
+	}
+
+	/* browser tab mock */
+	.browser-chrome {
+		padding: 10px 12px 0;
+	}
+	.browser-chrome.dark { background: #17171B; }
+	.browser-chrome.light { background: #E9E9EC; }
+	.browser-dots { display: flex; gap: 6px; margin-bottom: 8px; padding-left: 2px; }
+	.browser-dots span { width: 8px; height: 8px; border-radius: 50%; background: #4B4B58; display: block; }
+	.browser-tab {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 8px 14px 12px;
+		border-radius: 8px 8px 0 0;
+		font-family: ui-monospace, monospace;
+		font-size: 10px;
+	}
+	.browser-chrome.dark .browser-tab { background: #232329; color: #B1B1BD; }
+	.browser-chrome.light .browser-tab { background: #FFFFFF; color: #4B4B58; }
+	.browser-tab img { width: 14px; height: 14px; }
+
+	.ios-tile-wrap {
+		padding: 24px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 20px;
+		background: #101014;
+	}
+	.ios-tile {
+		width: 72px;
+		height: 72px;
+		border-radius: 16px;
+		background: #FFFFFF;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+	}
+	.ios-tile img { width: 60%; }
+	.ios-tile-name { font-family: ui-monospace, monospace; font-size: 9px; color: var(--text-dim); text-align: center; margin-top: 6px; }
+
+	.audit-line {
+		font-family: ui-monospace, monospace;
+		font-size: 11px;
+		padding: 12px 16px;
+		border-top: 1px solid var(--border-soft);
+		display: flex;
+		flex-wrap: wrap;
+		gap: 18px;
+		color: var(--text-dim);
+	}
+	.audit-line .item { display: flex; align-items: center; gap: 6px; }
+	.glyph-ok { color: var(--green); }
+	.glyph-warn { color: var(--amber); }
+	.glyph-err { color: var(--red); }
+
+	/* OG cards */
+	.og-card {
+		background: #101014;
+	}
+	.og-frame-fb { padding: 12px; }
+	.og-frame-fb .og-image { width: 100%; aspect-ratio: 1.91/1; background: #050506 url('https://tailwind-base.ddev.site/images/og-image.png') center/cover no-repeat; border-radius: 4px 4px 0 0; }
+	.og-frame-fb .og-meta { background: #f0f2f5; color: #050506; padding: 8px 10px; border-radius: 0 0 4px 4px; }
+	.og-frame-fb .og-meta .domain { font-family: ui-monospace, monospace; font-size: 9px; text-transform: uppercase; color: #65676b; }
+	.og-frame-fb .og-meta .title { font-size: 12px; font-weight: 600; margin-top: 2px; }
+
+	.og-frame-x { padding: 12px; }
+	.og-frame-x .og-image { width: 100%; aspect-ratio: 1.91/1; background: #050506 url('https://tailwind-base.ddev.site/images/og-image.png') center/cover no-repeat; border-radius: 12px 12px 0 0; border: 1px solid #2f3336; border-bottom: none; }
+	.og-frame-x .og-meta { background: #000; color: #e7e9ea; padding: 8px 10px; border: 1px solid #2f3336; border-radius: 0 0 12px 12px; }
+	.og-frame-x .og-meta .domain { font-family: ui-monospace, monospace; font-size: 9px; color: #71767b; }
+	.og-frame-x .og-meta .title { font-size: 12px; margin-top: 2px; }
+
+	.og-frame-slack { padding: 12px; }
+	.og-slack-msg { background: #1a1d21; border-left: 3px solid #35373b; border-radius: 3px; padding: 8px 10px; }
+	.og-slack-msg .site { font-family: ui-monospace, monospace; font-size: 9px; color: #ababad; text-transform: uppercase; }
+	.og-slack-msg .title { font-size: 12px; color: #1d9bd1; margin-top: 3px; }
+	.og-slack-msg .desc { font-size: 10px; color: #ababad; margin-top: 2px; }
+	.og-slack-msg .og-image { width: 100%; aspect-ratio: 1.91/1; margin-top: 8px; background: #050506 url('https://tailwind-base.ddev.site/images/og-image.png') center/cover no-repeat; border-radius: 4px; }
+
+	/* ---------- 04 colors ---------- */
+	.scale-block { margin-bottom: 20px; }
+	.scale-block:last-child { margin-bottom: 0; }
+	.scale-title-row {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 14px 16px 10px;
+		font-family: ui-monospace, monospace;
+		font-size: 11px;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--text-dim);
+	}
+	.scale-title-row b { color: var(--text); font-weight: 600; letter-spacing: 0; text-transform: none; font-size: 13px; }
+	.scale-bar {
+		display: flex;
+		height: 84px;
+		border-top: 1px solid var(--border-soft);
+		border-bottom: 1px solid var(--border-soft);
+	}
+	.scale-seg {
+		flex: 1;
+		position: relative;
+		display: flex;
+		align-items: flex-end;
+		padding: 8px;
+		border-right: 1px solid rgba(12,12,13,0.35);
+	}
+	.scale-seg:last-child { border-right: none; }
+	.scale-seg .num {
+		font-family: ui-monospace, monospace;
+		font-size: 10px;
+		font-weight: 600;
+	}
+	.scale-data-row {
+		display: flex;
+		font-family: ui-monospace, monospace;
+		font-size: 9.5px;
+		color: var(--text-faint);
+	}
+	.scale-data-cell {
+		flex: 1;
+		padding: 8px;
+		border-right: 1px solid var(--border-soft);
+		text-align: center;
+		line-height: 1.7;
+	}
+	.scale-data-cell:last-child { border-right: none; }
+	.scale-data-cell .hex { color: var(--text-dim); display: block; }
+	.badge { display: inline-block; padding: 1px 5px; border-radius: 2px; font-size: 9px; margin: 1px; }
+	.badge.aa { background: rgba(74,222,128,0.12); color: var(--green); border: 1px solid rgba(74,222,128,0.3); }
+	.badge.fail { background: rgba(254,73,66,0.12); color: var(--red); border: 1px solid rgba(254,73,66,0.3); }
+
+	.contrast-collapsed {
+		margin-top: 1px;
+		padding: 10px 16px;
+		background: var(--panel-raised);
+		border-top: 1px solid var(--border-soft);
+		font-family: ui-monospace, monospace;
+		font-size: 10px;
+		color: var(--text-faint);
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.contrast-collapsed .chevron { color: var(--red); font-size: 9px; }
+	.contrast-collapsed .pair { color: var(--text-dim); }
+
+	/* ---------- 05 typography ---------- */
+	.type-specimen {
+		padding: 40px 32px 32px;
+		border-bottom: 1px solid var(--border-soft);
+	}
+	.type-specimen .aa {
+		font-family: 'Poppins', sans-serif;
+		font-weight: 700;
+		font-size: 168px;
+		line-height: 0.85;
+		color: #FFFFFF;
+		letter-spacing: -0.03em;
+	}
+	.type-specimen .pangram {
+		font-family: 'Poppins', sans-serif;
+		font-weight: 400;
+		font-size: 22px;
+		color: var(--text-dim);
+		margin-top: 12px;
+		max-width: 900px;
+	}
+	.type-specimen .mono-tag {
+		font-family: ui-monospace, monospace;
+		font-size: 10px;
+		text-transform: uppercase;
+		letter-spacing: 0.1em;
+		color: var(--red);
+		margin-bottom: 8px;
+	}
+
+	.weight-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-family: ui-monospace, monospace;
+		font-size: 12px;
+	}
+	.weight-table th {
+		text-align: left;
+		padding: 10px 20px;
+		font-size: 10px;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--text-faint);
+		border-bottom: 1px solid var(--border);
+		font-weight: 500;
+	}
+	.weight-table td {
+		padding: 14px 20px;
+		border-bottom: 1px solid var(--border-soft);
+		color: var(--text-dim);
+		vertical-align: middle;
+	}
+	.weight-table tr:last-child td { border-bottom: none; }
+	.weight-table .sample {
+		font-family: 'Poppins', sans-serif;
+		font-size: 20px;
+		color: #FFFFFF;
+	}
+	.weight-table .num { color: var(--text); }
+
+	/* footer */
+	.foot {
+		margin: 48px 32px 40px;
+		padding-top: 20px;
+		border-top: 1px solid var(--border-soft);
+		font-family: ui-monospace, monospace;
+		font-size: 10px;
+		color: var(--text-faint);
+		display: flex;
+		justify-content: space-between;
+		letter-spacing: 0.04em;
+	}
+</style>
+
+<div class="topbar">
+	<div class="topbar-left">
+		<span class="dot">●</span>
+		<span>SYSTEM / STABLE</span>
+	</div>
+	<div class="topbar-right">
+		<span>REV 2026.07.12</span>
+		<span>TAILWIND-BASE v4</span>
+		<span>BRAND FOUNDATIONS</span>
+	</div>
+</div>
+
+<div class="hero">
+	<div class="hero-logo-mark"><img src="https://tailwind-base.ddev.site/images/logo.svg" alt="Tailwind Base logo"></div>
+	<div class="hero-kicker"><span class="line"></span>BRAND FOUNDATIONS — INSTRUMENT PANEL</div>
+	<div class="hero-accent-rule"></div>
+	<h1>Tailwind Base</h1>
+	<div class="hero-sub">Kompletní přehled značky — logo, favicon, Open Graph a základní tokeny barev a typografie. Referenční panel pro implementaci napříč projekty.</div>
+	<div class="hero-meta-row">
+		<div class="hero-meta"><span class="label">Primární</span><span class="value red">#FE4942</span></div>
+		<div class="hero-meta"><span class="label">Sekundární</span><span class="value">#7E7E92</span></div>
+		<div class="hero-meta"><span class="label">Font</span><span class="value">Poppins</span></div>
+		<div class="hero-meta"><span class="label">Komponent</span><span class="value">tailwind-base</span></div>
+		<div class="hero-meta"><span class="label">Status</span><span class="value" style="color:var(--green)">● stabilní</span></div>
+	</div>
+</div>
+
+<!-- 01 LOGO -->
+<div class="section">
+	<div class="section-head">
+		<span class="section-index">01</span>
+		<span class="section-title">Logo</span>
+		<span class="section-note">3 varianty pozadí</span>
+	</div>
+	<div class="row" style="align-items: stretch;">
+		<div class="cell">
+			<div class="logo-swatch on-dark"><img src="https://tailwind-base.ddev.site/images/logo.svg" alt="logo on dark"></div>
+			<div class="logo-foot"><span>Tmavé pozadí</span><b>#0C0C0D</b></div>
+		</div>
+		<div class="cell">
+			<div class="logo-swatch on-light"><img src="https://tailwind-base.ddev.site/images/logo.svg" alt="logo on light"></div>
+			<div class="logo-foot"><span>Světlé pozadí</span><b>#FFFFFF</b></div>
+		</div>
+		<div class="cell">
+			<div class="logo-swatch on-red"><img src="https://tailwind-base.ddev.site/images/logo.svg" alt="logo on red"></div>
+			<div class="logo-foot"><span>Brand pozadí</span><b>#FE4942</b></div>
+		</div>
+	</div>
+
+	<div class="panel clearspace-panel" style="margin-top: 16px;">
+		<div class="clearspace-diagram"><img src="https://tailwind-base.ddev.site/images/logo.svg" alt="clearspace"></div>
+		<div class="clearspace-text">
+			<div><b>Ochranná zóna</b> — min. 0.5× výšky logotypu na všech stranách</div>
+			<div><b>Min. šířka</b> — 96px digitál / 24mm tisk</div>
+			<div><b>Zákaz</b> — rotace, zkosení, odstín mimo definovanou paletu</div>
+		</div>
+	</div>
+</div>
+
+<!-- 02 FAVICON -->
+<div class="section">
+	<div class="section-head">
+		<span class="section-index">02</span>
+		<span class="section-title">Favicon</span>
+		<span class="section-note">Prohlížeč · iOS dlaždice · audit</span>
+	</div>
+	<div class="panel">
+		<div class="device-row" style="padding: 16px; margin-bottom: 0;">
+			<div class="device-card">
+				<div class="device-card-label"><span>Tab — dark mode</span><span>Chrome</span></div>
+				<div class="browser-chrome dark">
+					<div class="browser-dots"><span></span><span></span><span></span></div>
+					<div class="browser-tab"><img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt="favicon">tailwind-base.ddev.site</div>
+				</div>
+			</div>
+			<div class="device-card">
+				<div class="device-card-label"><span>Tab — light mode</span><span>Safari</span></div>
+				<div class="browser-chrome light">
+					<div class="browser-dots"><span style="background:#B1B1BD"></span><span style="background:#B1B1BD"></span><span style="background:#B1B1BD"></span></div>
+					<div class="browser-tab"><img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt="favicon">tailwind-base.ddev.site</div>
+				</div>
+			</div>
+			<div class="device-card">
+				<div class="device-card-label"><span>iOS domovská obrazovka</span><span>180×180</span></div>
+				<div class="ios-tile-wrap">
+					<div>
+						<div class="ios-tile"><img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt="ios tile"></div>
+						<div class="ios-tile-name">Tailwind Base</div>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="audit-line">
+			<span class="item"><span class="glyph-ok">✓</span> favicon.svg 32×32</span>
+			<span class="item"><span class="glyph-ok">✓</span> apple-touch-icon 180×180</span>
+			<span class="item"><span class="glyph-warn">!</span> maskable safe-zone 80%</span>
+			<span class="item"><span class="glyph-ok">✓</span> theme-color meta</span>
+			<span class="item"><span class="glyph-err">×</span> ico legacy fallback chybí</span>
+		</div>
+	</div>
+</div>
+
+<!-- 03 OPEN GRAPH -->
+<div class="section">
+	<div class="section-head">
+		<span class="section-index">03</span>
+		<span class="section-title">Open Graph</span>
+		<span class="section-note">Facebook · X · Slack</span>
+	</div>
+	<div class="panel">
+		<div class="device-row" style="padding: 16px; margin-bottom: 0;">
+			<div class="device-card">
+				<div class="device-card-label"><span>Facebook</span><span>1200×630</span></div>
+				<div class="og-card og-frame-fb">
+					<div class="og-image"></div>
+					<div class="og-meta">
+						<div class="domain">tailwind-base.ddev.site</div>
+						<div class="title">Tailwind Base — Brand Foundations</div>
+					</div>
+				</div>
+			</div>
+			<div class="device-card">
+				<div class="device-card-label"><span>X / Twitter</span><span>summary_large_image</span></div>
+				<div class="og-card og-frame-x">
+					<div class="og-image"></div>
+					<div class="og-meta">
+						<div class="domain">tailwind-base.ddev.site</div>
+						<div class="title">Tailwind Base — Brand Foundations</div>
+					</div>
+				</div>
+			</div>
+			<div class="device-card">
+				<div class="device-card-label"><span>Slack unfurl</span><span>link preview</span></div>
+				<div class="og-card og-frame-slack">
+					<div class="og-slack-msg">
+						<div class="site">TAILWIND-BASE.DDEV.SITE</div>
+						<div class="title">Tailwind Base — Brand Foundations</div>
+						<div class="desc">Design systém a styleguide pro Timber/WordPress projekty.</div>
+						<div class="og-image"></div>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="audit-line">
+			<span class="item"><span class="glyph-ok">✓</span> og:image 1200×630</span>
+			<span class="item"><span class="glyph-ok">✓</span> og:title / og:description</span>
+			<span class="item"><span class="glyph-ok">✓</span> twitter:card = summary_large_image</span>
+			<span class="item"><span class="glyph-warn">!</span> og:image alt chybí</span>
+			<span class="item"><span class="glyph-ok">✓</span> file size &lt; 300kb</span>
+		</div>
+	</div>
+</div>
+
+<!-- 04 BARVY -->
+<div class="section">
+	<div class="section-head">
+		<span class="section-index">04</span>
+		<span class="section-title">Barvy</span>
+		<span class="section-note">Primary · Secondary · kontrast AA</span>
+	</div>
+	<div class="panel">
+
+		<div class="scale-block">
+			<div class="scale-title-row"><b>Primary</b><span>— 11 odstínů, brand accent</span></div>
+			<div class="scale-bar">
+				<div class="scale-seg" style="background:#FFEAEA"><span class="num" style="color:#1F0000">50</span></div>
+				<div class="scale-seg" style="background:#FEDBDA"><span class="num" style="color:#1F0000">100</span></div>
+				<div class="scale-seg" style="background:#FFB4B2"><span class="num" style="color:#1F0000">200</span></div>
+				<div class="scale-seg" style="background:#FF928E"><span class="num" style="color:#1F0000">300</span></div>
+				<div class="scale-seg" style="background:#FF6A65"><span class="num" style="color:#1F0000">400</span></div>
+				<div class="scale-seg" style="background:#FE4942"><span class="num" style="color:#1F0000">500</span></div>
+				<div class="scale-seg" style="background:#FE0900"><span class="num" style="color:#FFEAEA">600</span></div>
+				<div class="scale-seg" style="background:#C10600"><span class="num" style="color:#FFEAEA">700</span></div>
+				<div class="scale-seg" style="background:#800300"><span class="num" style="color:#FFEAEA">800</span></div>
+				<div class="scale-seg" style="background:#410200"><span class="num" style="color:#FFEAEA">900</span></div>
+				<div class="scale-seg" style="background:#1F0000"><span class="num" style="color:#FFEAEA">950</span></div>
+			</div>
+			<div class="scale-data-row">
+				<div class="scale-data-cell"><span class="hex">#FFEAEA</span></div>
+				<div class="scale-data-cell"><span class="hex">#FEDBDA</span></div>
+				<div class="scale-data-cell"><span class="hex">#FFB4B2</span></div>
+				<div class="scale-data-cell"><span class="hex">#FF928E</span></div>
+				<div class="scale-data-cell"><span class="hex">#FF6A65</span></div>
+				<div class="scale-data-cell"><span class="hex">#FE4942</span><span class="badge aa">AA W 3.36</span><span class="badge aa">AA B 6.25</span></div>
+				<div class="scale-data-cell"><span class="hex">#FE0900</span></div>
+				<div class="scale-data-cell"><span class="hex">#C10600</span></div>
+				<div class="scale-data-cell"><span class="hex">#800300</span></div>
+				<div class="scale-data-cell"><span class="hex">#410200</span></div>
+				<div class="scale-data-cell"><span class="hex">#1F0000</span></div>
+			</div>
+			<div class="contrast-collapsed"><span class="chevron">▸</span> kontrastní matice primary × text/bg <span class="pair">(11 × 11 párů, sbaleno)</span></div>
+		</div>
+
+		<div class="scale-block" style="margin-top: 8px;">
+			<div class="scale-title-row"><b>Secondary</b><span>— 11 odstínů, neutrální chrome</span></div>
+			<div class="scale-bar">
+				<div class="scale-seg" style="background:#F0F0F3"><span class="num" style="color:#0C0C0D">50</span></div>
+				<div class="scale-seg" style="background:#E6E6E9"><span class="num" style="color:#0C0C0D">100</span></div>
+				<div class="scale-seg" style="background:#CACAD2"><span class="num" style="color:#0C0C0D">200</span></div>
+				<div class="scale-seg" style="background:#B1B1BD"><span class="num" style="color:#0C0C0D">300</span></div>
+				<div class="scale-seg" style="background:#9898A8"><span class="num" style="color:#0C0C0D">400</span></div>
+				<div class="scale-seg" style="background:#7E7E92"><span class="num" style="color:#F0F0F3">500</span></div>
+				<div class="scale-seg" style="background:#646476"><span class="num" style="color:#F0F0F3">600</span></div>
+				<div class="scale-seg" style="background:#4B4B58"><span class="num" style="color:#F0F0F3">700</span></div>
+				<div class="scale-seg" style="background:#30303A"><span class="num" style="color:#F0F0F3">800</span></div>
+				<div class="scale-seg" style="background:#19191E"><span class="num" style="color:#F0F0F3">900</span></div>
+				<div class="scale-seg" style="background:#0C0C0D"><span class="num" style="color:#F0F0F3">950</span></div>
+			</div>
+			<div class="scale-data-row">
+				<div class="scale-data-cell"><span class="hex">#F0F0F3</span></div>
+				<div class="scale-data-cell"><span class="hex">#E6E6E9</span></div>
+				<div class="scale-data-cell"><span class="hex">#CACAD2</span></div>
+				<div class="scale-data-cell"><span class="hex">#B1B1BD</span></div>
+				<div class="scale-data-cell"><span class="hex">#9898A8</span></div>
+				<div class="scale-data-cell"><span class="hex">#7E7E92</span><span class="badge aa">AA W 3.97</span><span class="badge aa">AA B 5.29</span></div>
+				<div class="scale-data-cell"><span class="hex">#646476</span></div>
+				<div class="scale-data-cell"><span class="hex">#4B4B58</span></div>
+				<div class="scale-data-cell"><span class="hex">#30303A</span></div>
+				<div class="scale-data-cell"><span class="hex">#19191E</span></div>
+				<div class="scale-data-cell"><span class="hex">#0C0C0D</span></div>
+			</div>
+			<div class="contrast-collapsed"><span class="chevron">▸</span> kontrastní matice secondary × text/bg <span class="pair">(11 × 11 párů, sbaleno)</span></div>
+		</div>
+
+	</div>
+</div>
+
+<!-- 05 TYPOGRAFIE -->
+<div class="section">
+	<div class="section-head">
+		<span class="section-index">05</span>
+		<span class="section-title">Typografie</span>
+		<span class="section-note">Poppins · 5 řezů</span>
+	</div>
+	<div class="panel">
+		<div class="type-specimen">
+			<div class="mono-tag">Primární písmo</div>
+			<div class="aa">Aa</div>
+			<div class="pangram">Příliš žluťoučký kůň úpěl ďábelské ódy.</div>
+		</div>
+		<table class="weight-table">
+			<thead>
+				<tr>
+					<th style="width:120px;">Řez</th>
+					<th style="width:80px;">Váha</th>
+					<th>Ukázka</th>
+					<th style="width:160px;">Použití</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td>Regular</td>
+					<td class="num">400</td>
+					<td class="sample" style="font-weight:400;">Tailwind Base — Aa Bb Cc 123</td>
+					<td>běžný text, odstavce</td>
+				</tr>
+				<tr>
+					<td>Medium</td>
+					<td class="num">500</td>
+					<td class="sample" style="font-weight:500;">Tailwind Base — Aa Bb Cc 123</td>
+					<td>lead, perex</td>
+				</tr>
+				<tr>
+					<td>Semibold</td>
+					<td class="num">600</td>
+					<td class="sample" style="font-weight:600;">Tailwind Base — Aa Bb Cc 123</td>
+					<td>nadpisy komponent, tlačítka</td>
+				</tr>
+				<tr>
+					<td>Bold</td>
+					<td class="num">700</td>
+					<td class="sample" style="font-weight:700;">Tailwind Base — Aa Bb Cc 123</td>
+					<td>sekční nadpisy, h1–h2</td>
+				</tr>
+				<tr>
+					<td>Extrabold</td>
+					<td class="num">800</td>
+					<td class="sample" style="font-weight:800;">Tailwind Base — Aa Bb Cc 123</td>
+					<td>hero, display nadpisy</td>
+				</tr>
+			</tbody>
+		</table>
+	</div>
+</div>
+
+<div class="foot">
+	<span>TAILWIND-BASE / BRAND FOUNDATIONS — DARK INSTRUMENT PANEL</span>
+	<span>PORTA DESIGN — GENERATED 2026-07-12</span>
+</div>

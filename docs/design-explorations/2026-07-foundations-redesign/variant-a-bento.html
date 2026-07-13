@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<title>Tailwind Base — Brand Foundations</title>
+<style>
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-400.woff2') format('woff2');
+		font-weight: 400;
+		font-style: normal;
+		font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-500.woff2') format('woff2');
+		font-weight: 500;
+		font-style: normal;
+		font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-600.woff2') format('woff2');
+		font-weight: 600;
+		font-style: normal;
+		font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-700.woff2') format('woff2');
+		font-weight: 700;
+		font-style: normal;
+		font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-800.woff2') format('woff2');
+		font-weight: 800;
+		font-style: normal;
+		font-display: swap;
+	}
+
+	* { box-sizing: border-box; margin: 0; padding: 0; }
+
+	:root {
+		--p50:#FFEAEA; --p100:#FEDBDA; --p200:#FFB4B2; --p300:#FF928E; --p400:#FF6A65;
+		--p500:#FE4942; --p600:#FE0900; --p700:#C10600; --p800:#800300; --p900:#410200; --p950:#1F0000;
+		--s50:#F0F0F3; --s100:#E6E6E9; --s200:#CACAD2; --s300:#B1B1BD; --s400:#9898A8;
+		--s500:#7E7E92; --s600:#646476; --s700:#4B4B57; --s800:#30303A; --s900:#19191E; --s950:#0C0C0D;
+	}
+
+	html { width: 1440px; }
+
+	body {
+		font-family: 'Poppins', sans-serif;
+		color: var(--s900);
+		background: #fff;
+		width: 1440px;
+		font-weight: 400;
+		-webkit-font-smoothing: antialiased;
+	}
+
+	.wrap { width: 100%; max-width: 1440px; margin: 0 auto; }
+	.px { padding-left: 80px; padding-right: 80px; }
+
+	/* ============ BENTO HERO ============ */
+	.bento-hero {
+		width: 100%;
+		min-height: 100vh;
+		background: #fff;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		padding: 56px 80px 64px;
+		position: relative;
+	}
+
+	.bento-topline {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		margin-bottom: 32px;
+	}
+
+	.bento-eyebrow {
+		font-size: 13px;
+		font-weight: 600;
+		letter-spacing: 0.18em;
+		text-transform: uppercase;
+		color: var(--s500);
+	}
+
+	.bento-pagetitle {
+		font-size: 15px;
+		font-weight: 500;
+		color: var(--s400);
+	}
+
+	.bento-grid {
+		display: grid;
+		grid-template-columns: repeat(12, 1fr);
+		grid-template-rows: repeat(4, 130px);
+		gap: 16px;
+	}
+
+	.cell {
+		border-radius: 4px;
+		position: relative;
+		overflow: hidden;
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* Logo cell — dark, big, top-left */
+	.c-logo {
+		grid-column: 1 / 6;
+		grid-row: 1 / 4;
+		background: var(--s950);
+		align-items: center;
+		justify-content: center;
+		padding: 40px;
+	}
+	.c-logo img { width: 62%; filter: brightness(0) invert(1); }
+	.c-logo .tag-corner {
+		position: absolute;
+		bottom: 28px;
+		left: 40px;
+		right: 40px;
+		font-size: 13px;
+		color: var(--s400);
+		font-weight: 400;
+		letter-spacing: 0.01em;
+	}
+
+	/* Type specimen — huge Aa */
+	.c-type {
+		grid-column: 6 / 10;
+		grid-row: 1 / 3;
+		background: var(--s50);
+		align-items: flex-start;
+		justify-content: center;
+		padding: 0 36px;
+	}
+	.c-type .aa {
+		font-size: 116px;
+		font-weight: 700;
+		line-height: 0.85;
+		color: var(--s950);
+		letter-spacing: -0.02em;
+	}
+	.c-type .fname {
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--s500);
+		margin-top: 10px;
+		letter-spacing: 0.04em;
+	}
+
+	/* Primary red — full red block */
+	.c-red {
+		grid-column: 10 / 13;
+		grid-row: 1 / 3;
+		background: var(--p600);
+		justify-content: flex-end;
+		padding: 22px 24px;
+	}
+	.c-red .hex {
+		font-size: 20px;
+		font-weight: 700;
+		color: #fff;
+		letter-spacing: 0.02em;
+	}
+	.c-red .lbl {
+		font-size: 12px;
+		font-weight: 500;
+		color: var(--p50);
+		margin-top: 4px;
+		text-transform: uppercase;
+		letter-spacing: 0.1em;
+	}
+
+	/* Favicon browser tab mock */
+	.c-favicon {
+		grid-column: 6 / 8;
+		grid-row: 3 / 5;
+		background: var(--s100);
+		padding: 18px;
+		justify-content: flex-start;
+	}
+	.tab-mock {
+		background: #E2E2E6;
+		border-radius: 8px 8px 0 0;
+		padding: 10px 12px 0;
+		margin-top: 8px;
+	}
+	.tab-mock .tab-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		background: #fff;
+		border-radius: 8px 8px 0 0;
+		padding: 8px 14px 8px 10px;
+		font-size: 11px;
+		color: var(--s700);
+		max-width: 130px;
+	}
+	.tab-mock .tab-chip img { width: 14px; height: 14px; }
+	.c-favicon .lbl {
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--s600);
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+	}
+
+	/* OG card thumbnail */
+	.c-og {
+		grid-column: 8 / 10;
+		grid-row: 3 / 5;
+		background: var(--s950);
+		padding: 0;
+		justify-content: flex-end;
+	}
+	.c-og img {
+		width: 100%;
+		height: 68%;
+		object-fit: cover;
+		display: block;
+	}
+	.c-og .meta {
+		padding: 12px 16px 14px;
+	}
+	.c-og .meta .lbl {
+		font-size: 11px;
+		font-weight: 600;
+		color: var(--s400);
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+	}
+
+	/* small secondary swatches */
+	.c-sec {
+		grid-column: span 1;
+		grid-row: 3 / 5;
+		justify-content: flex-end;
+		padding: 12px;
+	}
+	.c-sec .hex {
+		font-size: 11px;
+		font-weight: 600;
+		letter-spacing: 0.01em;
+	}
+	.c-sec1 { grid-column: 10 / 11; background: var(--s700); }
+	.c-sec1 .hex { color: var(--s100); }
+	.c-sec2 { grid-column: 11 / 12; background: var(--s300); }
+	.c-sec2 .hex { color: var(--s900); }
+	.c-sec3 { grid-column: 12 / 13; background: var(--p100); }
+	.c-sec3 .hex { color: var(--p800); }
+
+	/* thin accent strip under logo row spanning bottom-left secondary bit */
+	.c-accent {
+		grid-column: 1 / 6;
+		grid-row: 4 / 5;
+		display: none;
+	}
+
+	.bento-scrolldown {
+		display: flex;
+		justify-content: center;
+		margin-top: 40px;
+	}
+	.bento-scrolldown span {
+		font-size: 11px;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--s400);
+	}
+
+	/* ============ SECTION SHELL ============ */
+	.section {
+		padding: 120px 80px;
+	}
+	.section-bg-grey { background: #FAFAFA; }
+	.section-bg-dark { background: #18181B; color: #fff; }
+
+	.section-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		margin-bottom: 64px;
+		border-bottom: 1px solid var(--s200);
+		padding-bottom: 24px;
+	}
+	.section-bg-dark .section-head { border-bottom-color: #333338; }
+
+	.section-num {
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--s400);
+		letter-spacing: 0.08em;
+	}
+	.section-title {
+		font-size: 44px;
+		font-weight: 700;
+		letter-spacing: -0.015em;
+		line-height: 1;
+	}
+
+	/* ============ COLORS SECTION ============ */
+	.stripes { display: flex; flex-direction: column; gap: 3px; }
+
+	.stripe-group { margin-bottom: 56px; }
+	.stripe-group:last-child { margin-bottom: 0; }
+	.stripe-group-label {
+		font-size: 13px;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.1em;
+		color: var(--s500);
+		margin-bottom: 16px;
+	}
+
+	.stripe-row { display: flex; gap: 3px; }
+
+	.stripe {
+		display: flex;
+		align-items: flex-end;
+		padding: 18px 20px;
+		position: relative;
+	}
+	.stripe .hexlabel {
+		font-size: 14px;
+		font-weight: 700;
+		letter-spacing: 0.01em;
+	}
+	.stripe .steplabel {
+		font-size: 11px;
+		font-weight: 500;
+		opacity: 0.75;
+		margin-bottom: 3px;
+	}
+	.stripe .stripe-text { display: flex; flex-direction: column; }
+	.stripe .aa-badge {
+		margin-left: auto;
+		font-size: 10px;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		border: 1.5px solid currentColor;
+		border-radius: 3px;
+		padding: 3px 7px;
+		align-self: flex-end;
+	}
+
+	/* proportional widths — primary biggest overall, 500/600 widest within row */
+	.stripe-row.primary .s50  { flex: 0.55; background: var(--p50);  color: var(--p900); height: 92px; }
+	.stripe-row.primary .s100 { flex: 0.7;  background: var(--p100); color: var(--p900); height: 92px; }
+	.stripe-row.primary .s200 { flex: 0.85; background: var(--p200); color: var(--p900); height: 92px; }
+	.stripe-row.primary .s300 { flex: 1;    background: var(--p300); color: var(--p950); height: 92px; }
+	.stripe-row.primary .s400 { flex: 1.15; background: var(--p400); color: #fff; height: 92px; }
+	.stripe-row.primary .s500 { flex: 1.6;  background: var(--p500); color: #fff; height: 92px; }
+	.stripe-row.primary .s600 { flex: 1.85; background: var(--p600); color: #fff; height: 92px; }
+	.stripe-row.primary .s700 { flex: 1.15; background: var(--p700); color: #fff; height: 92px; }
+	.stripe-row.primary .s800 { flex: 0.85; background: var(--p800); color: var(--p100); height: 92px; }
+	.stripe-row.primary .s900 { flex: 0.7;  background: var(--p900); color: var(--p100); height: 92px; }
+	.stripe-row.primary .s950 { flex: 0.55; background: var(--p950); color: var(--p100); height: 92px; }
+
+	.stripe-row.secondary .s50  { flex: 0.55; background: var(--s50);  color: var(--s900); height: 64px; }
+	.stripe-row.secondary .s100 { flex: 0.7;  background: var(--s100); color: var(--s900); height: 64px; }
+	.stripe-row.secondary .s200 { flex: 0.85; background: var(--s200); color: var(--s900); height: 64px; }
+	.stripe-row.secondary .s300 { flex: 1;    background: var(--s300); color: var(--s900); height: 64px; }
+	.stripe-row.secondary .s400 { flex: 1.15; background: var(--s400); color: #fff; height: 64px; }
+	.stripe-row.secondary .s500 { flex: 1.6;  background: var(--s500); color: #fff; height: 64px; }
+	.stripe-row.secondary .s600 { flex: 1.85; background: var(--s600); color: #fff; height: 64px; }
+	.stripe-row.secondary .s700 { flex: 1.15; background: var(--s700); color: #fff; height: 64px; }
+	.stripe-row.secondary .s800 { flex: 0.85; background: var(--s800); color: var(--s100); height: 64px; }
+	.stripe-row.secondary .s900 { flex: 0.7;  background: var(--s900); color: var(--s100); height: 64px; }
+	.stripe-row.secondary .s950 { flex: 0.55; background: var(--s950); color: var(--s100); height: 64px; }
+
+	.contrast-legend {
+		display: flex;
+		gap: 40px;
+		margin-top: 40px;
+		padding-top: 32px;
+		border-top: 1px solid var(--s200);
+	}
+	.contrast-item {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+	.contrast-swatch {
+		width: 40px;
+		height: 40px;
+		border-radius: 4px;
+		flex-shrink: 0;
+	}
+	.contrast-swatch.p500 { background: var(--p500); }
+	.contrast-swatch.s500 { background: var(--s500); }
+	.contrast-meta { font-size: 13px; color: var(--s600); line-height: 1.5; }
+	.contrast-meta strong { color: var(--s900); font-weight: 600; }
+	.contrast-meta .badge-inline {
+		display: inline-block;
+		font-size: 10px;
+		font-weight: 700;
+		border: 1.5px solid var(--s900);
+		border-radius: 3px;
+		padding: 1px 5px;
+		margin-left: 4px;
+	}
+
+	/* ============ TYPOGRAPHY SECTION (dark) ============ */
+	.type-specimen {
+		font-size: 168px;
+		font-weight: 700;
+		line-height: 0.82;
+		letter-spacing: -0.02em;
+		margin-bottom: 16px;
+	}
+	.type-specimen .accent { color: var(--p500); }
+	.type-sub {
+		font-size: 16px;
+		color: #A1A1AA;
+		font-weight: 400;
+		margin-bottom: 72px;
+		max-width: 560px;
+	}
+
+	.weights-row {
+		display: flex;
+		gap: 0;
+		border-top: 1px solid #2C2C31;
+		margin-bottom: 72px;
+	}
+	.weight-item {
+		flex: 1;
+		padding: 28px 24px 24px 0;
+		border-right: 1px solid #2C2C31;
+	}
+	.weight-item:last-child { border-right: none; }
+	.weight-item .wname {
+		font-size: 11px;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.1em;
+		color: #71717A;
+		margin-bottom: 14px;
+	}
+	.weight-item .wsample {
+		font-size: 34px;
+		line-height: 1.1;
+		color: #fff;
+	}
+	.w400 .wsample { font-weight: 400; }
+	.w500 .wsample { font-weight: 500; }
+	.w600 .wsample { font-weight: 600; }
+	.w700 .wsample { font-weight: 700; }
+	.w800 .wsample { font-weight: 800; }
+
+	.prose-demo {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 80px;
+		padding-top: 56px;
+		border-top: 1px solid #2C2C31;
+	}
+	.prose-demo h3 {
+		font-size: 13px;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.1em;
+		color: #71717A;
+		margin-bottom: 20px;
+	}
+	.prose-demo p {
+		font-size: 17px;
+		line-height: 1.7;
+		color: #D4D4D8;
+		font-weight: 400;
+	}
+	.prose-demo p + p { margin-top: 18px; }
+	.prose-demo .lead {
+		font-size: 22px;
+		line-height: 1.5;
+		font-weight: 500;
+		color: #F4F4F5;
+	}
+
+	/* ============ FAVICON SECTION ============ */
+	.favicon-row {
+		display: flex;
+		align-items: center;
+		gap: 48px;
+		margin-bottom: 40px;
+	}
+	.fav-mock {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.fav-mock .fav-frame {
+		background: #E2E2E6;
+		border-radius: 8px;
+		padding: 10px 14px 10px 10px;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.fav-frame.tab-16 img { width: 16px; height: 16px; }
+	.fav-frame.tab-32 img { width: 32px; height: 32px; }
+	.fav-frame .fav-title { font-size: 12px; color: var(--s700); }
+
+	.fav-bookmark {
+		width: 48px;
+		height: 48px;
+		border-radius: 10px;
+		background: #fff;
+		border: 1px solid var(--s200);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.fav-bookmark img { width: 28px; height: 28px; }
+
+	.fav-dark-tile {
+		width: 64px;
+		height: 64px;
+		border-radius: 14px;
+		background: var(--s950);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.fav-dark-tile img { width: 34px; height: 34px; }
+
+	.pass-line {
+		display: flex;
+		align-items: center;
+		gap: 28px;
+		padding: 18px 24px;
+		background: #fff;
+		border: 1px solid var(--s200);
+		border-radius: 4px;
+		font-size: 13px;
+	}
+	.pass-item { display: flex; align-items: center; gap: 8px; color: var(--s700); }
+	.pass-dot { width: 8px; height: 8px; border-radius: 50%; }
+	.pass-dot.ok { background: #16A34A; }
+	.pass-item strong { color: var(--s900); font-weight: 600; }
+
+	/* ============ OG SECTION ============ */
+	.og-row {
+		display: flex;
+		gap: 32px;
+	}
+	.og-device {
+		flex: 1;
+	}
+	.og-frame {
+		border-radius: 8px;
+		overflow: hidden;
+		border: 1px solid var(--s200);
+		background: #fff;
+	}
+	.og-frame.twitter { }
+	.og-frame img {
+		width: 100%;
+		height: 168px;
+		object-fit: cover;
+		display: block;
+	}
+	.og-frame .og-body {
+		padding: 14px 16px;
+	}
+	.og-frame .og-domain {
+		font-size: 11px;
+		color: var(--s500);
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		margin-bottom: 4px;
+	}
+	.og-frame .og-title {
+		font-size: 15px;
+		font-weight: 600;
+		color: var(--s900);
+		margin-bottom: 3px;
+	}
+	.og-frame .og-desc {
+		font-size: 12px;
+		color: var(--s500);
+	}
+	.og-devicename {
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--s500);
+		margin-bottom: 12px;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+	}
+
+	.og-frame.imessage {
+		border-radius: 16px;
+		padding: 0;
+	}
+	.og-frame.imessage .og-body { padding: 10px 14px 12px; }
+	.og-frame.imessage .og-title { font-size: 13px; }
+
+	/* footer */
+	.footer {
+		padding: 48px 80px;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		border-top: 1px solid var(--s200);
+	}
+	.footer span { font-size: 12px; color: var(--s400); }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+	<!-- ============ BENTO HERO ============ -->
+	<section class="bento-hero">
+		<div class="bento-topline">
+			<div class="bento-eyebrow">Brand Foundations</div>
+			<div class="bento-pagetitle">Tailwind Base — Vizuální identita a základní stavební prvky</div>
+		</div>
+
+		<div class="bento-grid">
+			<div class="cell c-logo">
+				<img src="https://tailwind-base.ddev.site/images/logo.svg" alt="PORTA logo">
+				<div class="tag-corner">Primární wordmark na tmavém pozadí</div>
+			</div>
+
+			<div class="cell c-type">
+				<div class="aa">Aa</div>
+				<div class="fname">Poppins · 400–800</div>
+			</div>
+
+			<div class="cell c-red">
+				<div class="hex">#FE0900</div>
+				<div class="lbl">primary 600</div>
+			</div>
+
+			<div class="cell c-favicon">
+				<div class="lbl">Favicon</div>
+				<div class="tab-mock">
+					<div class="tab-chip">
+						<img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt="favicon">
+						tailwind-base
+					</div>
+				</div>
+			</div>
+
+			<div class="cell c-og">
+				<img src="https://tailwind-base.ddev.site/images/og-image.png" alt="OG image">
+				<div class="meta"><div class="lbl">Open Graph</div></div>
+			</div>
+
+			<div class="cell c-sec c-sec1"><div class="hex">#4B4B57</div></div>
+			<div class="cell c-sec c-sec2"><div class="hex">#B1B1BD</div></div>
+			<div class="cell c-sec c-sec3"><div class="hex">#FEDBDA</div></div>
+		</div>
+
+		<div class="bento-scrolldown"><span>Detail níže ↓</span></div>
+	</section>
+
+	<!-- ============ COLORS ============ -->
+	<section class="section">
+		<div class="section-head">
+			<div class="section-title">Barvy</div>
+			<div class="section-num">01 / 04</div>
+		</div>
+
+		<div class="stripes">
+			<div class="stripe-group">
+				<div class="stripe-group-label">Primary</div>
+				<div class="stripe-row primary">
+					<div class="stripe s50"><div class="stripe-text"><span class="steplabel">50</span><span class="hexlabel">#FFEAEA</span></div></div>
+					<div class="stripe s100"><div class="stripe-text"><span class="steplabel">100</span><span class="hexlabel">#FEDBDA</span></div></div>
+					<div class="stripe s200"><div class="stripe-text"><span class="steplabel">200</span><span class="hexlabel">#FFB4B2</span></div></div>
+					<div class="stripe s300"><div class="stripe-text"><span class="steplabel">300</span><span class="hexlabel">#FF928E</span></div></div>
+					<div class="stripe s400"><div class="stripe-text"><span class="steplabel">400</span><span class="hexlabel">#FF6A65</span></div></div>
+					<div class="stripe s500"><div class="stripe-text"><span class="steplabel">500</span><span class="hexlabel">#FE4942</span></div><span class="aa-badge">AA</span></div>
+					<div class="stripe s600"><div class="stripe-text"><span class="steplabel">600</span><span class="hexlabel">#FE0900</span></div><span class="aa-badge">AA</span></div>
+					<div class="stripe s700"><div class="stripe-text"><span class="steplabel">700</span><span class="hexlabel">#C10600</span></div><span class="aa-badge">AA</span></div>
+					<div class="stripe s800"><div class="stripe-text"><span class="steplabel">800</span><span class="hexlabel">#800300</span></div></div>
+					<div class="stripe s900"><div class="stripe-text"><span class="steplabel">900</span><span class="hexlabel">#410200</span></div></div>
+					<div class="stripe s950"><div class="stripe-text"><span class="steplabel">950</span><span class="hexlabel">#1F0000</span></div></div>
+				</div>
+			</div>
+
+			<div class="stripe-group">
+				<div class="stripe-group-label">Secondary</div>
+				<div class="stripe-row secondary">
+					<div class="stripe s50"><div class="stripe-text"><span class="steplabel">50</span><span class="hexlabel">#F0F0F3</span></div></div>
+					<div class="stripe s100"><div class="stripe-text"><span class="steplabel">100</span><span class="hexlabel">#E6E6E9</span></div></div>
+					<div class="stripe s200"><div class="stripe-text"><span class="steplabel">200</span><span class="hexlabel">#CACAD2</span></div></div>
+					<div class="stripe s300"><div class="stripe-text"><span class="steplabel">300</span><span class="hexlabel">#B1B1BD</span></div></div>
+					<div class="stripe s400"><div class="stripe-text"><span class="steplabel">400</span><span class="hexlabel">#9898A8</span></div></div>
+					<div class="stripe s500"><div class="stripe-text"><span class="steplabel">500</span><span class="hexlabel">#7E7E92</span></div><span class="aa-badge">AA</span></div>
+					<div class="stripe s600"><div class="stripe-text"><span class="steplabel">600</span><span class="hexlabel">#646476</span></div><span class="aa-badge">AA</span></div>
+					<div class="stripe s700"><div class="stripe-text"><span class="steplabel">700</span><span class="hexlabel">#4B4B57</span></div><span class="aa-badge">AA</span></div>
+					<div class="stripe s800"><div class="stripe-text"><span class="steplabel">800</span><span class="hexlabel">#30303A</span></div></div>
+					<div class="stripe s900"><div class="stripe-text"><span class="steplabel">900</span><span class="hexlabel">#19191E</span></div></div>
+					<div class="stripe s950"><div class="stripe-text"><span class="steplabel">950</span><span class="hexlabel">#0C0C0D</span></div></div>
+				</div>
+			</div>
+		</div>
+
+		<div class="contrast-legend">
+			<div class="contrast-item">
+				<div class="contrast-swatch p500"></div>
+				<div class="contrast-meta">
+					<strong>Primary 500</strong> — bílá 3.36 <span class="badge-inline">AA*</span> · černá 6.25 <span class="badge-inline">AA</span>
+				</div>
+			</div>
+			<div class="contrast-item">
+				<div class="contrast-swatch s500"></div>
+				<div class="contrast-meta">
+					<strong>Secondary 500</strong> — bílá 3.97 <span class="badge-inline">AA*</span> · černá 5.29 <span class="badge-inline">AA</span>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- ============ TYPOGRAPHY (dark) ============ -->
+	<section class="section section-bg-dark">
+		<div class="section-head">
+			<div class="section-title">Typografie</div>
+			<div class="section-num">02 / 04</div>
+		</div>
+
+		<div class="type-specimen">Aa<span class="accent">Bb</span>Cc</div>
+		<div class="type-sub">Poppins — geometrické grotesque písmo s výraznou osobností, nasazené napříč display, heading i body úrovněmi.</div>
+
+		<div class="weights-row">
+			<div class="weight-item w400"><div class="wname">400 · Regular</div><div class="wsample">Rychlá liška</div></div>
+			<div class="weight-item w500"><div class="wname">500 · Medium</div><div class="wsample">Rychlá liška</div></div>
+			<div class="weight-item w600"><div class="wname">600 · Semibold</div><div class="wsample">Rychlá liška</div></div>
+			<div class="weight-item w700"><div class="wname">700 · Bold</div><div class="wsample">Rychlá liška</div></div>
+			<div class="weight-item w800"><div class="wname">800 · Extrabold</div><div class="wsample">Rychlá liška</div></div>
+		</div>
+
+		<div class="prose-demo">
+			<div>
+				<h3>Perex / Lead</h3>
+				<p class="lead">Vizuální identita staví na kontrastu velkých plošných barev a klidné, disciplinované typografii — jasná hierarchie, žádný šum.</p>
+			</div>
+			<div>
+				<h3>Odstavec</h3>
+				<p>Tailwind Base je referenční nastavení sdílené napříč projekty — barvy, typografie i drobné komponenty vychází ze stejného zdroje pravdy.</p>
+				<p>Škála primární i sekundární barvy je odvozená matematicky, takže kontrastní poměry zůstávají předvídatelné napříč celým rozsahem.</p>
+			</div>
+		</div>
+	</section>
+
+	<!-- ============ FAVICON ============ -->
+	<section class="section section-bg-grey">
+		<div class="section-head">
+			<div class="section-title">Favicon</div>
+			<div class="section-num">03 / 04</div>
+		</div>
+
+		<div class="favicon-row">
+			<div class="fav-mock">
+				<div class="fav-frame tab-16">
+					<img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt="favicon 16px">
+					<span class="fav-title">tailwind-base.ddev.site</span>
+				</div>
+			</div>
+			<div class="fav-mock">
+				<div class="fav-frame tab-32">
+					<img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt="favicon 32px">
+				</div>
+			</div>
+			<div class="fav-bookmark">
+				<img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt="favicon bookmark">
+			</div>
+			<div class="fav-dark-tile">
+				<img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt="favicon dark tile">
+			</div>
+		</div>
+
+		<div class="pass-line">
+			<div class="pass-item"><span class="pass-dot ok"></span><strong>SVG favicon</strong> — přítomen</div>
+			<div class="pass-item"><span class="pass-dot ok"></span><strong>Kontrast na tmavé dlaždici</strong> — OK</div>
+			<div class="pass-item"><span class="pass-dot ok"></span><strong>Čitelnost při 16px</strong> — OK</div>
+			<div class="pass-item"><span class="pass-dot ok"></span><strong>touch-icon</strong> — připraveno</div>
+		</div>
+	</section>
+
+	<!-- ============ OG ============ -->
+	<section class="section">
+		<div class="section-head">
+			<div class="section-title">Open Graph</div>
+			<div class="section-num">04 / 04</div>
+		</div>
+
+		<div class="og-row">
+			<div class="og-device">
+				<div class="og-devicename">Facebook / LinkedIn</div>
+				<div class="og-frame">
+					<img src="https://tailwind-base.ddev.site/images/og-image.png" alt="OG preview 1">
+					<div class="og-body">
+						<div class="og-domain">tailwind-base.ddev.site</div>
+						<div class="og-title">Tailwind Base</div>
+						<div class="og-desc">Vizuální identita a základní stavební prvky</div>
+					</div>
+				</div>
+			</div>
+			<div class="og-device">
+				<div class="og-devicename">X / Twitter</div>
+				<div class="og-frame">
+					<img src="https://tailwind-base.ddev.site/images/og-image.png" alt="OG preview 2">
+					<div class="og-body">
+						<div class="og-domain">tailwind-base.ddev.site</div>
+						<div class="og-title">Tailwind Base</div>
+						<div class="og-desc">Vizuální identita a základní stavební prvky</div>
+					</div>
+				</div>
+			</div>
+			<div class="og-device">
+				<div class="og-devicename">iMessage</div>
+				<div class="og-frame imessage">
+					<img src="https://tailwind-base.ddev.site/images/og-image.png" alt="OG preview 3">
+					<div class="og-body">
+						<div class="og-title">Tailwind Base</div>
+						<div class="og-domain">tailwind-base.ddev.site</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<div class="footer">
+		<span>Tailwind Base — Brand Foundations</span>
+		<span>Varianta A — Bento Overview</span>
+	</div>
+
+</div>
+</body>
+</html>

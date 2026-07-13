@@ -1,0 +1,593 @@
+<title>PORTA — Brand Foundations</title>
+<style>
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-300.woff2') format('woff2');
+		font-weight: 300; font-style: normal; font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-regular.woff2') format('woff2');
+		font-weight: 400; font-style: normal; font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-500.woff2') format('woff2');
+		font-weight: 500; font-style: normal; font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-600.woff2') format('woff2');
+		font-weight: 600; font-style: normal; font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-700.woff2') format('woff2');
+		font-weight: 700; font-style: normal; font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-800.woff2') format('woff2');
+		font-weight: 800; font-style: normal; font-display: swap;
+	}
+
+	:root {
+		--red: #FE4942;
+		--red-600: #FE0900;
+		--dark: #18181B;
+		--mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+	}
+
+	* { box-sizing: border-box; margin: 0; padding: 0; }
+
+	html { width: 1440px; }
+
+	body {
+		font-family: 'Poppins', sans-serif;
+		font-weight: 300;
+		color: #18181B;
+		background: #fff;
+		width: 1440px;
+		overflow-x: hidden;
+	}
+
+	.mono {
+		font-family: var(--mono);
+		font-size: 11px;
+		letter-spacing: 0.02em;
+		text-transform: uppercase;
+	}
+
+	.band {
+		width: 100%;
+		position: relative;
+	}
+
+	/* ---------- BAND 1 — HERO ---------- */
+	.band-hero {
+		background: var(--red);
+		min-height: 900px;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		padding: 64px 80px 96px;
+		position: relative;
+		overflow: hidden;
+	}
+	.band-hero .top-row {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		margin-bottom: 24px;
+	}
+	.band-hero .top-row .mono { color: rgba(255,255,255,0.85); }
+	.band-hero .top-row .mono span { display: block; }
+	.band-hero .top-row .mono span + span { margin-top: 4px; }
+	.hero-logo-wrap {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex: 1;
+	}
+	.hero-logo-wrap img {
+		width: 1180px;
+		max-width: 100%;
+		height: auto;
+		filter: brightness(0) invert(1);
+	}
+	.hero-tagline {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-end;
+		margin-top: 32px;
+	}
+	.hero-tagline .claim {
+		font-weight: 600;
+		font-size: 28px;
+		color: #fff;
+		letter-spacing: -0.01em;
+	}
+	.hero-tagline .mono {
+		color: rgba(255,255,255,0.85);
+		text-align: right;
+	}
+	.hero-tagline .mono span { display: block; }
+	.hero-tagline .mono span + span { margin-top: 4px; }
+
+	/* ---------- BAND 2 — PALETTE ---------- */
+	.band-palette { background: #fff; padding: 0; }
+	.palette-header {
+		padding: 72px 80px 40px;
+	}
+	.palette-header .eyebrow {
+		color: var(--red-600);
+		font-weight: 700;
+		margin-bottom: 12px;
+	}
+	.palette-header h2 {
+		font-size: 44px;
+		font-weight: 700;
+		letter-spacing: -0.02em;
+	}
+	.stripe-set { display: flex; flex-direction: column; }
+	.stripe {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0 80px;
+	}
+	.stripe .swatch-name { font-weight: 700; font-size: 22px; }
+	.stripe .swatch-hex { font-family: var(--mono); font-size: 14px; letter-spacing: 0.02em; }
+	.stripe .swatch-left { display: flex; align-items: baseline; gap: 20px; }
+	.stripe .swatch-badge {
+		font-family: var(--mono);
+		font-size: 11px;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		padding: 6px 12px;
+		border-radius: 999px;
+		display: flex;
+		gap: 10px;
+	}
+	.stripe .swatch-badge .ok { opacity: 1; }
+	.stripe .swatch-badge .bad { opacity: 0.45; text-decoration: line-through; }
+	.on-light { color: #18181B; }
+	.on-light .swatch-badge { border: 1px solid rgba(0,0,0,0.18); }
+	.on-dark { color: #ffffff; }
+	.on-dark .swatch-badge { border: 1px solid rgba(255,255,255,0.35); }
+
+	.secondary-block { padding: 56px 80px 96px; }
+	.secondary-block .eyebrow {
+		color: #4B4B57;
+		font-weight: 700;
+		margin-bottom: 20px;
+		display: block;
+	}
+	.mini-stripe-row { display: flex; width: 100%; height: 96px; }
+	.mini-stripe {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		align-items: center;
+		gap: 4px;
+	}
+	.mini-stripe .n { font-weight: 700; font-size: 15px; }
+	.mini-stripe .h { font-family: var(--mono); font-size: 10px; }
+
+	/* ---------- BAND 3 — TYPOGRAPHY ---------- */
+	.band-type {
+		background: var(--dark);
+		color: #fff;
+		padding: 96px 80px 112px;
+	}
+	.band-type .eyebrow {
+		color: var(--red);
+		font-weight: 700;
+		font-family: var(--mono);
+		font-size: 11px;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		margin-bottom: 48px;
+		display: block;
+	}
+	.type-row {
+		display: flex;
+		align-items: baseline;
+		gap: 48px;
+		border-top: 1px solid rgba(255,255,255,0.12);
+		padding: 28px 0;
+	}
+	.type-row:last-child { border-bottom: 1px solid rgba(255,255,255,0.12); }
+	.type-row .aa {
+		width: 190px;
+		flex-shrink: 0;
+		font-family: 'Poppins', sans-serif;
+	}
+	.type-row .pangram {
+		flex: 1;
+		font-family: 'Poppins', sans-serif;
+		letter-spacing: -0.01em;
+		line-height: 1.05;
+	}
+	.type-row .meta {
+		width: 190px;
+		flex-shrink: 0;
+		text-align: right;
+		color: rgba(255,255,255,0.55);
+	}
+	.type-row .meta span { display: block; }
+	.type-row .meta span + span { margin-top: 3px; }
+
+	.w300 { font-weight: 300; }
+	.w400 { font-weight: 400; }
+	.w500 { font-weight: 500; }
+	.w600 { font-weight: 600; }
+	.w700 { font-weight: 700; }
+	.w800 { font-weight: 800; }
+
+	/* ---------- BAND 4 — LOGO USAGE ---------- */
+	.band-logo { display: flex; width: 100%; min-height: 520px; }
+	.logo-third {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		position: relative;
+		padding: 40px;
+	}
+	.logo-third img { width: 260px; height: auto; }
+	.logo-third.on-red { background: var(--red); }
+	.logo-third.on-white { background: #fff; }
+	.logo-third.on-dark-panel { background: var(--dark); }
+	.logo-third .cap {
+		position: absolute;
+		bottom: 32px;
+		left: 40px;
+		font-family: var(--mono);
+		font-size: 11px;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+	.logo-third.on-red .cap { color: rgba(255,255,255,0.85); }
+	.logo-third.on-white .cap { color: rgba(0,0,0,0.55); }
+	.logo-third.on-dark-panel .cap { color: rgba(255,255,255,0.55); }
+	.logo-third.on-red img { filter: brightness(0) invert(1); }
+	.logo-third.on-dark-panel img { filter: brightness(0) invert(1); }
+
+	/* ---------- BAND 5 — IN THE WILD ---------- */
+	.band-wild {
+		background: #fff;
+		padding: 96px 80px 112px;
+		display: flex;
+		gap: 80px;
+	}
+	.wild-col { flex: 1; }
+	.wild-col .eyebrow {
+		color: var(--red-600);
+		font-weight: 700;
+		font-family: var(--mono);
+		font-size: 11px;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		margin-bottom: 32px;
+		display: block;
+	}
+	.tab-mockup {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		background: #E6E6E9;
+		border-radius: 10px 10px 0 0;
+		padding: 12px 16px;
+		width: 320px;
+	}
+	.tab-mockup img { width: 16px; height: 16px; }
+	.tab-mockup .tab-label {
+		font-size: 12px;
+		font-weight: 500;
+		color: #30303A;
+	}
+	.tab-body {
+		width: 320px;
+		height: 44px;
+		background: #fff;
+		border: 1px solid #CACAD2;
+		border-top: none;
+		border-radius: 0 0 10px 10px;
+	}
+	.ios-tiles {
+		display: flex;
+		gap: 24px;
+		margin-top: 40px;
+		align-items: flex-end;
+	}
+	.ios-tile {
+		background: var(--red);
+		border-radius: 22%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+	}
+	.ios-tile img { width: 55%; height: auto; filter: brightness(0) invert(1); }
+	.ios-tile.lg { width: 120px; height: 120px; }
+	.ios-tile.sm { width: 72px; height: 72px; }
+	.wild-annot {
+		margin-top: 28px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.wild-annot .mono { color: #4B4B57; }
+	.wild-annot .pass { color: #166534; }
+	.wild-annot .fail { color: var(--red-600); }
+
+	.fb-card {
+		width: 100%;
+		max-width: 500px;
+		border: 1px solid #CACAD2;
+		border-radius: 10px;
+		overflow: hidden;
+		background: #fff;
+	}
+	.fb-card .fb-chrome {
+		padding: 10px 14px;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		border-bottom: 1px solid #E6E6E9;
+	}
+	.fb-card .fb-chrome .dot {
+		width: 8px; height: 8px; border-radius: 50%; background: #B1B1BD;
+	}
+	.fb-card .fb-chrome .who { font-size: 12px; font-weight: 600; color: #30303A; }
+	.fb-card .og-img {
+		width: 100%;
+		aspect-ratio: 1.91 / 1;
+		object-fit: cover;
+		display: block;
+		background: var(--dark);
+	}
+	.fb-card .fb-meta {
+		padding: 12px 14px;
+		background: #F0F0F3;
+	}
+	.fb-card .fb-meta .domain {
+		font-size: 11px;
+		text-transform: uppercase;
+		color: #7E7E92;
+		letter-spacing: 0.04em;
+		margin-bottom: 4px;
+	}
+	.fb-card .fb-meta .title { font-size: 15px; font-weight: 600; color: #19191E; }
+
+	/* ---------- FOOTER ---------- */
+	.band-footer {
+		background: #fff;
+		padding: 40px 80px 56px;
+	}
+	.footer-rule {
+		height: 3px;
+		background: var(--red);
+		width: 100%;
+		margin-bottom: 28px;
+	}
+	.footer-grid {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 40px;
+		color: #4B4B57;
+	}
+	.footer-grid .mono { white-space: nowrap; }
+</style>
+
+<!-- ================= BAND 1 — HERO ================= -->
+<section class="band band-hero">
+	<div class="top-row">
+		<div class="mono">
+			<span>--color-primary-500</span>
+			<span>#FE4942</span>
+		</div>
+		<div class="mono" style="text-align:right;">
+			<span>PORTA / BRAND FOUNDATIONS</span>
+			<span>REV. 2026-07-12</span>
+		</div>
+	</div>
+	<div class="hero-logo-wrap">
+		<img src="https://tailwind-base.ddev.site/images/logo.svg" alt="PORTA">
+	</div>
+	<div class="hero-tagline">
+		<div class="claim">Otevíráme dveře, které jiní nevidí.</div>
+		<div class="mono">
+			<span>font-family: Poppins</span>
+			<span>weights: 300 / 400 / 500 / 600 / 700 / 800</span>
+		</div>
+	</div>
+</section>
+
+<!-- ================= BAND 2 — PALETTE ================= -->
+<section class="band band-palette">
+	<div class="palette-header">
+		<div class="eyebrow mono">02 — PALETA</div>
+		<h2>Primární škála</h2>
+	</div>
+
+	<div class="stripe-set">
+		<div class="stripe on-light" style="height:56px; background:#FFEAEA;">
+			<div class="swatch-left"><span class="swatch-name">50</span><span class="swatch-hex">#FFEAEA</span></div>
+		</div>
+		<div class="stripe on-light" style="height:64px; background:#FEDBDA;">
+			<div class="swatch-left"><span class="swatch-name">100</span><span class="swatch-hex">#FEDBDA</span></div>
+		</div>
+		<div class="stripe on-light" style="height:76px; background:#FFB4B2;">
+			<div class="swatch-left"><span class="swatch-name">200</span><span class="swatch-hex">#FFB4B2</span></div>
+		</div>
+		<div class="stripe on-light" style="height:88px; background:#FF928E;">
+			<div class="swatch-left"><span class="swatch-name">300</span><span class="swatch-hex">#FF928E</span></div>
+		</div>
+		<div class="stripe on-light" style="height:104px; background:#FF6A65;">
+			<div class="swatch-left"><span class="swatch-name">400</span><span class="swatch-hex">#FF6A65</span></div>
+		</div>
+		<div class="stripe on-light" style="height:180px; background:#FE4942;">
+			<div class="swatch-left">
+				<span class="swatch-name">500 — primary</span>
+				<span class="swatch-hex">#FE4942</span>
+			</div>
+			<div class="swatch-badge mono">
+				<span class="ok">W 3.36 AA</span>
+				<span class="ok">B 6.25 AA</span>
+			</div>
+		</div>
+		<div class="stripe on-light" style="height:104px; background:#FE0900;">
+			<div class="swatch-left"><span class="swatch-name">600</span><span class="swatch-hex">#FE0900</span></div>
+			<div class="swatch-badge mono"><span class="ok">W 4.05 AA</span></div>
+		</div>
+		<div class="stripe on-light" style="height:88px; background:#C10600;">
+			<div class="swatch-left"><span class="swatch-name">700</span><span class="swatch-hex">#C10600</span></div>
+			<div class="swatch-badge mono"><span class="ok">W 6.52 AA</span></div>
+		</div>
+		<div class="stripe on-light" style="height:76px; background:#800300;">
+			<div class="swatch-left"><span class="swatch-name">800</span><span class="swatch-hex">#800300</span></div>
+			<div class="swatch-badge mono"><span class="ok">W 10.6 AA</span></div>
+		</div>
+		<div class="stripe on-dark" style="height:64px; background:#410200;">
+			<div class="swatch-left"><span class="swatch-name">900</span><span class="swatch-hex">#410200</span></div>
+			<div class="swatch-badge mono"><span class="ok">W 15.4 AAA</span></div>
+		</div>
+		<div class="stripe on-dark" style="height:56px; background:#1F0000;">
+			<div class="swatch-left"><span class="swatch-name">950</span><span class="swatch-hex">#1F0000</span></div>
+			<div class="swatch-badge mono"><span class="ok">W 19.1 AAA</span></div>
+		</div>
+	</div>
+
+	<div class="secondary-block">
+		<span class="eyebrow mono">SEKUNDÁRNÍ ŠKÁLA — neutral gray</span>
+		<div class="mini-stripe-row">
+			<div class="mini-stripe" style="background:#F0F0F3;"><span class="n">50</span><span class="h mono">#F0F0F3</span></div>
+			<div class="mini-stripe" style="background:#E6E6E9;"><span class="n">100</span><span class="h mono">#E6E6E9</span></div>
+			<div class="mini-stripe" style="background:#CACAD2;"><span class="n">200</span><span class="h mono">#CACAD2</span></div>
+			<div class="mini-stripe" style="background:#B1B1BD;"><span class="n">300</span><span class="h mono">#B1B1BD</span></div>
+			<div class="mini-stripe" style="background:#9898A8;"><span class="n">400</span><span class="h mono">#9898A8</span></div>
+			<div class="mini-stripe" style="background:#7E7E92; color:#fff;">
+				<span class="n">500</span><span class="h mono">#7E7E92</span>
+				<span class="mono" style="font-size:9px; opacity:.85;">W 3.97 · B 5.29 AA</span>
+			</div>
+			<div class="mini-stripe" style="background:#646476; color:#fff;"><span class="n">600</span><span class="h mono">#646476</span></div>
+			<div class="mini-stripe" style="background:#4B4B57; color:#fff;"><span class="n">700</span><span class="h mono">#4B4B57</span></div>
+			<div class="mini-stripe" style="background:#30303A; color:#fff;"><span class="n">800</span><span class="h mono">#30303A</span></div>
+			<div class="mini-stripe" style="background:#19191E; color:#fff;"><span class="n">900</span><span class="h mono">#19191E</span></div>
+			<div class="mini-stripe" style="background:#0C0C0D; color:#fff;"><span class="n">950</span><span class="h mono">#0C0C0D</span></div>
+		</div>
+	</div>
+</section>
+
+<!-- ================= BAND 3 — TYPOGRAPHY ================= -->
+<section class="band band-type">
+	<span class="eyebrow">03 — TYPOGRAFIE / POPPINS</span>
+
+	<div class="type-row">
+		<div class="aa w300" style="font-size:64px;">Aa</div>
+		<div class="pangram w300" style="font-size:34px;">Příliš žluťoučký kůň úpěl ďábelské ódy</div>
+		<div class="meta mono"><span>weight 300</span><span>light</span></div>
+	</div>
+	<div class="type-row">
+		<div class="aa w400" style="font-size:68px;">Aa</div>
+		<div class="pangram w400" style="font-size:38px;">Příliš žluťoučký kůň úpěl ďábelské ódy</div>
+		<div class="meta mono"><span>weight 400</span><span>regular</span></div>
+	</div>
+	<div class="type-row">
+		<div class="aa w500" style="font-size:76px;">Aa</div>
+		<div class="pangram w500" style="font-size:44px;">Příliš žluťoučký kůň úpěl ďábelské ódy</div>
+		<div class="meta mono"><span>weight 500</span><span>medium</span></div>
+	</div>
+	<div class="type-row">
+		<div class="aa w600" style="font-size:86px;">Aa</div>
+		<div class="pangram w600" style="font-size:52px;">Příliš žluťoučký kůň úpěl ďábelské ódy</div>
+		<div class="meta mono"><span>weight 600</span><span>semibold</span></div>
+	</div>
+	<div class="type-row">
+		<div class="aa w700" style="font-size:98px;">Aa</div>
+		<div class="pangram w700" style="font-size:62px; letter-spacing:-0.02em;">Příliš žluťoučký kůň úpěl…</div>
+		<div class="meta mono"><span>weight 700</span><span>bold</span></div>
+	</div>
+	<div class="type-row">
+		<div class="aa w800" style="font-size:112px;">Aa</div>
+		<div class="pangram w800" style="font-size:74px; letter-spacing:-0.02em;">Příliš žluťoučký kůň…</div>
+		<div class="meta mono"><span>weight 800</span><span>extrabold</span></div>
+	</div>
+</section>
+
+<!-- ================= BAND 4 — LOGO USAGE ================= -->
+<section class="band band-logo">
+	<div class="logo-third on-red">
+		<img src="https://tailwind-base.ddev.site/images/logo.svg" alt="PORTA on red">
+		<span class="cap mono">na primární / #FE4942</span>
+	</div>
+	<div class="logo-third on-white">
+		<img src="https://tailwind-base.ddev.site/images/logo.svg" alt="PORTA on white">
+		<span class="cap mono">na bílé / #FFFFFF</span>
+	</div>
+	<div class="logo-third on-dark-panel">
+		<img src="https://tailwind-base.ddev.site/images/logo.svg" alt="PORTA on dark">
+		<span class="cap mono">na tmavé / #18181B</span>
+	</div>
+</section>
+
+<!-- ================= BAND 5 — IN THE WILD ================= -->
+<section class="band band-wild">
+	<div class="wild-col">
+		<span class="eyebrow">04 — IDENTITA V PROVOZU / FAVICON</span>
+		<div class="tab-mockup">
+			<img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt="favicon">
+			<span class="tab-label">PORTA — Brand Foundations</span>
+		</div>
+		<div class="tab-body"></div>
+
+		<div class="ios-tiles">
+			<div class="ios-tile lg"><img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt="iOS touch icon large"></div>
+			<div class="ios-tile sm"><img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt="iOS touch icon small"></div>
+		</div>
+
+		<div class="wild-annot">
+			<span class="mono pass">PASS — favicon.svg renderuje ostře @ 16px</span>
+			<span class="mono pass">PASS — touch-icon kontrast na domovské obrazovce</span>
+			<span class="mono">SRC — /images/touch/favicon.svg</span>
+		</div>
+	</div>
+
+	<div class="wild-col">
+		<span class="eyebrow">OG SHARE CARD</span>
+		<div class="fb-card">
+			<div class="fb-chrome">
+				<div class="dot"></div><div class="dot"></div><div class="dot"></div>
+				<span class="who">facebook.com/sharer</span>
+			</div>
+			<img class="og-img" src="https://tailwind-base.ddev.site/images/og-image.png" alt="OG image preview">
+			<div class="fb-meta">
+				<div class="domain">TAILWIND-BASE.DDEV.SITE</div>
+				<div class="title">PORTA — Brand Foundations</div>
+			</div>
+		</div>
+		<div class="wild-annot">
+			<span class="mono pass">PASS — og:image 1200×630, poměr 1.91:1</span>
+			<span class="mono fail">FAIL — chybí og:image:alt v metadatech</span>
+			<span class="mono">SRC — /images/og-image.png</span>
+		</div>
+	</div>
+</section>
+
+<!-- ================= FOOTER ================= -->
+<footer class="band band-footer">
+	<div class="footer-rule"></div>
+	<div class="footer-grid mono">
+		<span>PRIMARY-500 #FE4942</span>
+		<span>SECONDARY-500 #7E7E92</span>
+		<span>DARK #18181B</span>
+		<span>FONT POPPINS 300–800</span>
+		<span>W 3.36 AA / B 6.25 AA</span>
+		<span>REV. 2026-07-12</span>
+	</div>
+</footer>

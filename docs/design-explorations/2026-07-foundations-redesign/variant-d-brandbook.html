@@ -1,0 +1,692 @@
+<title>Tailwind Base — Brand Manual</title>
+<style>
+	@font-face {
+		font-family: 'Poppins';
+		font-weight: 300;
+		font-style: normal;
+		font-display: swap;
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-300.woff2') format('woff2');
+	}
+	@font-face {
+		font-family: 'Poppins';
+		font-weight: 400;
+		font-style: normal;
+		font-display: swap;
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-regular.woff2') format('woff2');
+	}
+	@font-face {
+		font-family: 'Poppins';
+		font-weight: 500;
+		font-style: normal;
+		font-display: swap;
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-500.woff2') format('woff2');
+	}
+	@font-face {
+		font-family: 'Poppins';
+		font-weight: 600;
+		font-style: normal;
+		font-display: swap;
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-600.woff2') format('woff2');
+	}
+	@font-face {
+		font-family: 'Poppins';
+		font-weight: 700;
+		font-style: normal;
+		font-display: swap;
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-700.woff2') format('woff2');
+	}
+	@font-face {
+		font-family: 'Poppins';
+		font-weight: 800;
+		font-style: normal;
+		font-display: swap;
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-800.woff2') format('woff2');
+	}
+
+	:root,
+	html[data-theme='dark'] {
+		--page: #101014;
+		--panel: #1a1a1e;
+		--text: #f3f1ee;
+		--muted: #9999a8;
+		--hairline: #31313a;
+		--accent: #fe4942;
+		--band-alt: #16161a;
+	}
+
+	html[data-theme='light'] {
+		--page: #ffffff;
+		--panel: #f6f6f8;
+		--text: #18181b;
+		--muted: #656576;
+		--hairline: #e6e6ea;
+		--accent: #fe4942;
+		--band-alt: #f6f6f8;
+	}
+
+	* {
+		box-sizing: border-box;
+	}
+
+	html {
+		background: var(--page);
+	}
+
+	body {
+		margin: 0;
+		background: var(--page);
+		color: var(--text);
+		font-family: 'Poppins', sans-serif;
+		font-weight: 300;
+		-webkit-font-smoothing: antialiased;
+		width: 1440px;
+	}
+
+	.mono {
+		font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+		letter-spacing: 0.01em;
+	}
+
+	.band {
+		width: 100%;
+		padding: 150px 0;
+		border-bottom: 1px solid var(--hairline);
+	}
+
+	.band--alt {
+		background: var(--band-alt);
+	}
+
+	.wrap {
+		max-width: 1120px;
+		margin: 0 auto;
+		padding: 0 64px;
+	}
+
+	.kicker {
+		font-size: 13px;
+		text-transform: uppercase;
+		letter-spacing: 0.22em;
+		color: var(--muted);
+		font-weight: 500;
+		margin: 0 0 28px;
+	}
+
+	.rule {
+		height: 2px;
+		width: 84px;
+		background: var(--accent);
+		border: none;
+		margin: 32px 0;
+	}
+
+	/* disclosure rows */
+	.disclosure {
+		margin-top: 40px;
+		border-top: 1px solid var(--hairline);
+	}
+
+	.disclosure summary {
+		list-style: none;
+		cursor: default;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 18px 0;
+		font-size: 12px;
+		font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+		color: var(--muted);
+		letter-spacing: 0.02em;
+	}
+
+	.disclosure summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.disclosure .chev {
+		font-size: 10px;
+		opacity: 0.6;
+	}
+
+	.audit-note {
+		font-size: 12px;
+		color: var(--muted);
+		letter-spacing: 0.01em;
+	}
+
+	/* ---------- 1. COVER ---------- */
+	.cover {
+		min-height: 760px;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		padding-top: 190px;
+		padding-bottom: 60px;
+	}
+
+	.cover h1 {
+		font-size: 100px;
+		line-height: 1.02;
+		font-weight: 700;
+		letter-spacing: -0.03em;
+		margin: 0;
+	}
+
+	.cover .tagline {
+		font-size: 22px;
+		font-weight: 300;
+		color: var(--muted);
+		margin: 28px 0 0;
+	}
+
+	.cover-meta {
+		margin-top: 130px;
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-end;
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	.cover-meta .logo-mark {
+		height: 22px;
+		opacity: 0.9;
+	}
+
+	html[data-theme='light'] .logo-mark {
+		filter: none;
+	}
+
+
+
+	/* ---------- 2. ZNAČKA ---------- */
+	.logo-panel {
+		background: var(--panel);
+		border: 1px solid var(--hairline);
+		border-radius: 4px;
+		padding: 120px 80px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.logo-panel img {
+		height: 96px;
+		width: auto;
+	}
+
+
+
+	.brand-row {
+		display: flex;
+		gap: 56px;
+		align-items: center;
+		margin-top: 56px;
+	}
+
+	.tab-mock {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		background: var(--panel);
+		border: 1px solid var(--hairline);
+		border-radius: 8px 8px 0 0;
+		padding: 10px 16px;
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	.tab-mock img {
+		width: 14px;
+		height: 14px;
+	}
+
+	.tile-mock {
+		width: 64px;
+		height: 64px;
+		border-radius: 14px;
+		background: #18181B;
+		border: 1px solid var(--hairline);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.tile-mock img {
+		width: 34px;
+		height: 34px;
+	}
+
+	.brand-caption {
+		font-size: 14px;
+		color: var(--muted);
+		margin-top: 24px;
+	}
+
+	/* ---------- 3. HLAS ZNAČKY ---------- */
+	.voice-grid {
+		display: grid;
+		grid-template-columns: 1.1fr 1fr;
+		gap: 96px;
+		align-items: start;
+	}
+
+	.voice-lead {
+		font-size: 34px;
+		line-height: 1.42;
+		font-weight: 300;
+		letter-spacing: -0.01em;
+		margin: 0;
+	}
+
+	.voice-principle {
+		display: flex;
+		gap: 22px;
+		padding: 28px 0;
+		border-top: 1px solid var(--hairline);
+	}
+
+	.voice-principle:first-child {
+		border-top: none;
+		padding-top: 0;
+	}
+
+	.voice-principle .idx {
+		font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+		color: var(--accent);
+		font-size: 14px;
+		padding-top: 3px;
+	}
+
+	.voice-principle p {
+		margin: 0;
+		font-size: 18px;
+		line-height: 1.5;
+		font-weight: 300;
+	}
+
+	.voice-source {
+		margin-top: 44px;
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	/* ---------- 4. BARVY ---------- */
+	.section-heading {
+		font-size: 15px;
+		text-transform: uppercase;
+		letter-spacing: 0.2em;
+		color: var(--muted);
+		font-weight: 500;
+		margin: 0 0 64px;
+	}
+
+	.swatch-bar {
+		display: flex;
+		width: 100%;
+		height: 132px;
+		border-radius: 3px;
+		overflow: hidden;
+	}
+
+	.swatch-bar.secondary {
+		height: 88px;
+		margin-top: 20px;
+	}
+
+	.swatch {
+		flex: 1 1 auto;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		padding: 12px 14px;
+		font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+		font-size: 12px;
+		position: relative;
+	}
+
+	.swatch .aa {
+		position: absolute;
+		top: 10px;
+		left: 14px;
+		font-size: 9px;
+		letter-spacing: 0.1em;
+		border: 1px solid currentColor;
+		border-radius: 2px;
+		padding: 2px 5px;
+		opacity: 0.85;
+	}
+
+	.colour-annotation {
+		margin-top: 28px;
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	/* ---------- 5. TYPOGRAFIE ---------- */
+	.specimen {
+		display: flex;
+		align-items: baseline;
+		gap: 64px;
+		margin-bottom: 88px;
+	}
+
+	.specimen .aa-big {
+		font-size: 220px;
+		font-weight: 600;
+		line-height: 1;
+		letter-spacing: -0.02em;
+	}
+
+	.specimen .pangram {
+		font-size: 26px;
+		font-weight: 300;
+		color: var(--muted);
+		max-width: 360px;
+		line-height: 1.4;
+	}
+
+	.weight-list {
+		border-top: 1px solid var(--hairline);
+	}
+
+	.weight-row {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		padding: 26px 0;
+		border-bottom: 1px solid var(--hairline);
+	}
+
+	.weight-row .sample {
+		font-size: 32px;
+		letter-spacing: -0.01em;
+	}
+
+	.weight-row .meta {
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	/* ---------- 6. SDÍLENÍ ---------- */
+	.share-wrap {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 40px;
+	}
+
+	.og-card {
+		width: 560px;
+		border-radius: 8px;
+		overflow: hidden;
+		border: 1px solid var(--hairline);
+		background: var(--panel);
+	}
+
+	.og-card img {
+		width: 100%;
+		display: block;
+	}
+
+	.og-card .og-meta {
+		padding: 16px 20px;
+		font-size: 13px;
+		color: var(--muted);
+	}
+
+	.og-card .og-meta strong {
+		display: block;
+		color: var(--text);
+		font-weight: 500;
+		font-size: 15px;
+		margin-bottom: 2px;
+	}
+
+	.share-thumb {
+		width: 132px;
+		border-radius: 8px;
+		overflow: hidden;
+		border: 1px solid var(--hairline);
+		background: var(--panel);
+		opacity: 0.75;
+	}
+
+	.share-thumb img {
+		width: 100%;
+		display: block;
+	}
+
+	.share-thumb .label {
+		padding: 8px 10px;
+		font-size: 10px;
+		color: var(--muted);
+		font-family: ui-monospace, monospace;
+	}
+
+	.share-audit {
+		text-align: center;
+		margin-top: 40px;
+	}
+
+	/* ---------- FOOTER ---------- */
+	.footer {
+		padding: 80px 0 90px;
+		border-bottom: none;
+	}
+
+	.footer .rule {
+		margin: 0 0 40px;
+	}
+
+	.footer-row {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-end;
+	}
+
+	.footer-tokens {
+		font-size: 12px;
+		color: var(--muted);
+		line-height: 1.9;
+	}
+
+	.footer-credit {
+		font-size: 13px;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		font-weight: 600;
+	}
+</style>
+
+<html data-theme="dark">
+<body>
+
+	<!-- 1. COVER -->
+	<section class="band cover">
+		<div class="wrap">
+			<p class="kicker mono">Brand manual</p>
+			<h1>Tailwind&nbsp;Base</h1>
+			<p class="tagline">Vizuální identita a základní stavební prvky</p>
+			<hr class="rule">
+			<div class="cover-meta">
+				<span class="mono">rev. 2026-07 · tokens: settings.css @theme</span>
+				<img class="logo-mark" src="https://tailwind-base.ddev.site/images/logo.svg" alt="PORTA DESIGN">
+			</div>
+		</div>
+	</section>
+
+	<!-- 2. ZNAČKA -->
+	<section class="band band--alt">
+		<div class="wrap">
+			<p class="section-heading">Značka</p>
+			<div class="logo-panel">
+				<img src="https://tailwind-base.ddev.site/images/logo.svg" alt="Tailwind Base logo">
+			</div>
+			<div class="brand-row">
+				<div class="tab-mock">
+					<img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt="favicon">
+					<span>Tailwind Base</span>
+				</div>
+				<div class="tile-mock">
+					<img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt="iOS tile">
+				</div>
+			</div>
+			<p class="brand-caption">Favicon a dlaždice sdílejí jednu vektorovou stopu se základním logem.</p>
+
+			<details class="disclosure">
+				<summary><span>Favicon audit — 7 kontrol, vše OK</span><span class="chev">＋</span></summary>
+			</details>
+		</div>
+	</section>
+
+	<!-- 3. HLAS ZNAČKY -->
+	<section class="band">
+		<div class="wrap">
+			<p class="section-heading">Hlas značky</p>
+			<div class="voice-grid">
+				<p class="voice-lead">Porta Design komunikuje jako chytrý kamarád z oboru — neformální, sebevědomý, bez arogance. Píšeme konverzačně, jako u kafe, ne na konferenci.</p>
+				<div>
+					<div class="voice-principle">
+						<span class="idx mono">01</span>
+						<p>Hook je příběh, ne definice.</p>
+					</div>
+					<div class="voice-principle">
+						<span class="idx mono">02</span>
+						<p>České idiomy a obrazný jazyk — „nenapálí vás“, „bludný kruh čudlíků a barev“.</p>
+					</div>
+					<div class="voice-principle">
+						<span class="idx mono">03</span>
+						<p>Soft CTA s konkrétní nabídkou — „mrkněte na náš UX audit“.</p>
+					</div>
+					<p class="voice-source mono">Zdroj: DESIGN.md</p>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- 4. BARVY -->
+	<section class="band band--alt">
+		<div class="wrap">
+			<p class="section-heading">Barvy</p>
+
+			<div class="swatch-bar">
+				<div class="swatch" style="background:#FFEAEA; flex-grow:0.6; color:#18181B;">50</div>
+				<div class="swatch" style="background:#FEDBDA; flex-grow:0.6; color:#18181B;">100</div>
+				<div class="swatch" style="background:#FFB4B2; flex-grow:0.8; color:#18181B;">200</div>
+				<div class="swatch" style="background:#FF928E; flex-grow:0.8; color:#18181B;">300</div>
+				<div class="swatch" style="background:#FF6A65; flex-grow:1; color:#18181B;">400</div>
+				<div class="swatch" style="background:#FE4942; flex-grow:2.2; color:#ffffff;">
+					<span class="aa">AA</span>
+					500 · #FE4942
+				</div>
+				<div class="swatch" style="background:#FE0900; flex-grow:1.2; color:#ffffff;">600</div>
+				<div class="swatch" style="background:#C10600; flex-grow:1; color:#ffffff;">700</div>
+				<div class="swatch" style="background:#800300; flex-grow:0.8; color:#ffffff;">800</div>
+				<div class="swatch" style="background:#410200; flex-grow:0.7; color:#ffffff;">900</div>
+				<div class="swatch" style="background:#1F0000; flex-grow:0.6; color:#ffffff;">950</div>
+			</div>
+
+			<div class="swatch-bar secondary">
+				<div class="swatch" style="background:#F0F0F3; flex-grow:0.7; color:#18181B;">50</div>
+				<div class="swatch" style="background:#E6E6E9; flex-grow:0.7; color:#18181B;">100</div>
+				<div class="swatch" style="background:#CACAD2; flex-grow:0.8; color:#18181B;">200</div>
+				<div class="swatch" style="background:#B1B1BD; flex-grow:0.8; color:#18181B;">300</div>
+				<div class="swatch" style="background:#9898A8; flex-grow:1; color:#18181B;">400</div>
+				<div class="swatch" style="background:#7E7E92; flex-grow:1.4; color:#ffffff;">500 · #7E7E92</div>
+				<div class="swatch" style="background:#646476; flex-grow:1; color:#ffffff;">600</div>
+				<div class="swatch" style="background:#4B4B58; flex-grow:0.8; color:#ffffff;">700</div>
+				<div class="swatch" style="background:#30303A; flex-grow:0.7; color:#ffffff;">800</div>
+				<div class="swatch" style="background:#19191E; flex-grow:0.6; color:#ffffff;">900</div>
+				<div class="swatch" style="background:#0C0C0D; flex-grow:0.5; color:#ffffff;">950</div>
+			</div>
+
+			<p class="colour-annotation mono">primary-500 · W 3.36 / B 6.25 → AA &nbsp;·&nbsp; secondary-500 · W 3.97 / B 5.29 → AA</p>
+
+			<details class="disclosure">
+				<summary><span>Kontrastní matice — primary/secondary × text</span><span class="chev">＋</span></summary>
+			</details>
+		</div>
+	</section>
+
+	<!-- 5. TYPOGRAFIE -->
+	<section class="band">
+		<div class="wrap">
+			<p class="section-heading">Typografie</p>
+
+			<div class="specimen">
+				<div class="aa-big">Aa</div>
+				<div class="pangram">Příliš žluťoučký kůň úpěl ďábelské ódy.</div>
+			</div>
+
+			<div class="weight-list">
+				<div class="weight-row">
+					<span class="sample" style="font-weight:300;">Poppins Light</span>
+					<span class="meta mono">300 · text</span>
+				</div>
+				<div class="weight-row">
+					<span class="sample" style="font-weight:400;">Poppins Regular</span>
+					<span class="meta mono">400 · body</span>
+				</div>
+				<div class="weight-row">
+					<span class="sample" style="font-weight:500;">Poppins Medium</span>
+					<span class="meta mono">500 · lead</span>
+				</div>
+				<div class="weight-row">
+					<span class="sample" style="font-weight:600;">Poppins SemiBold</span>
+					<span class="meta mono">600 · headings</span>
+				</div>
+				<div class="weight-row">
+					<span class="sample" style="font-weight:700;">Poppins Bold</span>
+					<span class="meta mono">700 · display</span>
+				</div>
+				<div class="weight-row">
+					<span class="sample" style="font-weight:800;">Poppins ExtraBold</span>
+					<span class="meta mono">800 · rare emphasis</span>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- 6. SDÍLENÍ -->
+	<section class="band band--alt">
+		<div class="wrap">
+			<p class="section-heading">Sdílení</p>
+			<div class="share-wrap">
+				<div class="share-thumb">
+					<img src="https://tailwind-base.ddev.site/images/og-image.png" alt="X preview">
+					<div class="label">X / Twitter</div>
+				</div>
+				<div class="og-card">
+					<img src="https://tailwind-base.ddev.site/images/og-image.png" alt="Open Graph preview">
+					<div class="og-meta">
+						<strong>Tailwind Base</strong>
+						tailwind-base.ddev.site
+					</div>
+				</div>
+				<div class="share-thumb">
+					<img src="https://tailwind-base.ddev.site/images/og-image.png" alt="Slack preview">
+					<div class="label">Slack</div>
+				</div>
+			</div>
+			<p class="share-audit audit-note mono">og:image 1200×630 · 96 kB · ok</p>
+		</div>
+	</section>
+
+	<!-- FOOTER -->
+	<section class="band footer">
+		<div class="wrap">
+			<hr class="rule">
+			<div class="footer-row">
+				<div class="footer-tokens mono">
+					primary-500 #FE4942 · secondary-500 #7E7E92<br>
+					Poppins 300–800 · settings.css @theme<br>
+					rev. 2026-07
+				</div>
+				<div class="footer-credit">PORTA DESIGN</div>
+			</div>
+		</div>
+	</section>
+
+</body>
+</html>

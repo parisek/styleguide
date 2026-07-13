@@ -1,0 +1,435 @@
+<title>Tailwind Base — Brand Foundations (Compact)</title>
+<style>
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-400.woff2') format('woff2');
+		font-weight: 400;
+		font-style: normal;
+		font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-500.woff2') format('woff2');
+		font-weight: 500;
+		font-style: normal;
+		font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-600.woff2') format('woff2');
+		font-weight: 600;
+		font-style: normal;
+		font-display: swap;
+	}
+	@font-face {
+		font-family: 'Poppins';
+		src: url('file:///Users/pari/Sites/tailwind-base/static/fonts/poppins/poppins-v20-latin_latin-ext-700.woff2') format('woff2');
+		font-weight: 700;
+		font-style: normal;
+		font-display: swap;
+	}
+
+	:root[data-theme='dark'],
+	html {
+		--page: #101014;
+		--panel: #1A1A1E;
+		--text: #F3F1EE;
+		--muted: #9999A8;
+		--hairline: #31313A;
+	}
+	:root[data-theme='light'] {
+		--page: #FFFFFF;
+		--panel: #F6F6F8;
+		--text: #18181B;
+		--muted: #656576;
+		--hairline: #E6E6EA;
+	}
+	:root {
+		--accent: #FE4942;
+	}
+
+	* { box-sizing: border-box; }
+
+	html, body {
+		margin: 0;
+		padding: 0;
+		background: var(--page);
+		color: var(--text);
+		font-family: 'Poppins', system-ui, sans-serif;
+		font-weight: 400;
+	}
+
+	body {
+		padding: 22px 28px 16px;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		min-height: 900px;
+	}
+
+	/* ---------- header ---------- */
+	.header {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+	}
+	.header h1 {
+		font-size: 20px;
+		font-weight: 700;
+		margin: 0;
+		letter-spacing: -0.01em;
+	}
+	.header .kicker {
+		font-size: 11px;
+		font-weight: 500;
+		color: var(--muted);
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+	}
+	.header-left {
+		display: flex;
+		align-items: baseline;
+		gap: 10px;
+	}
+	.header-right {
+		font-size: 11px;
+		color: var(--muted);
+	}
+
+	/* ---------- shared panel ---------- */
+	.panel {
+		background: var(--panel);
+		border: 1px solid var(--hairline);
+		border-radius: 10px;
+	}
+	.panel-label {
+		font-size: 10px;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--muted);
+		padding: 10px 14px 0;
+	}
+
+	/* ---------- logos row ---------- */
+	.logos-row {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 16px;
+	}
+	.logo-tile {
+		border-radius: 10px;
+		border: 1px solid var(--hairline);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 92px;
+		position: relative;
+	}
+	.logo-tile.dark { background: #18181B; }
+	.logo-tile.light { background: #FFFFFF; border-color: #E6E6EA; }
+	.logo-tile.brand { background: #FE4942; }
+	.logo-tile img { height: 30px; width: auto; max-width: 70%; }
+	.logo-caption {
+		text-align: center;
+		font-size: 11px;
+		color: var(--muted);
+		margin-top: 6px;
+	}
+	.logo-cell { display: flex; flex-direction: column; }
+
+	/* ---------- row 2: favicon + og ---------- */
+	.row2 {
+		display: grid;
+		grid-template-columns: 60% 1fr;
+		gap: 16px;
+		align-items: stretch;
+	}
+
+	/* favicon card */
+	.favicon-card { padding-bottom: 12px; }
+	.favicon-body {
+		display: flex;
+		gap: 14px;
+		padding: 10px 14px 0;
+		align-items: flex-start;
+	}
+	.tabs-col { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+
+	.tab-mock {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		border-radius: 7px;
+		padding: 6px 10px;
+		font-size: 11px;
+		border: 1px solid var(--hairline);
+	}
+	.tab-mock.light { background: #ECECEF; color: #1B1B1F; }
+	.tab-mock.dark-chrome { background: #2B2B30; color: #E8E8EC; }
+	.tab-mock img { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+	.tab-mock .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.25; margin-left: auto; }
+
+	.ios-col {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		width: 92px;
+		flex-shrink: 0;
+	}
+	.ios-tile {
+		width: 60px;
+		height: 60px;
+		border-radius: 14px;
+		background: linear-gradient(155deg, #232328, #17171A);
+		border: 1px solid var(--hairline);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.ios-tile img { width: 34px; height: 34px; }
+	.ios-label { font-size: 10px; color: var(--muted); text-align: center; }
+
+	.status-strip {
+		margin: 12px 14px 0;
+		padding-top: 10px;
+		border-top: 1px solid var(--hairline);
+		display: flex;
+		gap: 14px;
+		flex-wrap: wrap;
+		font-size: 11px;
+		color: var(--muted);
+	}
+	.status-strip .ok { color: var(--accent); font-weight: 600; margin-right: 2px; }
+
+	/* og card */
+	.og-card { padding: 0 14px 14px; display: flex; flex-direction: column; }
+	.og-body {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin-top: 10px;
+	}
+	.og-thumb {
+		width: 96px;
+		height: 50px;
+		border-radius: 6px;
+		border: 1px solid var(--hairline);
+		object-fit: cover;
+		flex-shrink: 0;
+		background: var(--page);
+	}
+	.og-meta { font-size: 11px; color: var(--muted); line-height: 1.5; }
+	.og-meta .ok-line { color: var(--text); }
+	.og-meta .ok { color: var(--accent); font-weight: 600; margin-right: 4px; }
+
+	/* ---------- checkerboard ---------- */
+	.checker-card { padding: 12px 14px 16px; }
+	.checker-grid {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		margin-top: 10px;
+	}
+	.checker-row {
+		display: grid;
+		grid-template-columns: 64px repeat(11, 1fr);
+		gap: 6px;
+		align-items: center;
+	}
+	.row-label {
+		font-size: 11px;
+		font-weight: 600;
+		color: var(--muted);
+	}
+	.swatch {
+		aspect-ratio: 1 / 1;
+		border-radius: 6px;
+		position: relative;
+		border: 1px solid rgba(128,128,128,0.15);
+	}
+	.swatch.empty {
+		background-image:
+			linear-gradient(45deg, rgba(128,128,128,0.14) 25%, transparent 25%),
+			linear-gradient(-45deg, rgba(128,128,128,0.14) 25%, transparent 25%),
+			linear-gradient(45deg, transparent 75%, rgba(128,128,128,0.14) 75%),
+			linear-gradient(-45deg, transparent 75%, rgba(128,128,128,0.14) 75%);
+		background-size: 10px 10px;
+		background-position: 0 0, 0 5px, 5px -5px, -5px 0px;
+		border-style: dashed;
+	}
+	.swatch.hovered {
+		box-shadow: 0 0 0 2px var(--accent);
+	}
+
+	.tooltip {
+		position: absolute;
+		bottom: calc(100% + 8px);
+		left: 50%;
+		transform: translateX(-50%);
+		background: var(--panel);
+		border: 1px solid var(--hairline);
+		border-radius: 8px;
+		padding: 8px 10px;
+		white-space: nowrap;
+		font-size: 11px;
+		z-index: 5;
+	}
+	.tooltip::after {
+		content: '';
+		position: absolute;
+		top: 100%;
+		left: 50%;
+		transform: translateX(-50%);
+		border: 5px solid transparent;
+		border-top-color: var(--hairline);
+	}
+	.tooltip .t-name { font-weight: 600; margin-bottom: 3px; }
+	.tooltip .t-hex, .tooltip .t-oklch { color: var(--muted); }
+	.tooltip .t-copy {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		margin-top: 5px;
+		padding-top: 5px;
+		border-top: 1px solid var(--hairline);
+		color: var(--accent);
+		font-size: 10px;
+	}
+
+	/* ---------- footer typography strip ---------- */
+	.type-strip {
+		font-size: 11px;
+		color: var(--muted);
+		text-align: center;
+		padding-top: 4px;
+	}
+	.type-strip b { color: var(--text); font-weight: 700; }
+</style>
+
+<div class="header">
+	<div class="header-left">
+		<h1>Tailwind Base</h1>
+		<span class="kicker">Brand foundations · přehled</span>
+	</div>
+	<div class="header-right">Verze pro schválení · 1 obrazovka</div>
+</div>
+
+<!-- LOGOS -->
+<div class="logos-row">
+	<div class="logo-cell">
+		<div class="logo-tile dark"><img src="https://tailwind-base.ddev.site/images/logo.svg" alt="Logo"></div>
+		<div class="logo-caption">Tmavé pozadí</div>
+	</div>
+	<div class="logo-cell">
+		<div class="logo-tile light"><img src="https://tailwind-base.ddev.site/images/logo.svg" alt="Logo" style="filter: invert(0);"></div>
+		<div class="logo-caption">Světlé pozadí</div>
+	</div>
+	<div class="logo-cell">
+		<div class="logo-tile brand"><img src="https://tailwind-base.ddev.site/images/logo.svg" alt="Logo" style="filter: brightness(0) invert(1);"></div>
+		<div class="logo-caption">Brand červená</div>
+	</div>
+</div>
+
+<!-- ROW 2: favicon + og -->
+<div class="row2">
+	<div class="panel favicon-card">
+		<div class="panel-label">Favicon &amp; ikony</div>
+		<div class="favicon-body">
+			<div class="tabs-col">
+				<div class="tab-mock light">
+					<img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt="">
+					<span>Tailwind Base — Úvod</span>
+					<span class="dot"></span>
+				</div>
+				<div class="tab-mock dark-chrome">
+					<img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt="">
+					<span>Tailwind Base — Úvod</span>
+					<span class="dot"></span>
+				</div>
+			</div>
+			<div class="ios-col">
+				<div class="ios-tile"><img src="https://tailwind-base.ddev.site/images/touch/favicon.svg" alt=""></div>
+				<div class="ios-label">Domovská obrazovka</div>
+			</div>
+		</div>
+		<div class="status-strip">
+			<span><span class="ok">✓</span>SVG</span>
+			<span><span class="ok">✓</span>96×96</span>
+			<span><span class="ok">✓</span>ICO</span>
+			<span><span class="ok">✓</span>180×180</span>
+			<span><span class="ok">✓</span>manifest</span>
+		</div>
+	</div>
+
+	<div class="panel og-card">
+		<div class="panel-label">OG Image</div>
+		<div class="og-body">
+			<img class="og-thumb" src="https://tailwind-base.ddev.site/images/og-image.png" alt="OG image">
+			<div class="og-meta">
+				<div class="ok-line"><span class="ok">✓</span>og:image · 1200×630</div>
+				<div>definováno</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- CHECKERBOARD -->
+<div class="panel checker-card">
+	<div class="panel-label">Barvy — kontrolní šachovnice</div>
+	<div class="checker-grid">
+		<div class="checker-row">
+			<div class="row-label">Primary</div>
+			<div class="swatch empty" style="background:#FFEAEA;" title="primary-50"></div>
+			<div class="swatch empty" style="background:#FEDBDA;" title="primary-100"></div>
+			<div class="swatch empty" style="background:#FFB4B2;" title="primary-200"></div>
+			<div class="swatch empty" style="background:#FF928E;" title="primary-300"></div>
+			<div class="swatch empty" style="background:#FF6A65;" title="primary-400"></div>
+			<div class="swatch hovered" style="background:#FE4942;">
+				<div class="tooltip">
+					<div class="t-name">primary-500</div>
+					<div class="t-hex">#FE4942</div>
+					<div class="t-oklch">oklch(66.78% 0.219 27.17)</div>
+					<div class="t-copy">⌘ kopírovat</div>
+				</div>
+			</div>
+			<div class="swatch empty" style="background:#FE0900;" title="primary-600"></div>
+			<div class="swatch empty" style="background:#C10600;" title="primary-700"></div>
+			<div class="swatch empty" style="background:#800300;" title="primary-800"></div>
+			<div class="swatch empty" style="background:#410200;" title="primary-900"></div>
+			<div class="swatch empty" style="background:#1F0000;" title="primary-950"></div>
+		</div>
+		<div class="checker-row">
+			<div class="row-label">Secondary</div>
+			<div class="swatch empty" style="background:#F0F0F3;" title="secondary-50"></div>
+			<div class="swatch empty" style="background:#E6E6E9;" title="secondary-100"></div>
+			<div class="swatch empty" style="background:#CACAD2;" title="secondary-200"></div>
+			<div class="swatch empty" style="background:#B1B1BD;" title="secondary-300"></div>
+			<div class="swatch empty" style="background:#9898A8;" title="secondary-400"></div>
+			<div class="swatch empty" style="background:#7E7E92;" title="secondary-500"></div>
+			<div class="swatch empty" style="background:#646476;" title="secondary-600"></div>
+			<div class="swatch empty" style="background:#4B4B58;" title="secondary-700"></div>
+			<div class="swatch empty" style="background:#30303A;" title="secondary-800"></div>
+			<div class="swatch empty" style="background:#19191E;" title="secondary-900"></div>
+			<div class="swatch empty" style="background:#0C0C0D;" title="secondary-950"></div>
+		</div>
+		<div class="checker-row">
+			<div class="row-label">Brand</div>
+			<div class="swatch empty" style="background:#E63946;" title="brand-red"></div>
+			<div class="swatch empty" style="background:#F1FAEE;" title="cream"></div>
+			<div class="swatch empty" style="background:#1D3557;" title="navy"></div>
+			<div class="swatch empty"></div>
+			<div class="swatch empty"></div>
+			<div class="swatch empty"></div>
+			<div class="swatch empty"></div>
+			<div class="swatch empty"></div>
+			<div class="swatch empty"></div>
+			<div class="swatch empty"></div>
+			<div class="swatch empty"></div>
+		</div>
+	</div>
+</div>
+
+<!-- TYPOGRAPHY STRIP -->
+<div class="type-strip"><b>Aa</b> Poppins · 300–800 &nbsp;·&nbsp; Příliš žluťoučký kůň úpěl ďábelské ódy</div>
