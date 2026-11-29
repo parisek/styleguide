@@ -9,6 +9,7 @@ use Parisek\Styleguide\Styleguide;
 use Parisek\Styleguide\Tests\Support\HostHelpersExtension;
 use Parisek\Styleguide\Tests\Support\UrlExtension;
 use Parisek\Styleguide\Twig\StyleguideTwigExtension;
+use Parisek\Styleguide\UnobservableRenderException;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Twig\Environment;
@@ -275,6 +276,54 @@ final class HostHelperCollisionTest extends TestCase
         $this->expectException(\LogicException::class);
         $this->expectExceptionMessage('the host defines page_landing()');
         $sg->renderObserved('component', 'linked');
+    }
+
+    #[Test]
+    public function a_concrete_name_maps_underscores_to_the_hyphens_of_an_id(): void
+    {
+        // component_image_text() renders the `image-text` component.
+        $twig = new Environment(new ArrayLoader());
+        $twig->addExtension(new UrlExtension());
+        $twig->addFunction(new TwigFunction('component_image_text', static fn(): string => 'host'));
+        $sg = Styleguide::fromYaml(self::YAML, ['twig' => $twig]);
+
+        $this->expectException(UnobservableRenderException::class);
+        $this->expectExceptionMessage('the host defines component_image_text()');
+        $sg->renderObserved('component', 'linked');
+    }
+
+    #[Test]
+    public function a_concrete_name_of_a_hidden_component_still_counts(): void
+    {
+        // components.include hides image-text, but the listed `outer` calls it.
+        $twig = new Environment(new ArrayLoader());
+        $twig->addFunction(new TwigFunction('component_image_text', static fn(): string => 'host'));
+        $sg = Styleguide::fromYaml(dirname(self::YAML) . '/styleguide-include.yaml', ['twig' => $twig]);
+
+        $this->expectException(UnobservableRenderException::class);
+        $this->expectExceptionMessage('the host defines component_image_text()');
+        $sg->renderObserved('component', 'outer');
+    }
+
+    #[Test]
+    public function doctor_reports_an_unobservable_render_as_a_notice(): void
+    {
+        $twig = new Environment(new ArrayLoader());
+        $twig->addExtension(new UrlExtension());
+        $twig->addFunction(new TwigFunction('component_*', static fn(string $name): string => 'host:' . $name));
+        $sg = Styleguide::fromYaml(self::YAML, ['twig' => $twig]);
+
+        $findings = (new Doctor())->runFor($sg, self::YAML);
+        $notChecked = array_values(array_filter(
+            $findings,
+            static fn($f): bool => str_starts_with($f->message, 'The render was not checked'),
+        ));
+
+        self::assertCount(1, $notChecked);
+        self::assertSame('twig', $notChecked[0]->check);
+        foreach ($findings as $finding) {
+            self::assertFalse($finding->severity->failsBuild(), $finding->message);
+        }
     }
 
     #[Test]

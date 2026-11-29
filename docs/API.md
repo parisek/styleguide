@@ -100,7 +100,11 @@ as flow control.
 #### `renderObserved(string $kind, string $slug, ?string $variant = null): array` (`@api`)
 
 Renders one fixture and returns the HTML with a trace of what the render called.
-It reports what happened and judges nothing. Shape:
+It reports what happened and judges nothing. It throws
+`Parisek\Styleguide\UnobservableRenderException` (a `LogicException`, added
+after 1.39.0) when the host owns part of the render path: a host
+`addFunction('component_*')`, or a host function whose name is a catalogue
+entry (`component_card`), also one that `components.include` hides. Shape:
 
 ```ts
 {

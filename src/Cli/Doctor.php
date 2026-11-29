@@ -8,6 +8,7 @@ use Parisek\Styleguide\Bridge\Symfony\FrontController;
 use Parisek\Styleguide\CorruptBuildException;
 use Parisek\Styleguide\MountPath;
 use Parisek\Styleguide\Styleguide;
+use Parisek\Styleguide\UnobservableRenderException;
 use Twig\Error\LoaderError;
 
 /**
@@ -430,6 +431,17 @@ final class Doctor
         $first = $inventory[0];
         try {
             $styleguide->renderObserved($first['kind'], $first['slug'], $first['variant']);
+        } catch (UnobservableRenderException $e) {
+            // The host owns part of the render path on purpose (a host
+            // `addFunction('component_*')`, a concrete `component_<id>`). The
+            // configuration renders; only the trace cannot be trusted.
+            return [new DoctorFinding(
+                LintSeverity::Notice,
+                'twig',
+                'The render was not checked: ' . $e->getMessage(),
+                'Intended when the host renders components itself. `renderObserved()`, the `null-content` '
+                    . 'lint rule and the render check cannot run on this environment.',
+            )];
         } catch (\Throwable $e) {
             // One render, not all of them, and NOT a check on the fixture's
             // Twig. `renderObserved()` tolerates an unknown helper by design

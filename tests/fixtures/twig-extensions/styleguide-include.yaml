@@ -1,0 +1,10 @@
+# The twig-extensions fixture with image-text hidden by components.include.
+bootstrap:
+  templates_path: templates
+  static_path: static
+  default_locale: en
+project:
+  name: Twig Extensions Fixture
+  slug: twig-extensions-fixture
+components:
+  include: [linked, host-helpers, outer]

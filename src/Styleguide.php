@@ -2417,6 +2417,8 @@ final class Styleguide
      * The package defines only the dynamic names, so each such function is a
      * host's, and Twig resolves it before the dynamic one. A host helper that
      * names no entry (`page_title()`) is not a render path and does not count.
+     * The loader decides what is an entry, not the parser: a component that
+     * `components.include` hides is still a template a listed one can call.
      * Reading the functions initialises the environment: call it only where a
      * render follows.
      *
@@ -2424,16 +2426,15 @@ final class Styleguide
      */
     private function concreteRenderPathOverrides(): array
     {
-        $ids = [
-            'component' => array_flip(array_column($this->parser->listDirectories('component'), 'id')),
-            'page' => array_flip(array_column($this->parser->listDirectories('page'), 'id')),
-        ];
+        $loader = $this->twig->getLoader();
         $names = [];
         foreach (array_keys($this->twig->getFunctions()) as $name) {
             if (preg_match('/^(component|page)_([^*]+)$/', (string) $name, $m) !== 1) {
                 continue;
             }
-            if (isset($ids[$m[1]][str_replace('_', '-', $m[2])])) {
+            // The same mapping as renderNamespaced().
+            $id = str_replace('_', '-', $m[2]);
+            if ($loader->exists("@{$m[1]}/$id/$id.twig")) {
                 $names[] = $name . '()';
             }
         }
@@ -2731,7 +2732,7 @@ final class Styleguide
     public function renderObserved(string $kind, string $slug, ?string $variant = null): array
     {
         if ($this->unobservableFunctions !== [] && !$this->observationIsWiredIn()) {
-            throw new \LogicException(sprintf(
+            throw new UnobservableRenderException(sprintf(
                 'Styleguide::renderObserved(): cannot observe this render — the package did not register %s. '
                 . 'A host `addFunction()` of that name on the `twig` environment, or a locked extension set, '
                 . 'was already present before Styleguide was constructed (ADR-0011). renderObserved() requires exclusive control '
@@ -2759,7 +2760,7 @@ final class Styleguide
         // the environment is free.
         $concrete = $this->concreteRenderPathOverrides();
         if ($concrete !== []) {
-            throw new \LogicException(sprintf(
+            throw new UnobservableRenderException(sprintf(
                 'Styleguide::renderObserved(): cannot observe this render — the host defines %s. Twig resolves '
                 . 'a concrete name before component_*/page_*, so those calls bypass the package renderer and '
                 . 'the trace would miss them. Fix: rename the host function, or keep it out of the environment '
