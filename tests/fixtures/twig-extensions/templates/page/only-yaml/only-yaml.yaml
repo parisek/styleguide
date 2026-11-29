@@ -1,0 +1,2 @@
+name: "Only YAML"
+description: "An entry with a marker file and no template (ADR-0009)"

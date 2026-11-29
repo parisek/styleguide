@@ -2417,6 +2417,10 @@ final class Styleguide
      * The package defines only the dynamic names, so each such function is a
      * host's, and Twig resolves it before the dynamic one. A host helper that
      * names no entry (`page_title()`) is not a render path and does not count.
+     * An entry is an id the parser finds without the include filter: a
+     * component that `components.include` hides is still one a listed one can
+     * call, and an entry with only a marker file (ADR-0009) counts too. A
+     * template a host loader resolves outside the catalogue roots does not.
      * Reading the functions initialises the environment: call it only where a
      * render follows.
      *
@@ -2424,22 +2428,39 @@ final class Styleguide
      */
     private function concreteRenderPathOverrides(): array
     {
-        $ids = [
-            'component' => array_flip(array_column($this->parser->listDirectories('component'), 'id')),
-            'page' => array_flip(array_column($this->parser->listDirectories('page'), 'id')),
-        ];
+        $listed = null;
         $names = [];
         foreach (array_keys($this->twig->getFunctions()) as $name) {
             if (preg_match('/^(component|page)_([^*]+)$/', (string) $name, $m) !== 1) {
                 continue;
             }
-            if (isset($ids[$m[1]][str_replace('_', '-', $m[2])])) {
+            // The same mapping as renderNamespaced().
+            $id = str_replace('_', '-', $m[2]);
+            // Scanned only when a name could be an entry: most environments
+            // have none, and lint calls this once per fixture.
+            $listed ??= self::unfilteredEntryIds($this->roots);
+            if (isset($listed[$m[1]][$id])) {
                 $names[] = $name . '()';
             }
         }
         sort($names);
 
         return $names;
+    }
+
+    /**
+     * Component and page ids on disk, without the include filter.
+     *
+     * @return array{component: array<string, int>, page: array<string, int>}
+     */
+    private static function unfilteredEntryIds(TemplateRoots $roots): array
+    {
+        $parser = new ComponentParser($roots);
+
+        return [
+            'component' => array_flip(array_column($parser->listDirectories('component'), 'id')),
+            'page' => array_flip(array_column($parser->listDirectories('page'), 'id')),
+        ];
     }
 
     /**
@@ -2720,7 +2741,9 @@ final class Styleguide
      *   null_content: list<array{component: string, kind: 'component'|'page', fixture: array{kind: string, slug: string, variant: string|null}, caller: array{template: string|null, line: int|null}}>,
      * }
      * @throws \InvalidArgumentException When `$kind` isn't `component`/`page`/`doc`.
-     * @throws \LogicException When the supplied Twig environment already had
+     * @throws UnobservableRenderException (a `LogicException`) When the host
+     *         defines a concrete `component_<id>` / `page_<id>` for a
+     *         catalogue entry, or when the supplied Twig environment already had
      *         `component_*`/`page_*` registered before `Styleguide` was
      *         constructed (or its extension set was already locked), so the
      *         render observer could not be wired in — this environment is
@@ -2731,7 +2754,7 @@ final class Styleguide
     public function renderObserved(string $kind, string $slug, ?string $variant = null): array
     {
         if ($this->unobservableFunctions !== [] && !$this->observationIsWiredIn()) {
-            throw new \LogicException(sprintf(
+            throw new UnobservableRenderException(sprintf(
                 'Styleguide::renderObserved(): cannot observe this render — the package did not register %s. '
                 . 'A host `addFunction()` of that name on the `twig` environment, or a locked extension set, '
                 . 'was already present before Styleguide was constructed (ADR-0011). renderObserved() requires exclusive control '
@@ -2759,7 +2782,7 @@ final class Styleguide
         // the environment is free.
         $concrete = $this->concreteRenderPathOverrides();
         if ($concrete !== []) {
-            throw new \LogicException(sprintf(
+            throw new UnobservableRenderException(sprintf(
                 'Styleguide::renderObserved(): cannot observe this render — the host defines %s. Twig resolves '
                 . 'a concrete name before component_*/page_*, so those calls bypass the package renderer and '
                 . 'the trace would miss them. Fix: rename the host function, or keep it out of the environment '

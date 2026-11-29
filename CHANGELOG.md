@@ -8,6 +8,11 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+### Fixed
+
+- **`renderObserved()` also refuses for a hidden component** (#297). A host function whose name is a catalogue entry (`component_card`) beats `component_*`, so 1.39.0 refuses to return a trace without those calls. The check read the ids from the filtered list, so a component that `components.include` hides but a listed one calls was missed. It now reads the ids without the include filter, so an entry with only a marker file (ADR-0009) counts as well. A test also pins the `_` to `-` mapping (`component_image_text()` is `image-text`).
+- **Doctor no longer fails a build when the host owns the render path** (#297). `Doctor::runFor()` reported a `renderObserved()` refusal as a `render` error, also for a deliberate host `addFunction('component_*')`. The refusal is now `Parisek\Styleguide\UnobservableRenderException`, a subclass of `LogicException`, so a caller that catches `LogicException` keeps working, and doctor reports it as a `render` notice. The render check is then skipped, so a configuration that fails only when it renders is not caught there.
+
 ## [1.39.0] - 2026-11-29
 
 ### Changed
