@@ -8,6 +8,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+## [1.39.0] - 2026-11-29
+
 ### Changed
 
 - **A host Twig helper with the name of a package helper wins** (#267). A component now renders with the host's `placeholder()`, `\|resizer` or other same-named function or filter, as in production, in every mode: an extension in `twig_extensions`, a service in `styleguide.twig_extensions` (micro-kernel and bundle) and an extension on a `twig` environment. Before, the package helper won there without a message, because Twig initialises the functions added one at a time last. Only `addFunction()` / `addFilter()` on a `twig` environment already let the host win. The package's own `StyleguideTwigExtension` and the extras it registers itself (`IntlExtension` and the others) do not count, so `\|format_date` stays the package's. The extras are whole extensions, so their own `create_attribute()` or `\|typography` still renders over a host extension's one of the same name, and a host extension's `\|format_date` loses to `IntlExtension`. A host `addFunction()` / `addFilter()` still wins over them. A host that registers `StyleguideTwigExtension` itself wins only with an extension registered after it. `component_*` and `page_*` are not under the rule: they are the catalogue's render path, so the package keeps its own over a host extension (a CMS kit on a shared environment), and the trace and `renderObserved()` keep working. A host `addFunction()` of those names still wins, as before. ADR-0011. A host function whose name is a catalogue entry, such as `component_card` for an existing `card`, always beat `component_*` in Twig's lookup and bypassed the trace; `renderObserved()` now refuses it and names it. A host helper that names no entry (`page_title()`) does not count. `diagnostics()['shadowed']` lists each shadowed helper and `Doctor::runFor()` reports each as a `twig` notice; `styleguide doctor` on the command line does not see `twig_extensions`. Specification R5.15. **Upgrade:** a host that relied on the package's version of a same-named helper renames its own helper or keeps it out of the catalogue's environment.
@@ -2060,7 +2062,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 - **DOKUMENTACE sidebar group** — collapsible sidebar section grouping Foundations, Overview, and doc entries. Controlled by a new `nav.docs` i18n key (cs: `Dokumentace`, en: `Documentation`). The group is always present in the sidebar; doc entries appear below foundations + overview when `templates/doc/` is populated.
 - **General `responsive` front-comment flag** — new optional boolean YAML metadata key applicable to component, page, and doc templates (default `true`). When set to `false`, the SPA hides the responsive-width toolbar for that entry, useful for docs or fixed-layout demos where viewport resizing has no meaning.
 
-[Unreleased]: https://github.com/parisek/styleguide/compare/v1.38.2...HEAD
+[Unreleased]: https://github.com/parisek/styleguide/compare/v1.39.0...HEAD
+[1.39.0]: https://github.com/parisek/styleguide/compare/v1.38.2...v1.39.0
 [1.38.2]: https://github.com/parisek/styleguide/compare/v1.38.1...v1.38.2
 [1.38.1]: https://github.com/parisek/styleguide/compare/v1.38.0...v1.38.1
 [1.38.0]: https://github.com/parisek/styleguide/compare/v1.37.1...v1.38.0
