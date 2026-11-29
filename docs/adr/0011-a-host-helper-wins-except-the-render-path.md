@@ -36,7 +36,9 @@ Two limits:
   package cannot add anything. A host function whose name is a catalogue
   entry (`component_card` for an existing `card`) is outside this rule: Twig resolves it before the
   dynamic name, so `renderObserved()` refuses rather than return a trace
-  without those calls.
+  without those calls. The refusal is `UnobservableRenderException`, and
+  `Doctor::runFor()` reports it as a `render` notice, because the host set
+  this up on purpose.
 - **The extras** (`TypographyExtension`, `AttributeExtension`, `IntlExtension`,
   `StringExtension`, `DumpExtension`) are whole extensions the package adds
   after the host's. Their own helpers keep winning over a host extension.

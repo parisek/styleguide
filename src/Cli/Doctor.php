@@ -437,7 +437,7 @@ final class Doctor
             // configuration renders; only the trace cannot be trusted.
             return [new DoctorFinding(
                 LintSeverity::Notice,
-                'twig',
+                'render',
                 'The render was not checked: ' . $e->getMessage(),
                 'Intended when the host renders components itself. `renderObserved()`, the `null-content` '
                     . 'lint rule and the render check cannot run on this environment.',

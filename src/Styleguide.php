@@ -2417,8 +2417,10 @@ final class Styleguide
      * The package defines only the dynamic names, so each such function is a
      * host's, and Twig resolves it before the dynamic one. A host helper that
      * names no entry (`page_title()`) is not a render path and does not count.
-     * The loader decides what is an entry, not the parser: a component that
-     * `components.include` hides is still a template a listed one can call.
+     * An entry is an id the parser finds without the include filter: a
+     * component that `components.include` hides is still one a listed one can
+     * call, and an entry with only a marker file (ADR-0009) counts too. A
+     * template a host loader resolves outside the catalogue roots does not.
      * Reading the functions initialises the environment: call it only where a
      * render follows.
      *
@@ -2426,7 +2428,11 @@ final class Styleguide
      */
     private function concreteRenderPathOverrides(): array
     {
-        $loader = $this->twig->getLoader();
+        $unfiltered = new ComponentParser($this->roots);
+        $listed = [
+            'component' => array_flip(array_column($unfiltered->listDirectories('component'), 'id')),
+            'page' => array_flip(array_column($unfiltered->listDirectories('page'), 'id')),
+        ];
         $names = [];
         foreach (array_keys($this->twig->getFunctions()) as $name) {
             if (preg_match('/^(component|page)_([^*]+)$/', (string) $name, $m) !== 1) {
@@ -2434,7 +2440,7 @@ final class Styleguide
             }
             // The same mapping as renderNamespaced().
             $id = str_replace('_', '-', $m[2]);
-            if ($loader->exists("@{$m[1]}/$id/$id.twig")) {
+            if (isset($listed[$m[1]][$id])) {
                 $names[] = $name . '()';
             }
         }
@@ -2721,7 +2727,9 @@ final class Styleguide
      *   null_content: list<array{component: string, kind: 'component'|'page', fixture: array{kind: string, slug: string, variant: string|null}, caller: array{template: string|null, line: int|null}}>,
      * }
      * @throws \InvalidArgumentException When `$kind` isn't `component`/`page`/`doc`.
-     * @throws \LogicException When the supplied Twig environment already had
+     * @throws UnobservableRenderException (a `LogicException`) When the host
+     *         defines a concrete `component_<id>` / `page_<id>` for a
+     *         catalogue entry, or when the supplied Twig environment already had
      *         `component_*`/`page_*` registered before `Styleguide` was
      *         constructed (or its extension set was already locked), so the
      *         render observer could not be wired in — this environment is

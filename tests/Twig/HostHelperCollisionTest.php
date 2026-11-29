@@ -306,6 +306,21 @@ final class HostHelperCollisionTest extends TestCase
     }
 
     #[Test]
+    public function a_concrete_name_of_an_entry_without_a_template_still_counts(): void
+    {
+        // ADR-0009: `only-yaml` is an entry with a marker file and no
+        // `<id>.twig`, so the loader does not resolve it; the parser does.
+        $twig = new Environment(new ArrayLoader());
+        $twig->addExtension(new UrlExtension());
+        $twig->addFunction(new TwigFunction('page_only_yaml', static fn(): string => 'host'));
+        $sg = Styleguide::fromYaml(self::YAML, ['twig' => $twig]);
+
+        $this->expectException(UnobservableRenderException::class);
+        $this->expectExceptionMessage('the host defines page_only_yaml()');
+        $sg->renderObserved('component', 'linked');
+    }
+
+    #[Test]
     public function doctor_reports_an_unobservable_render_as_a_notice(): void
     {
         $twig = new Environment(new ArrayLoader());
@@ -320,7 +335,7 @@ final class HostHelperCollisionTest extends TestCase
         ));
 
         self::assertCount(1, $notChecked);
-        self::assertSame('twig', $notChecked[0]->check);
+        self::assertSame('render', $notChecked[0]->check);
         foreach ($findings as $finding) {
             self::assertFalse($finding->severity->failsBuild(), $finding->message);
         }
