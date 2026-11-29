@@ -89,13 +89,13 @@ describe('compare columns', () => {
 });
 
 describe('board frames', () => {
-    async function loadFrame(info) {
+    async function loadFrame(info, onPin) {
         reports.set('board', { h: 900, info });
         const wrapper = mount(BoardFrame, {
             props: {
                 entry: { key: 'page:home', id: 'home', name: 'home' },
                 src: '/r', href: '/h', x: 0, y: 0, width: 1440, height: 900, pinnedHeight: 900,
-                queue: createLoadQueue(6),
+                queue: createLoadQueue(6), onPin,
             },
             attachTo: document.body,
         });
@@ -110,6 +110,17 @@ describe('board frames', () => {
         const wrapper = await loadFrame({ ...PIN, kind: 'page', pinnedPx: 900 });
         expect(wrapper.emitted('pin')[0]).toEqual(['page:home', { kind: 'page', viewportDeltaPx: 800, contentDeltaPx: 320, pinnedPx: 900 }]);
         expect(wrapper.emitted('measure')[0]).toEqual(['page:home', 900]);
+    });
+
+    it('drop the pin when the document changes or the frame leaves', async () => {
+        const onPin = vi.fn();
+        const wrapper = await loadFrame({ ...PIN, kind: 'page', pinnedPx: 900 }, onPin);
+        expect(onPin).toHaveBeenLastCalledWith('page:home', expect.objectContaining({ pinnedPx: 900 }));
+        await wrapper.setProps({ src: '/r2' });
+        expect(onPin).toHaveBeenLastCalledWith('page:home', null);
+        onPin.mockClear();
+        wrapper.unmount();
+        expect(onPin).toHaveBeenCalledWith('page:home', null);
     });
 
     it('report no pin for a frame at its content height', async () => {

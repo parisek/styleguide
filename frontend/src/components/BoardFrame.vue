@@ -144,6 +144,8 @@ watch(() => props.src, () => {
     props.queue.release(props.entry.key);
     resizeObserver?.disconnect();
     unforward();
+    // The old document's pin is not the new one's.
+    emit('pin', props.entry.key, null);
     loadedSrc.value = null;
     state.value = 'idle';
     if (near) ask();
@@ -161,6 +163,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+    // A frame the filter removes takes its pin with it, so the pin cannot
+    // come back with the frame before its new document is measured.
+    emit('pin', props.entry.key, null);
     observer?.disconnect();
     resizeObserver?.disconnect();
     unforward();
