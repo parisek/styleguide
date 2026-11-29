@@ -2428,11 +2428,7 @@ final class Styleguide
      */
     private function concreteRenderPathOverrides(): array
     {
-        $unfiltered = new ComponentParser($this->roots);
-        $listed = [
-            'component' => array_flip(array_column($unfiltered->listDirectories('component'), 'id')),
-            'page' => array_flip(array_column($unfiltered->listDirectories('page'), 'id')),
-        ];
+        $listed = null;
         $names = [];
         foreach (array_keys($this->twig->getFunctions()) as $name) {
             if (preg_match('/^(component|page)_([^*]+)$/', (string) $name, $m) !== 1) {
@@ -2440,6 +2436,9 @@ final class Styleguide
             }
             // The same mapping as renderNamespaced().
             $id = str_replace('_', '-', $m[2]);
+            // Scanned only when a name could be an entry: most environments
+            // have none, and lint calls this once per fixture.
+            $listed ??= self::unfilteredEntryIds($this->roots);
             if (isset($listed[$m[1]][$id])) {
                 $names[] = $name . '()';
             }
@@ -2447,6 +2446,21 @@ final class Styleguide
         sort($names);
 
         return $names;
+    }
+
+    /**
+     * Component and page ids on disk, without the include filter.
+     *
+     * @return array{component: array<string, int>, page: array<string, int>}
+     */
+    private static function unfilteredEntryIds(TemplateRoots $roots): array
+    {
+        $parser = new ComponentParser($roots);
+
+        return [
+            'component' => array_flip(array_column($parser->listDirectories('component'), 'id')),
+            'page' => array_flip(array_column($parser->listDirectories('page'), 'id')),
+        ];
     }
 
     /**
