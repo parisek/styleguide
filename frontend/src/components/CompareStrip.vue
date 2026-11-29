@@ -12,6 +12,7 @@ import { computeTileGeometry, compareColumnTemplate } from '../lib/tileGeometry.
 import { observeContentHeight, designedViewportHeight } from '../lib/previewHeight.js';
 import { useRenderErrorsStore } from '../stores/renderErrors.js';
 import ErrorMark from './ErrorMark.vue';
+import ViewportHeightMark from './ViewportHeightMark.vue';
 import { useEntryLinks } from '../composables/useEntryLinks.js';
 
 const errors = useRenderErrorsStore();
@@ -38,6 +39,9 @@ const PRE_MEASURE_MIN_HEIGHT = 96;
 // again, and a height filed under a position would land on the wrong column
 // (it stayed at the pre-measure floor).
 const heights = reactive({});
+// Per-width pin from observeContentHeight(): set while the column's content
+// follows its viewport height, so ViewportHeightMark marks the column (#269).
+const pins = reactive({});
 const cellWidths = reactive({});
 const heightObservers = new Map();
 const cellObservers = new Map();
@@ -49,6 +53,7 @@ watch(() => props.src, () => {
     heightObservers.forEach((ro) => ro.disconnect());
     heightObservers.clear();
     for (const key of Object.keys(heights)) delete heights[key];
+    for (const key of Object.keys(pins)) delete pins[key];
     loadEmitted = false;
 });
 
@@ -73,7 +78,12 @@ function onLoad(width, event) {
     const doc = event.target?.contentDocument;
     if (!doc) return;
     heightObservers.get(width)?.disconnect();
-    heightObservers.set(width, observeContentHeight(doc, (h) => { heights[width] = h; }, { pinnedHeight: designedViewportHeight({ width }) }));
+    heightObservers.set(width, observeContentHeight(doc, (h, info) => {
+        heights[width] = h;
+        pins[width] = info?.followsViewport
+            ? { kind: info.kind, viewportDeltaPx: info.viewportDeltaPx, contentDeltaPx: info.contentDeltaPx, pinnedPx: info.pinnedPx }
+            : null;
+    }, { pinnedHeight: designedViewportHeight({ width }) }));
 }
 
 // An unticked width takes its observers with it.
@@ -83,6 +93,7 @@ watch(() => props.widths, (widths) => {
         ro.disconnect();
         heightObservers.delete(width);
         delete heights[width];
+        delete pins[width];
     }
 });
 
@@ -123,6 +134,7 @@ onBeforeUnmount(() => {
                  The full caption stays in the title. -->
             <div class="mb-1.5 flex items-center gap-1.5 min-w-0">
                 <figcaption data-testid="compare-caption" :title="column.caption" class="min-w-0 font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400 truncate">{{ column.caption }}</figcaption>
+                <ViewportHeightMark :pin="pins[column.width]" form="chip" />
                 <ErrorMark :count="errors.countFor(tile, column.width)" />
             </div>
             <div :ref="(el) => registerCell(column.width, el)" class="min-w-0">

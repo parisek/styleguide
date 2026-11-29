@@ -8,6 +8,10 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+### Added
+
+- **Compare columns and board frames show the pinned-height mark** (#269). Since 1.38.0 a preview pinned because its height depends on the viewport says so in the toolbar and on a variant grid tile. A compare column and a board frame are pinned by the same rule, but they showed no mark, so a pinned column read as a clipped component. Each now shows the same chip, with the measured deltas and the pinned height in the tooltip and the accessible name: a compare column next to its caption, a board frame in its name row. On the board the chip scales with the name.
+
 ### Fixed
 
 - **`renderObserved()` also refuses for a hidden component** (#297). A host function whose name is a catalogue entry (`component_card`) beats `component_*`, so 1.39.0 refuses to return a trace without those calls. The check read the ids from the filtered list, so a component that `components.include` hides but a listed one calls was missed. It now reads the ids without the include filter, so an entry with only a marker file (ADR-0009) counts as well. A test also pins the `_` to `-` mapping (`component_image_text()` is `image-text`).

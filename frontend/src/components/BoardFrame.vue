@@ -43,7 +43,9 @@ const props = defineProps({
     // The mark's width in surface pixels, so it is the same on screen at any zoom.
     ringWidth: { type: Number, default: 3 },
 });
-const emit = defineEmits(['pick', 'measure', 'zoomwheel', 'escape']);
+// `pin` carries the frame's pin from observeContentHeight() while its content
+// follows the viewport, and null otherwise, so the board marks the frame (#269).
+const emit = defineEmits(['pick', 'measure', 'pin', 'zoomwheel', 'escape']);
 
 // The marks use the palette's own variables: indigo selects (the link colour),
 // red is a page you can use.
@@ -91,7 +93,10 @@ function withdraw() {
     state.value = 'idle';
 }
 
-function emitHeight(raw) {
+function emitHeight(raw, info) {
+    emit('pin', props.entry.key, info?.followsViewport
+        ? { kind: info.kind, viewportDeltaPx: info.viewportDeltaPx, contentDeltaPx: info.contentDeltaPx, pinnedPx: info.pinnedPx }
+        : null);
     emit('measure', props.entry.key, resolveContentHeight({ rawContentHeight: raw, scrolls: entryScrolls(props.entry.item), pinnedHeight: props.pinnedHeight }));
 }
 

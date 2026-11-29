@@ -44,4 +44,15 @@ describe('ViewportHeightMark', () => {
         expect(chip.find('.sr-only').text()).toBe('Výška podle viewportu');
         expect(chip.attributes('title')).toBe('Výška podle viewportu. Viewport +800 px → obsah +320 px. Náhled má pevnou výšku 640 px.');
     });
+
+    // #269: the board's name row scales with the zoom, so this form sizes
+    // every length in em and sets no pixel size of its own.
+    it('sizes the scaled form in em and keeps the chip text and tooltip', () => {
+        const chip = mount(ViewportHeightMark, { props: { pin, form: 'scaled' } }).get('[data-testid="viewport-height-chip"]');
+        const cls = chip.classes();
+        expect(cls).toEqual(expect.arrayContaining(['h-[1.25em]', 'border-[0.1em]', 'border-ui-control-border', 'rounded-ui-pill']));
+        expect(cls.some((c) => /^(h-5|text-\[11px\]|border|gap-1)$/.test(c))).toBe(false);
+        expect(chip.find('.sr-only').text()).toBe('Výška podle viewportu');
+        expect(chip.attributes('title')).toBe('Výška podle viewportu. Viewport +800 px → obsah +320 px. Náhled má pevnou výšku 640 px.');
+    });
 });
