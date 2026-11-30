@@ -457,7 +457,7 @@ const buttonClass = PILL_BUTTON;
                         :key="`name-${frame.key}`"
                         data-testid="board-frame-name"
                         :data-key="frame.key"
-                        class="absolute flex items-baseline gap-[0.6em] whitespace-nowrap"
+                        class="@container absolute flex items-baseline gap-[0.6em] whitespace-nowrap"
                         :style="{ left: `${frame.x}px`, top: `${frame.y - nameSize * 1.3 - nameGap}px`, width: `${frame.width}px`, fontSize: `${nameSize}px`, lineHeight: 1.3 }"
                     >
                         <a
@@ -472,7 +472,7 @@ const buttonClass = PILL_BUTTON;
                         <span
                             v-if="dimensionsOf(frame)"
                             data-testid="board-frame-dimensions"
-                            class="shrink-0 tabular-nums text-zinc-500"
+                            class="min-w-0 shrink-[100] truncate tabular-nums text-zinc-500 @max-[10em]:hidden"
                             style="font-size: 0.85em"
                         >{{ dimensionsOf(frame) }}</span>
                         <ViewportHeightMark :pin="pins[frame.key]" form="scaled" />

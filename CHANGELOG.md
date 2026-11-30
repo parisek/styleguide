@@ -10,7 +10,7 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ### Added
 
-- **Compare columns and board frames show the pinned-height mark** (#269). Since 1.38.0 a preview pinned because its height depends on the viewport says so in the toolbar and on a variant grid tile. A compare column and a board frame are pinned by the same rule, but they showed no mark, so a pinned column read as a clipped component. Each now shows the same chip, with the measured deltas and the pinned height in the tooltip and the accessible name: a compare column next to its caption, a board frame in its name row. On the board the chip scales with the name.
+- **Compare columns and board frames show the pinned-height mark** (#269). Since 1.38.0 a preview pinned because its height depends on the viewport says so in the toolbar and on a variant grid tile. A compare column and a board frame are pinned by the same rule, but they showed no mark, so a pinned column read as a clipped component. Each now shows the same chip, with the measured deltas and the pinned height in the tooltip and the accessible name: a compare column next to its caption, a board frame in its name row. On the board the chip scales with the name, and a narrow name row hides the frame size first, so the name stays readable.
 
 ### Fixed
 

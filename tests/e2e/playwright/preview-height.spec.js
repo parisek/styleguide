@@ -174,6 +174,31 @@ test.describe('preview height of viewport-unit components', () => {
         await expect(name('page:contact').getByTestId('viewport-height-chip')).toHaveCount(0);
     });
 
+    // #269: a narrow name row hides the dimensions first, so the name stays
+    // readable next to the chip. The test zooms in step by step and checks the
+    // first zoom with names: the narrowest name row the board shows.
+    test('#269: a narrow board frame keeps its name readable next to the chip', async ({ page }) => {
+        await page.setViewportSize({ width: 1680, height: 900 });
+        await page.goto('/styleguide/grid?view=board');
+        await page.getByRole('button', { name: 'Mobil', exact: true }).click();
+        // Load the board again at 320 px and let the catalogue arrive: a new
+        // part of it refits the board and would undo the zoom steps below.
+        await page.reload();
+        await page.waitForLoadState('networkidle');
+        const row = page.locator('[data-testid="board-frame-name"][data-key="page:screen-hero"]');
+        const zoomIn = page.getByTestId('board-zoom-in');
+        for (let step = 0; step < 12 && await row.count() === 0; step++) {
+            await zoomIn.click();
+        }
+        await expect(row).toHaveCount(1);
+        await expect(row.getByTestId('board-frame-dimensions')).toHaveText(/^320 × /);
+        await expect(row.getByTestId('viewport-height-chip')).toBeVisible();
+        await expect(row.getByTestId('board-frame-dimensions')).toBeHidden();
+        const link = row.getByTestId('board-frame-link');
+        await expect(link).toHaveText('Screen hero');
+        expect(await link.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    });
+
     // A frame floor with something around it (96 px of padding, a header and a
     // footer around a `main` with a viewport floor) would cut the bottom of the
     // page off by that much: its height depends on the viewport too, and it is
