@@ -144,6 +144,18 @@ final class Styleguide
     private array $hostHelperNames = ['functions' => [], 'filters' => []];
 
     /**
+     * The extras the package registers itself when they are absent. Not host
+     * definitions (specification R5.15).
+     */
+    private const PACKAGE_SIDE_EXTRAS = [
+        \Parisek\Twig\TypographyExtension::class,
+        \Parisek\Twig\AttributeExtension::class,
+        \Twig\Extra\Intl\IntlExtension::class,
+        \Twig\Extra\String\StringExtension::class,
+        \Symfony\Bridge\Twig\Extension\DumpExtension::class,
+    ];
+
+    /**
      * Bundled helpers a host definition shadows, as `name()` or `|name`.
      * Read by {@see diagnostics()} for `styleguide doctor`.
      *
@@ -1316,13 +1328,7 @@ final class Styleguide
             EscaperExtension::class,
             OptimizerExtension::class,
         ];
-        $packageSide = [
-            \Parisek\Twig\TypographyExtension::class,
-            \Parisek\Twig\AttributeExtension::class,
-            \Twig\Extra\Intl\IntlExtension::class,
-            \Twig\Extra\String\StringExtension::class,
-            \Symfony\Bridge\Twig\Extension\DumpExtension::class,
-        ];
+        $packageSide = self::PACKAGE_SIDE_EXTRAS;
 
         $names = ['functions' => [], 'filters' => []];
         foreach ($twig->getExtensions() as $class => $extension) {
@@ -3105,7 +3111,9 @@ final class Styleguide
      *
      * `shadowed` lists the bundled helpers a host definition replaced, as
      * `name()` or `|name`. The host's version renders. Empty when the package
-     * built the environment and `twig_extensions` is not set.
+     * built the environment and `twig_extensions` is not set. On a locked
+     * environment it also names a host `addFunction()` / `addFilter()`
+     * ({@see lockedHostOverrides()}).
      *
      * @return array{dist: string, paths: array<string, string>, helpers: list<string>, shadowed: list<string>}
      */
@@ -3159,10 +3167,96 @@ final class Styleguide
         $helpers = array_keys(array_diff_key($helpers, $language));
         sort($helpers);
 
-        $shadowed = array_values(array_unique($this->shadowedHelpers));
+        $shadowed = array_values(array_unique([...$this->shadowedHelpers, ...$this->lockedHostOverrides()]));
         sort($shadowed);
 
         return ['dist' => $this->distRoot, 'paths' => $paths, 'helpers' => $helpers, 'shadowed' => $shadowed];
+    }
+
+    /**
+     * Bundled helpers a host `addFunction()` / `addFilter()` replaced on a
+     * locked environment, as `name()` or `|name` (#297).
+     *
+     * On a locked environment the package registers nothing, so every name is
+     * refused, and a host name looks the same as the closed set during
+     * construction. Twig initialises the functions and filters added one at a
+     * time after every extension, so the host's version renders. Only the
+     * EFFECTIVE callable shows it, and reading that initialises the
+     * environment. {@see diagnostics()} has already done so, so it costs
+     * nothing here.
+     *
+     * Runs only when the package registered nothing. With one registration
+     * accepted, {@see registerBundledHelpers()} already sorted the refusals.
+     * A definition counts as the package's when it matches one of
+     * {@see StyleguideTwigExtension} or of an extra on the environment
+     * (`|format_date` of an `IntlExtension` registered after it is not a host
+     * definition).
+     *
+     * @return list<string>
+     */
+    private function lockedHostOverrides(): array
+    {
+        if ($this->acceptedRegistrations > 0 || $this->refusedRegistrations === []) {
+            return [];
+        }
+
+        $own = new StyleguideTwigExtension($this->config);
+        $packageSide = [$own];
+        foreach ($this->twig->getExtensions() as $class => $extension) {
+            if ($extension instanceof StyleguideTwigExtension || in_array($class, self::PACKAGE_SIDE_EXTRAS, true)) {
+                $packageSide[] = $extension;
+            }
+        }
+
+        $known = ['functions' => [], 'filters' => []];
+        foreach ($packageSide as $extension) {
+            foreach ($extension->getFunctions() as $function) {
+                $known['functions'][$function->getName()][] = self::callableFingerprint($function->getCallable());
+            }
+            foreach ($extension->getFilters() as $filter) {
+                $known['filters'][$filter->getName()][] = self::callableFingerprint($filter->getCallable());
+            }
+        }
+
+        $overrides = [];
+        foreach ($own->getFunctions() as $function) {
+            $name = $function->getName();
+            $effective = $this->twig->getFunction($name)?->getCallable();
+            if ($effective !== null && !in_array(self::callableFingerprint($effective), $known['functions'][$name], true)) {
+                $overrides[] = $name . '()';
+            }
+        }
+        foreach ($own->getFilters() as $filter) {
+            $name = $filter->getName();
+            $effective = $this->twig->getFilter($name)?->getCallable();
+            if ($effective !== null && !in_array(self::callableFingerprint($effective), $known['filters'][$name], true)) {
+                $overrides[] = '|' . $name;
+            }
+        }
+
+        return $overrides;
+    }
+
+    /**
+     * A value that is equal for two definitions of one callable.
+     *
+     * Each `getFilters()` call builds a new closure (`|cachebust`), so a
+     * closure compares by where it is written, not by identity.
+     */
+    private static function callableFingerprint(mixed $callable): string
+    {
+        if ($callable instanceof \Closure) {
+            $reflection = new \ReflectionFunction($callable);
+
+            return 'closure:' . $reflection->getFileName() . ':' . $reflection->getStartLine();
+        }
+        if (is_array($callable)) {
+            $target = is_object($callable[0] ?? null) ? get_class($callable[0]) : (string) ($callable[0] ?? '');
+
+            return 'method:' . $target . '::' . (string) ($callable[1] ?? '');
+        }
+
+        return is_string($callable) ? 'function:' . $callable : 'other:' . get_debug_type($callable);
     }
 
     /**

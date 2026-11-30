@@ -185,12 +185,65 @@ final class HostHelperCollisionTest extends TestCase
         self::assertSame(['placeholder()', '|resizer'], $sg->diagnostics()['shadowed']);
     }
 
+    /**
+     * #297 item 4. On a locked environment the package registers nothing, so
+     * every name is refused and a host `addFunction()` / `addFilter()` looks
+     * like the closed set. Twig initialises those last, so the host's version
+     * renders; the report must say so.
+     */
+    #[Test]
+    public function a_host_function_added_to_a_locked_environment_is_reported(): void
+    {
+        $twig = $this->lockedEnvironmentWith(
+            static function (Environment $twig): void {
+                $twig->addFunction(new TwigFunction('placeholder', static fn(): string => '/host/placeholder.svg'));
+                $twig->addFilter(new TwigFilter('resizer', static fn(mixed $image): mixed => $image));
+            },
+            $this->packageExtension(),
+        );
+        $sg = Styleguide::fromYaml(self::YAML, ['twig' => $twig]);
+
+        self::assertStringContainsString('data-placeholder="/host/placeholder.svg"', $sg->renderTemplate(self::TEMPLATE));
+        self::assertSame(['placeholder()', '|resizer'], $sg->diagnostics()['shadowed']);
+    }
+
+    #[Test]
+    public function an_extra_registered_after_the_package_extension_is_not_reported(): void
+    {
+        // Same locked shape, with IntlExtension after StyleguideTwigExtension:
+        // `|format_date` renders from the extra, which is not a host definition.
+        if (!class_exists(\Twig\Extra\Intl\IntlExtension::class)) {
+            self::markTestSkipped('twig/intl-extra is not installed.');
+        }
+        $twig = new Environment(new ArrayLoader());
+        $twig->addExtension(new \Parisek\Twig\TypographyExtension(''));
+        $twig->addExtension(new \Parisek\Twig\AttributeExtension());
+        $twig->addExtension(new \Twig\Extra\String\StringExtension());
+        $twig->addExtension(new \Symfony\Bridge\Twig\Extension\DumpExtension(
+            new \Symfony\Component\VarDumper\Cloner\VarCloner(),
+        ));
+        $twig->addExtension($this->packageExtension());
+        $twig->addExtension(new \Twig\Extra\Intl\IntlExtension());
+        $twig->getFunctions();
+        $sg = Styleguide::fromYaml(self::YAML, ['twig' => $twig]);
+
+        self::assertSame([], $sg->diagnostics()['shadowed']);
+    }
+
     private function packageExtension(): StyleguideTwigExtension
     {
         return new StyleguideTwigExtension(['static_path' => dirname(self::YAML)]);
     }
 
     private function lockedEnvironment(\Twig\Extension\ExtensionInterface ...$extensions): Environment
+    {
+        return $this->lockedEnvironmentWith(null, ...$extensions);
+    }
+
+    /**
+     * @param (callable(Environment): void)|null $before Runs after the extensions, before the lock.
+     */
+    private function lockedEnvironmentWith(?callable $before, \Twig\Extension\ExtensionInterface ...$extensions): Environment
     {
         $twig = new Environment(new ArrayLoader());
         $twig->addExtension(new \Parisek\Twig\TypographyExtension(''));
@@ -202,6 +255,9 @@ final class HostHelperCollisionTest extends TestCase
         ));
         foreach ($extensions as $extension) {
             $twig->addExtension($extension);
+        }
+        if ($before !== null) {
+            $before($twig);
         }
         $twig->getFunctions();
 
