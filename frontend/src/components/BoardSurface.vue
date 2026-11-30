@@ -31,6 +31,7 @@ import {
 } from '../lib/boardView.js';
 import { PILL_BUTTON } from '../lib/pillClasses.js';
 import BoardFrame from './BoardFrame.vue';
+import ViewportHeightMark from './ViewportHeightMark.vue';
 
 const props = defineProps({
     // The filtered entries as rows: [{ key, label, items }] (lib/pageGroups.js
@@ -60,9 +61,15 @@ function heightOf(key) {
 function onMeasure(key, height) {
     if (heights[key] !== height) heights[key] = height;
 }
+// Per-frame pin (BoardFrame.vue `pin`), shown in the frame's name row.
+const pins = reactive({});
+function onPin(key, pin) {
+    pins[key] = pin;
+}
 // A new width is a new layout: forget the heights measured at the old one.
 watch(() => props.previewWidth, () => {
     for (const key of Object.keys(heights)) delete heights[key];
+    for (const key of Object.keys(pins)) delete pins[key];
 });
 
 // The space between the scrolling element's edge and the surface, in screen
@@ -443,11 +450,14 @@ const buttonClass = PILL_BUTTON;
                         @zoomwheel="onFrameZoomwheel"
                         @escape="stepBack"
                         @measure="onMeasure"
+                        @pin="onPin"
                     />
                     <div
                         v-for="frame in namedFrames"
                         :key="`name-${frame.key}`"
-                        class="absolute flex items-baseline gap-[0.6em] whitespace-nowrap"
+                        data-testid="board-frame-name"
+                        :data-key="frame.key"
+                        class="@container absolute flex items-baseline gap-[0.6em] whitespace-nowrap"
                         :style="{ left: `${frame.x}px`, top: `${frame.y - nameSize * 1.3 - nameGap}px`, width: `${frame.width}px`, fontSize: `${nameSize}px`, lineHeight: 1.3 }"
                     >
                         <a
@@ -462,9 +472,11 @@ const buttonClass = PILL_BUTTON;
                         <span
                             v-if="dimensionsOf(frame)"
                             data-testid="board-frame-dimensions"
-                            class="shrink-0 tabular-nums text-zinc-500"
+                            class="min-w-0 shrink-[100] truncate tabular-nums text-zinc-500"
+                            :class="pins[frame.key] ? '@max-[14em]:hidden' : '@max-[11em]:hidden'"
                             style="font-size: 0.85em"
                         >{{ dimensionsOf(frame) }}</span>
+                        <ViewportHeightMark :pin="pins[frame.key]" form="scaled" />
                     </div>
                 </div>
             </div>

@@ -84,6 +84,10 @@ test.describe('preview height of viewport-unit components', () => {
         await expect(captions).toHaveText([/^320 × 568\b/, /^768 × 1024\b/, /^1440 × 900\b/]);
         await page.waitForTimeout(1200);
         await expect(captions).toHaveText([/^320 × 568\b/, /^768 × 1024\b/, /^1440 × 900\b/]);
+        // #269: each pinned column carries the mark with its own deltas.
+        const chips = page.getByTestId('compare-strip').getByTestId('viewport-height-chip');
+        await expect(chips).toHaveCount(3);
+        await expect(chips.nth(1)).toHaveAttribute('aria-label', /\+\d+ px.*1024 px\.$/);
     });
 
     // The project's body is a grid with a viewport min-height, so the inset
@@ -134,6 +138,21 @@ test.describe('preview height of viewport-unit components', () => {
         await expect(captions).toHaveText([/^320 × 568\b/, /^768 × 1024\b/, /^1440 × 900\b/]);
         await page.waitForTimeout(1200);
         await expect(captions).toHaveText([/^320 × 568\b/, /^768 × 1024\b/, /^1440 × 900\b/]);
+        // #269: every pinned column says so, with the height of its own frame.
+        const chips = page.getByTestId('compare-strip').getByTestId('viewport-height-chip');
+        await expect(chips).toHaveCount(3);
+        await expect(chips.nth(0)).toHaveAttribute('aria-label', /568 px\.$/);
+        await expect(chips.nth(2)).toHaveAttribute('aria-label', /900 px\.$/);
+    });
+
+    test('#269: a short component carries no mark in any compare column', async ({ page }) => {
+        await page.setViewportSize({ width: 1680, height: 900 });
+        await page.goto('/styleguide/component/viewport-stretch');
+        await page.getByTestId('viewport-trigger').click();
+        await page.getByTestId('compare-project-widths').click();
+        await expect(page.getByTestId('compare-strip').getByTestId('compare-caption')).toHaveText([/^320 × \d+/, /^768 × \d+/, /^1440 × \d+/]);
+        await page.waitForTimeout(800);
+        await expect(page.getByTestId('viewport-height-chip')).toHaveCount(0);
     });
 
     test('on the board a page with a full-screen hero is pinned and a plain page is not', async ({ page }) => {
@@ -149,6 +168,43 @@ test.describe('preview height of viewport-unit components', () => {
         await contact.scrollIntoViewIfNeeded();
         await expect.poll(() => frameHeight(contact)).toBeGreaterThan(0);
         expect(await frameHeight(contact)).toBeLessThan(designed(width));
+        // #269: the pinned frame says so in its name row, the plain one does not.
+        const name = (key) => page.locator(`[data-testid="board-frame-name"][data-key="${key}"]`);
+        await expect(name('page:screen-hero').getByTestId('viewport-height-chip')).toHaveAttribute('aria-label', new RegExp(`${designed(width)} px\\.$`));
+        await expect(name('page:contact').getByTestId('viewport-height-chip')).toHaveCount(0);
+    });
+
+    // #269: a narrow name row hides the dimensions first, so the name stays
+    // readable next to the chip; a wide one shows them again. The test zooms in step by step and checks the
+    // first zoom with names: the narrowest name row the board shows.
+    test('#269: a narrow board frame keeps its name readable next to the chip', async ({ page }) => {
+        await page.setViewportSize({ width: 1680, height: 900 });
+        await page.goto('/styleguide/grid?view=board');
+        await page.getByRole('button', { name: 'Mobil', exact: true }).click();
+        // Load the board again at 320 px and let the catalogue arrive: a new
+        // part of it refits the board and would undo the zoom steps below.
+        await page.reload();
+        await page.waitForLoadState('networkidle');
+        const row = page.locator('[data-testid="board-frame-name"][data-key="page:screen-hero"]');
+        const zoomIn = page.getByTestId('board-zoom-in');
+        for (let step = 0; step < 12 && await row.count() === 0; step++) {
+            await zoomIn.click();
+        }
+        await expect(row).toHaveCount(1);
+        await expect(row.getByTestId('board-frame-dimensions')).toHaveText(/^320 × /);
+        await expect(row.getByTestId('viewport-height-chip')).toBeVisible();
+        await expect(row.getByTestId('board-frame-dimensions')).toBeHidden();
+        const link = row.getByTestId('board-frame-link');
+        await expect(link).toHaveText('Screen hero');
+        expect(await link.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+        // A wider row has room again, and the size comes back in full.
+        const rowEm = () => row.evaluate((el) => el.clientWidth / parseFloat(getComputedStyle(el).fontSize));
+        for (let step = 0; step < 12 && await rowEm() < 15; step++) {
+            await zoomIn.click();
+        }
+        const size = row.getByTestId('board-frame-dimensions');
+        await expect(size).toBeVisible();
+        expect(await size.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     });
 
     // A frame floor with something around it (96 px of padding, a header and a
