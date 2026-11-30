@@ -8,6 +8,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+## [1.40.0] - 2026-11-30
+
 ### Added
 
 - **Compare columns and board frames show the pinned-height mark** (#269). Since 1.38.0 a preview pinned because its height depends on the viewport says so in the toolbar and on a variant grid tile. A compare column and a board frame are pinned by the same rule, but they showed no mark, so a pinned column read as a clipped component. Each now shows the same chip, with the measured deltas and the pinned height in the tooltip and the accessible name: a compare column next to its caption, a board frame in its name row. On the board the chip scales with the name, and a narrow name row hides the frame size first, so the name stays readable.
@@ -2072,7 +2074,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 - **DOKUMENTACE sidebar group** — collapsible sidebar section grouping Foundations, Overview, and doc entries. Controlled by a new `nav.docs` i18n key (cs: `Dokumentace`, en: `Documentation`). The group is always present in the sidebar; doc entries appear below foundations + overview when `templates/doc/` is populated.
 - **General `responsive` front-comment flag** — new optional boolean YAML metadata key applicable to component, page, and doc templates (default `true`). When set to `false`, the SPA hides the responsive-width toolbar for that entry, useful for docs or fixed-layout demos where viewport resizing has no meaning.
 
-[Unreleased]: https://github.com/parisek/styleguide/compare/v1.39.0...HEAD
+[Unreleased]: https://github.com/parisek/styleguide/compare/v1.40.0...HEAD
+[1.40.0]: https://github.com/parisek/styleguide/compare/v1.39.0...v1.40.0
 [1.39.0]: https://github.com/parisek/styleguide/compare/v1.38.2...v1.39.0
 [1.38.2]: https://github.com/parisek/styleguide/compare/v1.38.1...v1.38.2
 [1.38.1]: https://github.com/parisek/styleguide/compare/v1.38.0...v1.38.1
