@@ -175,7 +175,7 @@ test.describe('preview height of viewport-unit components', () => {
     });
 
     // #269: a narrow name row hides the dimensions first, so the name stays
-    // readable next to the chip. The test zooms in step by step and checks the
+    // readable next to the chip; a wide one shows them again. The test zooms in step by step and checks the
     // first zoom with names: the narrowest name row the board shows.
     test('#269: a narrow board frame keeps its name readable next to the chip', async ({ page }) => {
         await page.setViewportSize({ width: 1680, height: 900 });
@@ -197,6 +197,14 @@ test.describe('preview height of viewport-unit components', () => {
         const link = row.getByTestId('board-frame-link');
         await expect(link).toHaveText('Screen hero');
         expect(await link.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+        // A wider row has room again, and the size comes back in full.
+        const rowEm = () => row.evaluate((el) => el.clientWidth / parseFloat(getComputedStyle(el).fontSize));
+        for (let step = 0; step < 12 && await rowEm() < 15; step++) {
+            await zoomIn.click();
+        }
+        const size = row.getByTestId('board-frame-dimensions');
+        await expect(size).toBeVisible();
+        expect(await size.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     });
 
     // A frame floor with something around it (96 px of padding, a header and a

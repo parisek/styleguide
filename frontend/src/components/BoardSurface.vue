@@ -472,7 +472,8 @@ const buttonClass = PILL_BUTTON;
                         <span
                             v-if="dimensionsOf(frame)"
                             data-testid="board-frame-dimensions"
-                            class="min-w-0 shrink-[100] truncate tabular-nums text-zinc-500 @max-[10em]:hidden"
+                            class="min-w-0 shrink-[100] truncate tabular-nums text-zinc-500"
+                            :class="pins[frame.key] ? '@max-[14em]:hidden' : '@max-[11em]:hidden'"
                             style="font-size: 0.85em"
                         >{{ dimensionsOf(frame) }}</span>
                         <ViewportHeightMark :pin="pins[frame.key]" form="scaled" />
