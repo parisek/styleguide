@@ -205,6 +205,16 @@ final class HostHelperCollisionTest extends TestCase
 
         self::assertStringContainsString('data-placeholder="/host/placeholder.svg"', $sg->renderTemplate(self::TEMPLATE));
         self::assertSame(['placeholder()', '|resizer'], $sg->diagnostics()['shadowed']);
+
+        $notices = array_values(array_filter(
+            (new Doctor())->runFor($sg, self::YAML),
+            static fn($f): bool => str_starts_with($f->message, 'The host defines'),
+        ));
+        self::assertCount(2, $notices);
+        foreach ($notices as $finding) {
+            self::assertSame('twig', $finding->check);
+            self::assertFalse($finding->severity->failsBuild());
+        }
     }
 
     #[Test]
