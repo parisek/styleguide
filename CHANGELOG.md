@@ -8,6 +8,24 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+## [1.40.0] - 2026-11-30
+
+### Added
+
+- **Compare columns and board frames show the pinned-height mark** (#269). Since 1.38.0 a preview pinned because its height depends on the viewport says so in the toolbar and on a variant grid tile. A compare column and a board frame are pinned by the same rule, but they showed no mark, so a pinned column read as a clipped component. Each now shows the same chip, with the measured deltas and the pinned height in the tooltip and the accessible name: a compare column next to its caption, a board frame in its name row. On the board the chip scales with the name, and a narrow name row hides the frame size first, so the name stays readable.
+
+### Fixed
+
+- **`renderObserved()` also refuses for a hidden component** (#297). A host function whose name is a catalogue entry (`component_card`) beats `component_*`, so 1.39.0 refuses to return a trace without those calls. The check read the ids from the filtered list, so a component that `components.include` hides but a listed one calls was missed. It now reads the ids without the include filter, so an entry with only a marker file (ADR-0009) counts as well. A test also pins the `_` to `-` mapping (`component_image_text()` is `image-text`).
+- **Doctor no longer fails a build when the host owns the render path** (#297). `Doctor::runFor()` reported a `renderObserved()` refusal as a `render` error, also for a deliberate host `addFunction('component_*')`. The refusal is now `Parisek\Styleguide\UnobservableRenderException`, a subclass of `LogicException`, so a caller that catches `LogicException` keeps working, and doctor reports it as a `render` notice. The render check is then skipped, so a configuration that fails only when it renders is not caught there.
+- **Doctor reports a host helper on a locked environment** (#297). With `StyleguideTwigExtension` registered by the host on an initialised environment (README § *If your environment is already initialised*), the package can register nothing, so a host `addFunction('placeholder')` or `addFilter('resizer')` looked the same as the closed set. The host's version rendered, but `diagnostics()['shadowed']` and `Doctor::runFor()` did not name it. `diagnostics()` now compares the effective definition of each package helper with the package's own and with the extras' (`IntlExtension` after the package extension is not a host definition). Specification R5.15.
+
+## [1.39.0] - 2026-11-29
+
+### Changed
+
+- **A host Twig helper with the name of a package helper wins** (#267). A component now renders with the host's `placeholder()`, `\|resizer` or other same-named function or filter, as in production, in every mode: an extension in `twig_extensions`, a service in `styleguide.twig_extensions` (micro-kernel and bundle) and an extension on a `twig` environment. Before, the package helper won there without a message, because Twig initialises the functions added one at a time last. Only `addFunction()` / `addFilter()` on a `twig` environment already let the host win. The package's own `StyleguideTwigExtension` and the extras it registers itself (`IntlExtension` and the others) do not count, so `\|format_date` stays the package's. The extras are whole extensions, so their own `create_attribute()` or `\|typography` still renders over a host extension's one of the same name, and a host extension's `\|format_date` loses to `IntlExtension`. A host `addFunction()` / `addFilter()` still wins over them. A host that registers `StyleguideTwigExtension` itself wins only with an extension registered after it. `component_*` and `page_*` are not under the rule: they are the catalogue's render path, so the package keeps its own over a host extension (a CMS kit on a shared environment), and the trace and `renderObserved()` keep working. A host `addFunction()` of those names still wins, as before. ADR-0011. A host function whose name is a catalogue entry, such as `component_card` for an existing `card`, always beat `component_*` in Twig's lookup and bypassed the trace; `renderObserved()` now refuses it and names it. A host helper that names no entry (`page_title()`) does not count. `diagnostics()['shadowed']` lists each shadowed helper and `Doctor::runFor()` reports each as a `twig` notice; `styleguide doctor` on the command line does not see `twig_extensions`. Specification R5.15. **Upgrade:** a host that relied on the package's version of a same-named helper renames its own helper or keeps it out of the catalogue's environment.
+
 ### Fixed
 
 - **An entry link inside SVG or a shadow root moves the SPA route** (#291). Inside a preview, the SPA turns a click on a link to another entry into a route change (#250). It looked the link up with `event.target.closest()` and read `link.href`, so it missed a link inside an open shadow root (the target there is the host) and an SVG `<a>` (its `href` is not a string). The browser then navigated the iframe, the route followed with `replace`, and Back skipped the previous entry. The SPA now finds the link in `composedPath()`, covers `<a>` and `<area>` in HTML and SVG (`href` or `xlink:href`), and resolves the link against the document base, as the browser does (`href=""` counts as a link, and only C0 controls and spaces are stripped). A link without its own `target` now takes the one of `<base target>`, so such a link opens where the browser would open it. A closed shadow root stays out of reach.
@@ -2056,7 +2074,9 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 - **DOKUMENTACE sidebar group** — collapsible sidebar section grouping Foundations, Overview, and doc entries. Controlled by a new `nav.docs` i18n key (cs: `Dokumentace`, en: `Documentation`). The group is always present in the sidebar; doc entries appear below foundations + overview when `templates/doc/` is populated.
 - **General `responsive` front-comment flag** — new optional boolean YAML metadata key applicable to component, page, and doc templates (default `true`). When set to `false`, the SPA hides the responsive-width toolbar for that entry, useful for docs or fixed-layout demos where viewport resizing has no meaning.
 
-[Unreleased]: https://github.com/parisek/styleguide/compare/v1.38.2...HEAD
+[Unreleased]: https://github.com/parisek/styleguide/compare/v1.40.0...HEAD
+[1.40.0]: https://github.com/parisek/styleguide/compare/v1.39.0...v1.40.0
+[1.39.0]: https://github.com/parisek/styleguide/compare/v1.38.2...v1.39.0
 [1.38.2]: https://github.com/parisek/styleguide/compare/v1.38.1...v1.38.2
 [1.38.1]: https://github.com/parisek/styleguide/compare/v1.38.0...v1.38.1
 [1.38.0]: https://github.com/parisek/styleguide/compare/v1.37.1...v1.38.0
