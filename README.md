@@ -307,6 +307,32 @@ public function resolve(Request $request): string
 - Never build a path from a request value by string work. Look the value up in an allowlist.
 - Every resolved file keeps the default mount `/styleguide`, because the routes are fixed when the container compiles.
 
+#### The asset base per request: `asset_base_resolver` (since 1.41.0)
+
+The bundle sets `twig_context.templateUrl` from the request (`Request::getBasePath()`). Every fixture sees that value, and it hides a host Twig global named `templateUrl`. A host whose assets live somewhere else, for example one build folder per catalogue, sets `asset_base_resolver`:
+
+```yaml
+styleguide:
+    config_resolver: App\Styleguide\ProjectConfigResolver
+    asset_base_resolver: App\Styleguide\ProjectAssetBase   # a service id
+```
+
+The service implements `Parisek\Styleguide\Bridge\Symfony\StyleguideAssetBaseResolverInterface`:
+
+```php
+public function assetBase(Request $request): ?string
+{
+    return '/build/' . $this->currentProject();   // or null: keep the base the bundle computed
+}
+```
+
+- The value becomes `templateUrl` in every fixture, and the base that `iframe.css`, `iframe.js`, `iframe.fonts[]`, the favicon and the logo paths are rebased onto (§ *iframe asset paths*). A path already under the base is not prefixed twice.
+- Return `''`, a root-relative path or an absolute `http(s)` URL with a DNS host name and an optional port from 1 to 65535 (no user info, no IP literal in brackets). A trailing `/` is removed. Anything else, or a value with a space, a quote, `<`, `>`, `\`, `?`, `#` or a `.` or `..` segment (also as `%2e`), fails with a `\RuntimeException` that names your class.
+- `null` keeps the computed base, so the output is the same as without the key.
+- The bundle asks once per request, after `config_resolver`. Your service may read state that the config resolver set for the same request.
+- Never build the base from a request value by string work. Read the project from your own state or look the value up in an allowlist, as for `config_resolver`.
+- It works with `config` and with `config_resolver`. A missing service, a service without a declared class, or one whose class does not implement the interface fails when the container compiles.
+
 #### The mount point comes from `styleguide.yaml`
 
 `bootstrap.base_url` sets it, as in library mode; `/styleguide` by default. The bundle's routes read it through the `styleguide.base_url` container parameter, so the route import above stays the same whatever the mount is:

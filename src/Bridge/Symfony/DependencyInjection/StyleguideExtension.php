@@ -78,7 +78,7 @@ final class StyleguideExtension extends Extension
      */
     public function load(array $configs, ContainerBuilder $container): void
     {
-        /** @var array{config?: string, config_resolver?: string, twig_extensions?: list<string>} $config */
+        /** @var array{config?: string, config_resolver?: string, asset_base_resolver?: string, twig_extensions?: list<string>} $config */
         $config = $this->processConfiguration(new Configuration(), $configs);
 
         // The catalogue's own YAML decides the mount, as it does in library
@@ -114,6 +114,7 @@ final class StyleguideExtension extends Extension
             // parameters never matters here.
             '$twigExtensions' => array_map(static fn(string $id): Reference => new Reference($id), $config['twig_extensions'] ?? []),
             '$resolver' => isset($config['config_resolver']) ? new Reference($config['config_resolver']) : null,
+            '$assetBaseResolver' => isset($config['asset_base_resolver']) ? new Reference($config['asset_base_resolver']) : null,
         ]);
         $factory->setPublic(false);
         $container->setDefinition('styleguide.factory', $factory);
