@@ -96,7 +96,9 @@ final class AssetBaseResolverTest extends TestCase
                     ->set('test.not_a_resolver', \stdClass::class)->public()
                     ->set('test.class_from_parameter', '%test.wrong_class%')->public()
                     ->set('test.parent_resolver', HostMapAssetBaseResolver::class)->abstract()
-                    ->set('test.child_resolver')->parent('test.parent_resolver')->public();
+                    ->set('test.child_resolver')->parent('test.parent_resolver')->public()
+                    ->set('test.middle_resolver')->parent('test.parent_resolver')->abstract()
+                    ->set('test.grandchild_resolver')->parent('test.middle_resolver')->public();
                 if (($this->styleguide['asset_base_resolver'] ?? null) === 'test.factory_without_class') {
                     $container->services()
                         ->set('test.factory_without_class')
@@ -238,6 +240,14 @@ final class AssetBaseResolverTest extends TestCase
     }
 
     #[Test]
+    public function a_grandchild_service_inherits_the_class_through_two_parents(): void
+    {
+        $kernel = $this->kernel(['config' => self::CONFIG, 'asset_base_resolver' => 'test.grandchild_resolver']);
+
+        self::assertStringContainsString('src="/build/alpha/images/x.png"', self::render($kernel, 'alpha.ux.test'));
+    }
+
+    #[Test]
     public function a_service_without_a_class_stops_the_compile_and_names_the_key(): void
     {
         $kernel = $this->kernel(['config' => self::CONFIG, 'asset_base_resolver' => 'test.factory_without_class']);
@@ -259,6 +269,8 @@ final class AssetBaseResolverTest extends TestCase
     {
         yield 'relative path' => ['build/alpha'];
         yield 'protocol-relative' => ['//cdn.test/alpha'];
+        yield 'only slashes' => ['///'];
+        yield 'two slashes' => ['//'];
         yield 'javascript scheme' => ['javascript:alert(1)'];
         yield 'data scheme' => ['data:text/html,x'];
         yield 'space' => ['/build/al pha'];

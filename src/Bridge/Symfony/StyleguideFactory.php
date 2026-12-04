@@ -131,8 +131,10 @@ final class StyleguideFactory
             return $computed;
         }
 
+        // Checked before the trailing `/` goes: `///` would trim to `''`.
+        $protocolRelative = str_starts_with($base, '//');
         $base = rtrim($base, '/');
-        if ($base === '') {
+        if ($base === '' && !$protocolRelative) {
             return '';
         }
 
@@ -145,7 +147,7 @@ final class StyleguideFactory
         $badCharacter = preg_match('/[\x00-\x20\x7f"\'<>\\\\?#]/', $base) === 1;
         // A browser also reads `%2e` as a dot in a path segment.
         $dotSegment = preg_match('#/(\.|%2e){1,2}(/|$)#i', $base) === 1;
-        if ((!$rootRelative && !$absolute) || $badCharacter || $dotSegment) {
+        if ($protocolRelative || (!$rootRelative && !$absolute) || $badCharacter || $dotSegment) {
             throw new \RuntimeException(sprintf(
                 'styleguide.asset_base_resolver: %s returned "%s". An asset base is "", a root-relative path or an http(s) URL, without spaces, quotes, angle brackets, a query, a fragment or a dot segment.',
                 $this->assetBaseResolver::class,
