@@ -8,6 +8,10 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+### Added
+
+- **The host sets the asset base per request in bundle mode** (#303). The bundle gave every fixture `templateUrl` from `Request::getBasePath()`, and that context variable hid a host Twig global of the same name. A host whose assets live in another folder per catalogue had no way to correct it: the YAML refuses `templateUrl`, and the controller and the factory are `final`. The new key `styleguide.asset_base_resolver` names a service that implements `StyleguideAssetBaseResolverInterface`. The bundle asks it once per request, after `styleguide.config_resolver`. Its value becomes `templateUrl` in every fixture and the base of every rebased asset path; `null` keeps the computed base. The bundle accepts `''`, a root-relative path or an `http(s)` URL and throws for any other value. A missing service, or one of the wrong class, stops the container compile. Without the key nothing changes. Specification R3.14.
+
 ## [1.40.0] - 2026-11-30
 
 ### Added

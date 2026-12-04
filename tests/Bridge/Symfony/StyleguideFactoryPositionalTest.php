@@ -29,13 +29,13 @@ final class StyleguideFactoryPositionalTest extends TestCase
     }
 
     #[Test]
-    public function the_resolver_is_the_last_parameter(): void
+    public function a_new_parameter_is_appended_never_moved(): void
     {
         $names = array_map(
             static fn(\ReflectionParameter $p): string => $p->getName(),
             (new \ReflectionMethod(StyleguideFactory::class, '__construct'))->getParameters(),
         );
 
-        self::assertSame(['configPath', 'twigExtensions', 'resolver'], $names);
+        self::assertSame(['configPath', 'twigExtensions', 'resolver', 'assetBaseResolver'], $names);
     }
 }

@@ -232,6 +232,34 @@ The resolver must map a request value through an allowlist and never build a pat
 
 SemVer: new optional key and a new interface, so a **minor** release. `StyleguideFactory` is internal; its constructor keeps the positional order of the previous release, `?string $configPath, array $twigExtensions = []`, and appends the optional resolver as the last parameter.
 
+### Bundle key `styleguide.asset_base_resolver` and `StyleguideAssetBaseResolverInterface` (`@api`, since 1.41.0)
+
+`styleguide.asset_base_resolver: <service id>` lets the host give the asset base (`twig_context.templateUrl`) per request. It works with `styleguide.config` and with `styleguide.config_resolver`. Without the key, nothing changes: the base is `Request::getBasePath()`, as before.
+
+```php
+namespace Parisek\Styleguide\Bridge\Symfony;
+
+interface StyleguideAssetBaseResolverInterface
+{
+    /**
+     * @return string|null the asset base for this request, or null to keep the computed one
+     */
+    public function assetBase(Request $request): ?string;
+}
+```
+
+| Case | Result |
+|---|---|
+| Returns `null` | The computed base. The output is the same as without the key. |
+| Returns `''`, a root-relative path (`/build/alpha`) or an absolute `http://` / `https://` URL | The value, without a trailing `/`, is `templateUrl` in every fixture and the base of every rebased asset path (`iframe.css`, `iframe.js`, `iframe.fonts[]`, `project.favicon`, `logo.*.src`, the audit images). |
+| Returns anything else: a relative path, a protocol-relative URL, another scheme, or a value with a control character, a space, `"`, `'`, `<`, `>` or `\` | `\RuntimeException` (500) that names the key and the resolver class. |
+| The service does not exist, or its class does not implement the interface | `\LogicException` when the container compiles, naming the key and the id. |
+| `StyleguideFactory::forRequest()` with an asset base resolver and no `Request` | `\LogicException`. |
+
+The bundle calls the service once per request, after `styleguide.config_resolver` has picked the file, so the service may read state that the config resolver set for the same request. A fixture sees `templateUrl` as a context variable, which hides a host Twig global of the same name: return the value that global has for the request.
+
+SemVer: a new optional key and a new interface, so a **minor** release. `StyleguideFactory` is internal; its constructor keeps the positional order of the previous release and appends `?StyleguideAssetBaseResolverInterface $assetBaseResolver = null` as the last parameter.
+
 ### `Parisek\Styleguide\ComponentParser::RENDER_MODES` (`@api`)
 
 ```php

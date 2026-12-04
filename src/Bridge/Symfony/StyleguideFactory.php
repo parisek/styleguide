@@ -37,12 +37,14 @@ final class StyleguideFactory
     /**
      * @param string|null $configPath one fixed `styleguide.yaml`, or null when a resolver picks it per request
      * @param list<\Twig\Extension\ExtensionInterface> $twigExtensions the host's Twig extensions for the catalogue's own Twig
-     * @param StyleguideConfigResolverInterface|null $resolver picks the config file per request; always the LAST parameter, so the positional order of earlier releases holds
+     * @param StyleguideConfigResolverInterface|null $resolver picks the config file per request
+     * @param StyleguideAssetBaseResolverInterface|null $assetBaseResolver gives the asset base per request; a new optional parameter always goes LAST, so the positional order of earlier releases holds
      */
     public function __construct(
         private readonly ?string $configPath,
         private readonly array $twigExtensions = [],
         private readonly ?StyleguideConfigResolverInterface $resolver = null,
+        private readonly ?StyleguideAssetBaseResolverInterface $assetBaseResolver = null,
     ) {
         if (($configPath === null) === ($resolver === null)) {
             throw new \LogicException('StyleguideFactory needs exactly one of a config path and a config resolver.');
@@ -55,11 +57,15 @@ final class StyleguideFactory
      *        equivalent of the front controller's
      *        `rtrim(dirname($_SERVER['SCRIPT_NAME']), '/')`. Verified equal
      *        across four deployment shapes in `BundleTest`.
-     * @param Request|null $request the request the resolver reads; required when a resolver is set
+     *        An asset base resolver, when set, may replace it.
+     * @param Request|null $request the request the resolvers read; required when either resolver is set
      */
     public function forRequest(string $assetBase, ?Request $request = null): Styleguide
     {
+        // The config resolver first: an asset base resolver may read state the
+        // config resolver set for this request (which catalogue it picked).
         $configPath = $this->configPath ?? $this->resolve($request);
+        $assetBase = $this->assetBase($assetBase, $request);
 
         // Passed through $overrides, the ONLY route run truth may travel by.
         // twig_context merges key by key, so the project's own homeUrl,
@@ -99,5 +105,47 @@ final class StyleguideFactory
         }
 
         return $path;
+    }
+
+    /**
+     * The host's base for this request, or the computed one when the host has
+     * no asset base resolver or its resolver returns null.
+     *
+     * The value is checked, not trusted to be a path: it becomes `templateUrl`
+     * in every fixture and the prefix of every rebased asset URL. A typo such
+     * as `build/alpha` would make each of them relative to the page, and a
+     * scheme other than http(s) has no place in a `src` or `href`.
+     */
+    private function assetBase(string $computed, ?Request $request): string
+    {
+        if ($this->assetBaseResolver === null) {
+            return $computed;
+        }
+
+        if ($request === null) {
+            throw new \LogicException('An asset base resolver needs the request.');
+        }
+
+        $base = $this->assetBaseResolver->assetBase($request);
+        if ($base === null) {
+            return $computed;
+        }
+
+        $base = rtrim($base, '/');
+        if ($base === '') {
+            return '';
+        }
+
+        $rootRelative = str_starts_with($base, '/') && !str_starts_with($base, '//');
+        $absolute = preg_match('#^https?://[^/\s]#i', $base) === 1;
+        if ((!$rootRelative && !$absolute) || preg_match('/[\x00-\x20\x7f"\'<>\\\\]/', $base) === 1) {
+            throw new \RuntimeException(sprintf(
+                'styleguide.asset_base_resolver: %s returned "%s". An asset base is "", a root-relative path or an http(s) URL, without spaces, quotes or angle brackets.',
+                $this->assetBaseResolver::class,
+                $base,
+            ));
+        }
+
+        return $base;
     }
 }

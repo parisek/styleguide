@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Parisek\Styleguide\Bridge\Symfony;
 
 use Parisek\Styleguide\Bridge\Symfony\DependencyInjection\StyleguideExtension;
+use Parisek\Styleguide\Bridge\Symfony\DependencyInjection\AssetBaseResolverPass;
 use Parisek\Styleguide\Bridge\Symfony\DependencyInjection\TwigExtensionsPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
@@ -39,6 +40,7 @@ final class StyleguideBundle extends Bundle
         parent::build($container);
 
         $container->addCompilerPass(new TwigExtensionsPass());
+        $container->addCompilerPass(new AssetBaseResolverPass());
     }
 
     public function getContainerExtension(): ExtensionInterface

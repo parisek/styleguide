@@ -64,8 +64,9 @@ Detail: `docs/API.md`, "PHP API — public surface" and "YAML schemas".
 - R3.9 The mount is one value, `base_url` (ADR-0005). It is normalised to a leading `/` and no trailing `/`. A root mount, a relative path, an empty or dot segment, percent-encoding, non-ASCII, a query or a fragment throws at construction. Every produced URL and the cookie path use the mount.
 - R3.10 `auth`, when set, is a callable that receives the route and runs once for each request, before any handler. `false` answers `403`. A throwing callable denies the request and logs the error (fail closed). A non-callable value throws at construction.
 - R3.11 `run()` returns without output for a URI outside the mount. `handle()` returns `null` for it. `handle()` writes nothing and does not exit.
-- R3.12 The Symfony bridge (`Bridge\Symfony\FrontController`, `StyleguideKernel`, `styleguide.config_resolver`) follows `docs/API.md`. `symfony/framework-bundle` stays a `suggest`, not a requirement.
+- R3.12 The Symfony bridge (`Bridge\Symfony\FrontController`, `StyleguideKernel`, `styleguide.config_resolver`, `styleguide.asset_base_resolver`) follows `docs/API.md`. `symfony/framework-bundle` stays a `suggest`, not a requirement.
 - R3.13 A config resolver maps a request through an allowlist. A `NotFoundHttpException` from it answers `404` with a fixed message that carries none of the resolver's text.
+- R3.14 In bundle mode the host may give `twig_context.templateUrl` per request through `styleguide.asset_base_resolver`. The bundle asks after the config resolver. `null` keeps `Request::getBasePath()`. The bundle accepts only `''`, a root-relative path or an absolute `http(s)` URL, and throws for any other value. Without the key the output does not change.
 
 ---
 
