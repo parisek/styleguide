@@ -93,7 +93,15 @@ final class AssetBaseResolverTest extends TestCase
                 $container->services()
                     ->set('test.asset_base', HostMapAssetBaseResolver::class)->public()
                     ->set('test.null_asset_base', NullAssetBaseResolver::class)->public()
-                    ->set('test.not_a_resolver', \stdClass::class)->public();
+                    ->set('test.not_a_resolver', \stdClass::class)->public()
+                    ->set('test.class_from_parameter', '%test.wrong_class%')->public();
+                if (($this->styleguide['asset_base_resolver'] ?? null) === 'test.factory_without_class') {
+                    $container->services()
+                        ->set('test.factory_without_class')
+                        ->factory([WrongObjectFactory::class, 'create'])
+                        ->public();
+                }
+                $container->parameters()->set('test.wrong_class', \stdClass::class);
             }
 
             protected function configureRoutes(RoutingConfigurator $routes): void
@@ -202,6 +210,35 @@ final class AssetBaseResolverTest extends TestCase
             self::assertStringContainsString('styleguide.asset_base_resolver', $e->getMessage());
             self::assertStringContainsString('test.not_a_resolver', $e->getMessage());
             self::assertStringContainsString(StyleguideAssetBaseResolverInterface::class, $e->getMessage());
+        }
+    }
+
+    #[Test]
+    public function a_class_from_a_parameter_is_resolved_before_the_check(): void
+    {
+        $kernel = $this->kernel(['config' => self::CONFIG, 'asset_base_resolver' => 'test.class_from_parameter']);
+
+        try {
+            $kernel->boot();
+            self::fail('The container must not compile with a parameter class of the wrong type.');
+        } catch (\LogicException $e) {
+            self::assertStringContainsString('test.class_from_parameter', $e->getMessage());
+            self::assertStringContainsString('"stdClass" does not', $e->getMessage());
+        }
+    }
+
+    #[Test]
+    public function a_service_without_a_class_stops_the_compile_and_names_the_key(): void
+    {
+        $kernel = $this->kernel(['config' => self::CONFIG, 'asset_base_resolver' => 'test.factory_without_class']);
+
+        try {
+            $kernel->boot();
+            self::fail('The container must not compile with a service without a class.');
+        } catch (\LogicException $e) {
+            self::assertStringContainsString('styleguide.asset_base_resolver', $e->getMessage());
+            self::assertStringContainsString('test.factory_without_class', $e->getMessage());
+            self::assertStringContainsString('must declare its class', $e->getMessage());
         }
     }
 
@@ -358,5 +395,14 @@ final class LoggingAssetBaseResolver implements StyleguideAssetBaseResolverInter
         $this->log->append('asset base');
 
         return '/build/alpha';
+    }
+}
+
+/** Builds an object of the wrong type for a service that declares no class. */
+final class WrongObjectFactory
+{
+    public static function create(): object
+    {
+        return new \stdClass();
     }
 }

@@ -44,10 +44,13 @@ final class AssetBaseResolverPass implements CompilerPassInterface
             );
         }
 
-        // A service built by a factory may declare no class. The typed
-        // constructor parameter of StyleguideFactory checks the object then.
+        // Symfony refuses a public service without a class later in the
+        // compile anyway; refuse it here, with the key in the message.
         if ($class === null) {
-            return;
+            throw new \LogicException(sprintf(
+                'The "styleguide.asset_base_resolver" service "%s" must declare its class, also when a factory builds it.',
+                $id,
+            ));
         }
 
         $class = $container->getParameterBag()->resolveValue($class);

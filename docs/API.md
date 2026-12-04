@@ -253,8 +253,7 @@ interface StyleguideAssetBaseResolverInterface
 | Returns `null` | The computed base. The output is the same as without the key. |
 | Returns `''`, a root-relative path (`/build/alpha`) or an absolute `http://` / `https://` URL | The value, without a trailing `/`, is `templateUrl` in every fixture and the base of every rebased asset path (`iframe.css`, `iframe.js`, `iframe.fonts[]`, `project.favicon`, `logo.*.src`, the audit images). |
 | Returns anything else: a relative path, a protocol-relative URL, another scheme, or a value with a control character, a space, `"`, `'`, `<`, `>`, `\`, `?`, `#`, or a `.` or `..` path segment, also percent-encoded (`%2e`) | `\RuntimeException` (500) that names the key and the resolver class. |
-| The service does not exist, or its declared class does not implement the interface | `\LogicException` when the container compiles, naming the key and the id. |
-| The service has no declared class (a factory service) and its object does not implement the interface | `\TypeError` at the first catalogue request, from the typed `StyleguideFactory` parameter. |
+| The service does not exist, declares no class, or its class does not implement the interface | `\LogicException` when the container compiles, naming the key and the id. |
 | `StyleguideFactory::forRequest()` with an asset base resolver and no `Request` | `\LogicException`. |
 
 Map request values through an allowlist or the host's own state; never build the base from a request value by string work. The bundle calls the service once per request, after `styleguide.config_resolver` has picked the file, so the service may read state that the config resolver set for the same request. A fixture sees `templateUrl` as a context variable, which hides a host Twig global of the same name: return the value that global has for the request.
