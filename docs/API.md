@@ -252,7 +252,7 @@ interface StyleguideAssetBaseResolverInterface
 |---|---|
 | Returns `null` | The computed base. The output is the same as without the key. |
 | Returns `''`, a root-relative path (`/build/alpha`) or an absolute `http://` / `https://` URL | The value, without a trailing `/`, is `templateUrl` in every fixture and the base of every rebased asset path (`iframe.css`, `iframe.js`, `iframe.fonts[]`, `project.favicon`, `logo.*.src`, the audit images). |
-| Returns anything else: a relative path, a protocol-relative URL, another scheme, or a value with a control character, a space, `"`, `'`, `<`, `>` or `\` | `\RuntimeException` (500) that names the key and the resolver class. |
+| Returns anything else: a relative path, a protocol-relative URL, another scheme, or a value with a control character, a space, `"`, `'`, `<`, `>`, `\`, `?`, `#`, or a `.` or `..` path segment | `\RuntimeException` (500) that names the key and the resolver class. |
 | The service does not exist, or its declared class does not implement the interface | `\LogicException` when the container compiles, naming the key and the id. |
 | The service has no declared class (a factory service) and its object does not implement the interface | `\TypeError` at the first catalogue request, from the typed `StyleguideFactory` parameter. |
 | `StyleguideFactory::forRequest()` with an asset base resolver and no `Request` | `\LogicException`. |

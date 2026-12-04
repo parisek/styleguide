@@ -138,9 +138,13 @@ final class StyleguideFactory
 
         $rootRelative = str_starts_with($base, '/') && !str_starts_with($base, '//');
         $absolute = preg_match('#^https?://[^/\s]#i', $base) === 1;
-        if ((!$rootRelative && !$absolute) || preg_match('/[\x00-\x20\x7f"\'<>\\\\]/', $base) === 1) {
+        // `?` and `#` would put every appended asset path into a query or a
+        // fragment, and a `.` or `..` segment would leave the base folder.
+        $badCharacter = preg_match('/[\x00-\x20\x7f"\'<>\\\\?#]/', $base) === 1;
+        $dotSegment = preg_match('#/\.\.?(/|$)#', $base) === 1;
+        if ((!$rootRelative && !$absolute) || $badCharacter || $dotSegment) {
             throw new \RuntimeException(sprintf(
-                'styleguide.asset_base_resolver: %s returned "%s". An asset base is "", a root-relative path or an http(s) URL, without spaces, quotes or angle brackets.',
+                'styleguide.asset_base_resolver: %s returned "%s". An asset base is "", a root-relative path or an http(s) URL, without spaces, quotes, angle brackets, a query, a fragment or a dot segment.',
                 $this->assetBaseResolver::class,
                 $base,
             ));

@@ -66,7 +66,7 @@ Detail: `docs/API.md`, "PHP API — public surface" and "YAML schemas".
 - R3.11 `run()` returns without output for a URI outside the mount. `handle()` returns `null` for it. `handle()` writes nothing and does not exit.
 - R3.12 The Symfony bridge (`Bridge\Symfony\FrontController`, `StyleguideKernel`, `styleguide.config_resolver`, `styleguide.asset_base_resolver`) follows `docs/API.md`. `symfony/framework-bundle` stays a `suggest`, not a requirement.
 - R3.13 A config resolver maps a request through an allowlist. A `NotFoundHttpException` from it answers `404` with a fixed message that carries none of the resolver's text.
-- R3.14 In bundle mode the host may give `twig_context.templateUrl` per request through `styleguide.asset_base_resolver`. The bundle asks after the config resolver. `null` keeps `Request::getBasePath()`. The bundle accepts only `''`, a root-relative path or an absolute `http(s)` URL, and throws for any other value. Without the key the output does not change.
+- R3.14 In bundle mode the host may give `twig_context.templateUrl` per request through `styleguide.asset_base_resolver`. The bundle asks after the config resolver. `null` keeps `Request::getBasePath()`. The bundle accepts only `''`, a root-relative path or an absolute `http(s)` URL, without a query, a fragment or a dot segment, and throws for any other value. Without the key the output does not change.
 
 ---
 

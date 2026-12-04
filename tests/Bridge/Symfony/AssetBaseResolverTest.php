@@ -220,6 +220,12 @@ final class AssetBaseResolverTest extends TestCase
         yield 'backslash' => ['/build\\alpha'];
         yield 'newline' => ["/build/alpha\n"];
         yield 'scheme without host' => ['https:///alpha'];
+        yield 'query' => ['/build/a?x'];
+        yield 'fragment' => ['/build/a#x'];
+        yield 'parent segment' => ['/build/../alpha'];
+        yield 'parent segment at the end' => ['/build/..'];
+        yield 'current segment' => ['/build/./alpha'];
+        yield 'parent segment in a URL' => ['https://cdn.test/a/../b'];
     }
 
     #[Test]
@@ -248,6 +254,7 @@ final class AssetBaseResolverTest extends TestCase
         yield 'trailing slash' => ['/build/alpha/', '/build/alpha'];
         yield 'http URL' => ['http://cdn.test/alpha', 'http://cdn.test/alpha'];
         yield 'https URL' => ['HTTPS://cdn.test/alpha/', 'HTTPS://cdn.test/alpha'];
+        yield 'dots inside a name' => ['/build/v1.2..3/a.b', '/build/v1.2..3/a.b'];
     }
 
     #[Test]
@@ -261,6 +268,8 @@ final class AssetBaseResolverTest extends TestCase
 
         self::assertNotNull($result);
         self::assertStringContainsString('src="' . $expected . '/images/x.png"', (string) $result->body);
+        // The same base rebases the iframe stylesheet.
+        self::assertStringContainsString($expected . '/css/style.css', (string) $result->body);
     }
 
     #[Test]
