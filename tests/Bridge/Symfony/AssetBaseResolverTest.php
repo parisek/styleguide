@@ -164,6 +164,19 @@ final class AssetBaseResolverTest extends TestCase
     }
 
     #[Test]
+    public function null_keeps_the_computed_base(): void
+    {
+        // A computed base other than '' tells null apart from "use ''".
+        $factory = new StyleguideFactory(self::CONFIG, [], null, new NullAssetBaseResolver());
+        $styleguide = $factory->forRequest('/computed', Request::create('http://alpha.ux.test/styleguide'));
+
+        $result = $styleguide->handle(new \Parisek\Styleguide\Http\Request(uri: '/styleguide/render/component/asset-card'));
+
+        self::assertNotNull($result);
+        self::assertStringContainsString('src="/computed/images/x.png"', (string) $result->body);
+    }
+
+    #[Test]
     public function a_missing_service_stops_the_compile_and_names_the_key(): void
     {
         $kernel = $this->kernel(['config' => self::CONFIG, 'asset_base_resolver' => 'test.no_such_service']);

@@ -330,7 +330,8 @@ public function assetBase(Request $request): ?string
 - Return `''`, a root-relative path or an absolute `http(s)` URL. A trailing `/` is removed. Anything else, or a value with a space, a quote, `<`, `>` or `\`, fails with a `\RuntimeException` that names your class.
 - `null` keeps the computed base, so the output is the same as without the key.
 - The bundle asks once per request, after `config_resolver`. Your service may read state that the config resolver set for the same request.
-- It works with `config` and with `config_resolver`. A missing service, or one that does not implement the interface, fails when the container compiles.
+- Never build the base from a request value by string work. Read the project from your own state or look the value up in an allowlist, as for `config_resolver`.
+- It works with `config` and with `config_resolver`. A missing service, or one whose declared class does not implement the interface, fails when the container compiles. A service without a declared class (built by a factory) fails at the first catalogue request.
 
 #### The mount point comes from `styleguide.yaml`
 
