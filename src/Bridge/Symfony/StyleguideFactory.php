@@ -137,7 +137,9 @@ final class StyleguideFactory
         }
 
         $rootRelative = str_starts_with($base, '/') && !str_starts_with($base, '//');
-        $absolute = preg_match('#^https?://[^/\s]#i', $base) === 1;
+        // A host name (letters, digits, dots, hyphens) and an optional port:
+        // no user info, no empty host, no IPv6 literal.
+        $absolute = preg_match('#^https?://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]{1,5})?(?:/|$)#i', $base) === 1;
         // `?` and `#` would put every appended asset path into a query or a
         // fragment, and a `.` or `..` segment would leave the base folder.
         $badCharacter = preg_match('/[\x00-\x20\x7f"\'<>\\\\?#]/', $base) === 1;

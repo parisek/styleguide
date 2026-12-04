@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Parisek\Styleguide\Bridge\Symfony\DependencyInjection;
 
 use Parisek\Styleguide\Bridge\Symfony\StyleguideAssetBaseResolverInterface;
+use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
@@ -35,7 +36,14 @@ final class AssetBaseResolverPass implements CompilerPassInterface
         $id = (string) $reference;
 
         try {
-            $class = $container->findDefinition($id)->getClass();
+            $definition = $container->findDefinition($id);
+            $class = $definition->getClass();
+            // A child definition (`parent:`) inherits its class, and this pass
+            // runs before Symfony resolves the inheritance: follow the parents.
+            while ($class === null && $definition instanceof ChildDefinition) {
+                $definition = $container->findDefinition($definition->getParent());
+                $class = $definition->getClass();
+            }
         } catch (ServiceNotFoundException $e) {
             throw new \LogicException(
                 sprintf('The "styleguide.asset_base_resolver" service "%s" does not exist.', $id),

@@ -94,7 +94,9 @@ final class AssetBaseResolverTest extends TestCase
                     ->set('test.asset_base', HostMapAssetBaseResolver::class)->public()
                     ->set('test.null_asset_base', NullAssetBaseResolver::class)->public()
                     ->set('test.not_a_resolver', \stdClass::class)->public()
-                    ->set('test.class_from_parameter', '%test.wrong_class%')->public();
+                    ->set('test.class_from_parameter', '%test.wrong_class%')->public()
+                    ->set('test.parent_resolver', HostMapAssetBaseResolver::class)->abstract()
+                    ->set('test.child_resolver')->parent('test.parent_resolver')->public();
                 if (($this->styleguide['asset_base_resolver'] ?? null) === 'test.factory_without_class') {
                     $container->services()
                         ->set('test.factory_without_class')
@@ -228,6 +230,14 @@ final class AssetBaseResolverTest extends TestCase
     }
 
     #[Test]
+    public function a_child_service_inherits_the_class_of_its_parent(): void
+    {
+        $kernel = $this->kernel(['config' => self::CONFIG, 'asset_base_resolver' => 'test.child_resolver']);
+
+        self::assertStringContainsString('src="/build/alpha/images/x.png"', self::render($kernel, 'alpha.ux.test'));
+    }
+
+    #[Test]
     public function a_service_without_a_class_stops_the_compile_and_names_the_key(): void
     {
         $kernel = $this->kernel(['config' => self::CONFIG, 'asset_base_resolver' => 'test.factory_without_class']);
@@ -263,6 +273,17 @@ final class AssetBaseResolverTest extends TestCase
         yield 'parent segment at the end' => ['/build/..'];
         yield 'current segment' => ['/build/./alpha'];
         yield 'parent segment in a URL' => ['https://cdn.test/a/../b'];
+        yield 'empty host with a port separator' => ['http://:'];
+        yield 'ftp scheme with a host' => ['ftp://cdn.test/a'];
+        yield 'javascript scheme with a host' => ['javascript://cdn.test/%0aalert(1)'];
+        yield 'single quote' => ["/build/'alpha"];
+        yield 'opening angle bracket alone' => ['/build/<alpha'];
+        yield 'closing angle bracket alone' => ['/build/alpha>'];
+        yield 'delete character' => ["/build/al\x7fpha"];
+        yield 'port without a host' => ['https://:8080/a'];
+        yield 'user info' => ['https://user@cdn.test/a'];
+        yield 'host ending in a dot' => ['https://cdn.test./a'];
+        yield 'port that is not a number' => ['https://cdn.test:x/a'];
         yield 'encoded parent segment' => ['/build/%2e%2e/alpha'];
         yield 'mixed encoded parent segment' => ['/build/.%2E'];
         yield 'encoded current segment' => ['/build/%2e/alpha'];
@@ -296,6 +317,8 @@ final class AssetBaseResolverTest extends TestCase
         yield 'https URL' => ['HTTPS://cdn.test/alpha/', 'HTTPS://cdn.test/alpha'];
         yield 'dots inside a name' => ['/build/v1.2..3/a.b', '/build/v1.2..3/a.b'];
         yield 'encoded space' => ['/build/my%20theme', '/build/my%20theme'];
+        yield 'URL with a port' => ['https://cdn.test:8443/alpha', 'https://cdn.test:8443/alpha'];
+        yield 'URL without a path' => ['https://cdn.test', 'https://cdn.test'];
     }
 
     #[Test]
