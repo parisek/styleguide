@@ -226,6 +226,9 @@ final class AssetBaseResolverTest extends TestCase
         yield 'parent segment at the end' => ['/build/..'];
         yield 'current segment' => ['/build/./alpha'];
         yield 'parent segment in a URL' => ['https://cdn.test/a/../b'];
+        yield 'encoded parent segment' => ['/build/%2e%2e/alpha'];
+        yield 'mixed encoded parent segment' => ['/build/.%2E'];
+        yield 'encoded current segment' => ['/build/%2e/alpha'];
     }
 
     #[Test]
@@ -255,6 +258,7 @@ final class AssetBaseResolverTest extends TestCase
         yield 'http URL' => ['http://cdn.test/alpha', 'http://cdn.test/alpha'];
         yield 'https URL' => ['HTTPS://cdn.test/alpha/', 'HTTPS://cdn.test/alpha'];
         yield 'dots inside a name' => ['/build/v1.2..3/a.b', '/build/v1.2..3/a.b'];
+        yield 'encoded space' => ['/build/my%20theme', '/build/my%20theme'];
     }
 
     #[Test]
