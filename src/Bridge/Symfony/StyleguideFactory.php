@@ -139,15 +139,13 @@ final class StyleguideFactory
         }
 
         $rootRelative = str_starts_with($base, '/') && !str_starts_with($base, '//');
-        // A host name (letters, digits, dots, hyphens) and an optional port:
-        // no user info, no empty host, no IPv6 literal.
-        $absolute = preg_match('#^https?://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]{1,5})?(?:/|$)#i', $base) === 1;
+        $absolute = self::isHttpUrl($base);
         // `?` and `#` would put every appended asset path into a query or a
         // fragment, and a `.` or `..` segment would leave the base folder.
         $badCharacter = preg_match('/[\x00-\x20\x7f"\'<>\\\\?#]/', $base) === 1;
         // A browser also reads `%2e` as a dot in a path segment.
         $dotSegment = preg_match('#/(\.|%2e){1,2}(/|$)#i', $base) === 1;
-        if ($protocolRelative || (!$rootRelative && !$absolute) || $badCharacter || $dotSegment) {
+        if ((!$rootRelative && !$absolute) || $badCharacter || $dotSegment) {
             throw new \RuntimeException(sprintf(
                 'styleguide.asset_base_resolver: %s returned "%s". An asset base is "", a root-relative path or an http(s) URL, without spaces, quotes, angle brackets, a query, a fragment or a dot segment.',
                 $this->assetBaseResolver::class,
@@ -156,5 +154,25 @@ final class StyleguideFactory
         }
 
         return $base;
+    }
+
+    /**
+     * An `http(s)` URL with a DNS host name and an optional port 1–65535: no
+     * user info, no empty label, no label that starts or ends with `-`, no IP
+     * literal in brackets. The path is checked by the caller.
+     */
+    private static function isHttpUrl(string $base): bool
+    {
+        if (preg_match('#^https?://([^/:]+)(?::([0-9]{1,5}))?(?:/|$)#i', $base, $match) !== 1) {
+            return false;
+        }
+
+        if (isset($match[2]) && ((int) $match[2] < 1 || (int) $match[2] > 65535)) {
+            return false;
+        }
+
+        $label = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
+
+        return preg_match('/^' . $label . '(?:\\.' . $label . ')*$/i', $match[1]) === 1;
     }
 }

@@ -251,7 +251,7 @@ interface StyleguideAssetBaseResolverInterface
 | Case | Result |
 |---|---|
 | Returns `null` | The computed base. The output is the same as without the key. |
-| Returns `''`, a root-relative path (`/build/alpha`) or an absolute `http://` / `https://` URL with a host name (letters, digits, dots, hyphens) and an optional port | The value, without a trailing `/`, is `templateUrl` in every fixture and the base of every rebased asset path (`iframe.css`, `iframe.js`, `iframe.fonts[]`, `project.favicon`, `logo.*.src`, the audit images). |
+| Returns `''`, a root-relative path (`/build/alpha`) or an absolute `http://` / `https://` URL with a DNS host name and an optional port from 1 to 65535 | The value, without a trailing `/`, is `templateUrl` in every fixture and the base of every rebased asset path (`iframe.css`, `iframe.js`, `iframe.fonts[]`, `project.favicon`, `logo.*.src`, the audit images). |
 | Returns anything else: a relative path, a protocol-relative URL, another scheme, or a value with a control character, a space, `"`, `'`, `<`, `>`, `\`, `?`, `#`, or a `.` or `..` path segment, also percent-encoded (`%2e`) | `\RuntimeException` (500) that names the key and the resolver class. |
 | The service does not exist, declares no class (directly or through `parent:`), or its class does not implement the interface | `\LogicException` when the container compiles, naming the key and the id. |
 | `StyleguideFactory::forRequest()` with an asset base resolver and no `Request` | `\LogicException`. |

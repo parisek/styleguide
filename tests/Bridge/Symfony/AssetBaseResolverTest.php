@@ -248,6 +248,21 @@ final class AssetBaseResolverTest extends TestCase
     }
 
     #[Test]
+    public function a_parent_cycle_ends_in_an_error_not_a_hang(): void
+    {
+        $container = new \Symfony\Component\DependencyInjection\ContainerBuilder();
+        $container->setDefinition('styleguide.factory', (new \Symfony\Component\DependencyInjection\Definition(\stdClass::class))
+            ->setArguments(['$assetBaseResolver' => new \Symfony\Component\DependencyInjection\Reference('test.cycle_a')]));
+        $container->setDefinition('test.cycle_a', new \Symfony\Component\DependencyInjection\ChildDefinition('test.cycle_b'));
+        $container->setDefinition('test.cycle_b', new \Symfony\Component\DependencyInjection\ChildDefinition('test.cycle_a'));
+
+        (new \Parisek\Styleguide\Bridge\Symfony\DependencyInjection\AssetBaseResolverPass())->process($container);
+
+        // The pass leaves the cycle to Symfony's own circular-reference error.
+        self::assertTrue($container->hasDefinition('test.cycle_a'));
+    }
+
+    #[Test]
     public function a_service_without_a_class_stops_the_compile_and_names_the_key(): void
     {
         $kernel = $this->kernel(['config' => self::CONFIG, 'asset_base_resolver' => 'test.factory_without_class']);
@@ -296,6 +311,13 @@ final class AssetBaseResolverTest extends TestCase
         yield 'user info' => ['https://user@cdn.test/a'];
         yield 'host ending in a dot' => ['https://cdn.test./a'];
         yield 'port that is not a number' => ['https://cdn.test:x/a'];
+        yield 'port above 65535' => ['https://cdn.test:65536/a'];
+        yield 'port zero' => ['https://cdn.test:0/a'];
+        yield 'empty label' => ['https://cdn..test/a'];
+        yield 'label starting with a hyphen' => ['https://-cdn.test/a'];
+        yield 'label ending with a hyphen' => ['https://cdn-.test/a'];
+        yield 'label longer than 63 characters' => ['https://' . str_repeat('a', 64) . '.test/a'];
+        yield 'IPv6 literal' => ['https://[::1]/a'];
         yield 'encoded parent segment' => ['/build/%2e%2e/alpha'];
         yield 'mixed encoded parent segment' => ['/build/.%2E'];
         yield 'encoded current segment' => ['/build/%2e/alpha'];
@@ -331,6 +353,8 @@ final class AssetBaseResolverTest extends TestCase
         yield 'encoded space' => ['/build/my%20theme', '/build/my%20theme'];
         yield 'URL with a port' => ['https://cdn.test:8443/alpha', 'https://cdn.test:8443/alpha'];
         yield 'URL without a path' => ['https://cdn.test', 'https://cdn.test'];
+        yield 'highest port' => ['https://cdn.test:65535/a', 'https://cdn.test:65535/a'];
+        yield 'hyphen inside a label' => ['https://my-cdn.test/a', 'https://my-cdn.test/a'];
     }
 
     #[Test]

@@ -327,7 +327,7 @@ public function assetBase(Request $request): ?string
 ```
 
 - The value becomes `templateUrl` in every fixture, and the base that `iframe.css`, `iframe.js`, `iframe.fonts[]`, the favicon and the logo paths are rebased onto (§ *iframe asset paths*). A path already under the base is not prefixed twice.
-- Return `''`, a root-relative path or an absolute `http(s)` URL with a host name and an optional port (no user info, no IPv6 literal). A trailing `/` is removed. Anything else, or a value with a space, a quote, `<`, `>`, `\`, `?`, `#` or a `.` or `..` segment (also as `%2e`), fails with a `\RuntimeException` that names your class.
+- Return `''`, a root-relative path or an absolute `http(s)` URL with a DNS host name and an optional port from 1 to 65535 (no user info, no IP literal in brackets). A trailing `/` is removed. Anything else, or a value with a space, a quote, `<`, `>`, `\`, `?`, `#` or a `.` or `..` segment (also as `%2e`), fails with a `\RuntimeException` that names your class.
 - `null` keeps the computed base, so the output is the same as without the key.
 - The bundle asks once per request, after `config_resolver`. Your service may read state that the config resolver set for the same request.
 - Never build the base from a request value by string work. Read the project from your own state or look the value up in an allowlist, as for `config_resolver`.

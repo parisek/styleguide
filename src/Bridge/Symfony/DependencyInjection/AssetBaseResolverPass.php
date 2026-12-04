@@ -40,8 +40,15 @@ final class AssetBaseResolverPass implements CompilerPassInterface
             $class = $definition->getClass();
             // A child definition (`parent:`) inherits its class, and this pass
             // runs before Symfony resolves the inheritance: follow the parents.
+            $seen = [$id => true];
             while ($class === null && $definition instanceof ChildDefinition) {
-                $definition = $container->findDefinition($definition->getParent());
+                $parent = $definition->getParent();
+                // A parent cycle: leave it to Symfony's own circular-reference error.
+                if (isset($seen[$parent])) {
+                    return;
+                }
+                $seen[$parent] = true;
+                $definition = $container->findDefinition($parent);
                 $class = $definition->getClass();
             }
         } catch (ServiceNotFoundException $e) {
