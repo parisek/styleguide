@@ -8,6 +8,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+## [1.41.0] - 2026-12-05
+
 ### Added
 
 - **The host sets the asset base per request in bundle mode** (#303). The bundle gave every fixture `templateUrl` from `Request::getBasePath()`, and that context variable hid a host Twig global of the same name. A host whose assets live in another folder per catalogue had no way to correct it: the YAML refuses `templateUrl`, and the controller and the factory are `final`. The new key `styleguide.asset_base_resolver` names a service that implements `StyleguideAssetBaseResolverInterface`. The bundle asks it once per request, after `styleguide.config_resolver`. Its value becomes `templateUrl` in every fixture and the base of every rebased asset path; `null` keeps the computed base. The bundle accepts `''`, a root-relative path or an `http(s)` URL and throws for any other value. A missing service, or one of the wrong class, stops the container compile. Without the key nothing changes. Specification R3.14.
@@ -2078,7 +2080,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 - **DOKUMENTACE sidebar group** — collapsible sidebar section grouping Foundations, Overview, and doc entries. Controlled by a new `nav.docs` i18n key (cs: `Dokumentace`, en: `Documentation`). The group is always present in the sidebar; doc entries appear below foundations + overview when `templates/doc/` is populated.
 - **General `responsive` front-comment flag** — new optional boolean YAML metadata key applicable to component, page, and doc templates (default `true`). When set to `false`, the SPA hides the responsive-width toolbar for that entry, useful for docs or fixed-layout demos where viewport resizing has no meaning.
 
-[Unreleased]: https://github.com/parisek/styleguide/compare/v1.40.0...HEAD
+[Unreleased]: https://github.com/parisek/styleguide/compare/v1.41.0...HEAD
+[1.41.0]: https://github.com/parisek/styleguide/compare/v1.40.0...v1.41.0
 [1.40.0]: https://github.com/parisek/styleguide/compare/v1.39.0...v1.40.0
 [1.39.0]: https://github.com/parisek/styleguide/compare/v1.38.2...v1.39.0
 [1.38.2]: https://github.com/parisek/styleguide/compare/v1.38.1...v1.38.2
