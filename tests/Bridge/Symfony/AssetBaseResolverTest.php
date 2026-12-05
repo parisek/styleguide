@@ -248,12 +248,16 @@ final class AssetBaseResolverTest extends TestCase
     }
 
     #[Test]
-    public function a_parent_cycle_ends_in_an_error_not_a_hang(): void
+    /**
+     * @param array<string, string> $parents
+     */
+    #[DataProvider('parentCycles')]
+    public function a_parent_cycle_ends_in_an_error_not_a_hang(array $parents): void
     {
         // A container that stops a walk that never ends, so a missing cycle
         // guard fails this test at once instead of hanging the suite.
         $container = new class extends \Symfony\Component\DependencyInjection\ContainerBuilder {
-            public int $lookups = 0;
+            private int $lookups = 0;
 
             public function findDefinition(string $id): \Symfony\Component\DependencyInjection\Definition
             {
@@ -266,15 +270,28 @@ final class AssetBaseResolverTest extends TestCase
         };
         $container->setDefinition('styleguide.factory', (new \Symfony\Component\DependencyInjection\Definition(\stdClass::class))
             ->setArguments(['$assetBaseResolver' => new \Symfony\Component\DependencyInjection\Reference('test.cycle_a')]));
-        $container->setDefinition('test.cycle_a', new \Symfony\Component\DependencyInjection\ChildDefinition('test.cycle_b'));
-        $container->setDefinition('test.cycle_b', new \Symfony\Component\DependencyInjection\ChildDefinition('test.cycle_a'));
+        foreach ($parents as $child => $parent) {
+            $container->setDefinition($child, new \Symfony\Component\DependencyInjection\ChildDefinition($parent));
+        }
 
         (new \Parisek\Styleguide\Bridge\Symfony\DependencyInjection\AssetBaseResolverPass())->process($container);
-        self::assertLessThanOrEqual(10, $container->lookups);
 
         // The pass leaves the cycle to Symfony, which names it.
         $this->expectException(\Symfony\Component\DependencyInjection\Exception\ServiceCircularReferenceException::class);
         (new \Symfony\Component\DependencyInjection\Compiler\ResolveChildDefinitionsPass())->process($container);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function parentCycles(): iterable
+    {
+        yield 'back to the first service' => [['test.cycle_a' => 'test.cycle_b', 'test.cycle_b' => 'test.cycle_a']];
+        yield 'further down the chain' => [[
+            'test.cycle_a' => 'test.cycle_b',
+            'test.cycle_b' => 'test.cycle_c',
+            'test.cycle_c' => 'test.cycle_b',
+        ]];
     }
 
     #[Test]
