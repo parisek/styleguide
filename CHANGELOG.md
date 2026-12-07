@@ -8,6 +8,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+## [1.42.0] - 2026-12-07
+
 ### Added
 
 - **A host reads sidecar data outside the catalogue** (#307). `styleguide_data()` answers only while the catalogue renders a fixture, so a host that renders the same fixture itself (a page fixture served as a live page) could not read its sidecars. The new `@api` class `SidecarData` resolves a reference with the catalogue's grammar, checks, `placeholder:` nodes, `src:` / `url:` rebasing and errors. The host registers its own `styleguide_data` function in a Twig extension, backed by `SidecarData::resolve()`, and passes the entry it renders and its request's `templateUrl` and `homeUrl`. The catalogue's `styleguide_data()` now resolves through the same method; its behaviour does not change. Specification R5.5.
@@ -2084,7 +2086,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 - **DOKUMENTACE sidebar group** — collapsible sidebar section grouping Foundations, Overview, and doc entries. Controlled by a new `nav.docs` i18n key (cs: `Dokumentace`, en: `Documentation`). The group is always present in the sidebar; doc entries appear below foundations + overview when `templates/doc/` is populated.
 - **General `responsive` front-comment flag** — new optional boolean YAML metadata key applicable to component, page, and doc templates (default `true`). When set to `false`, the SPA hides the responsive-width toolbar for that entry, useful for docs or fixed-layout demos where viewport resizing has no meaning.
 
-[Unreleased]: https://github.com/parisek/styleguide/compare/v1.41.0...HEAD
+[Unreleased]: https://github.com/parisek/styleguide/compare/v1.42.0...HEAD
+[1.42.0]: https://github.com/parisek/styleguide/compare/v1.41.0...v1.42.0
 [1.41.0]: https://github.com/parisek/styleguide/compare/v1.40.0...v1.41.0
 [1.40.0]: https://github.com/parisek/styleguide/compare/v1.39.0...v1.40.0
 [1.39.0]: https://github.com/parisek/styleguide/compare/v1.38.2...v1.39.0
