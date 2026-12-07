@@ -8,7 +8,7 @@ namespace Parisek\Styleguide;
  * Keeps navigation inside canvas mode.
  *
  * A render opened with `?canvas` is a clean, full-viewport document, but the
- * links it contains point at SPA routes: `Renderer::resolvePaths()` rebases a
+ * links it contains point at SPA routes: `SidecarData::resolvePaths()` rebases a
  * data `url:` onto `homeUrl`, and templates build `homeUrl ~ 'page/…'`. As a
  * top-level document, `/styleguide/page/about` loads the whole chrome, so the
  * first click left canvas mode. Inside an iframe the same link is fine:

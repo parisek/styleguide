@@ -1763,6 +1763,34 @@ variables a child block reads) remains valid; this feature doesn't remove or
 restrict that pattern, it just gives the common flat-data case a much
 simpler home.
 
+**Reading sidecar data outside the catalogue.** `styleguide_data()` answers
+only while the catalogue renders a fixture. A host that renders the same
+fixtures itself (a page fixture served as a live page, a CMS template that
+reuses demo data) reads the sidecars through `SidecarData` instead. Register
+your own `styleguide_data` function on your own Twig environment, backed by
+it, and name the calling entry and the request's context:
+
+```php
+use Parisek\Styleguide\SidecarData;
+use Twig\TwigFunction;
+
+$data = new SidecarData($templatesPath); // a path, or the ordered list of roots
+$twig->addFunction(new TwigFunction(
+    'styleguide_data',
+    fn (?string $ref = null): array => $data->resolve($ref, 'page/' . $pageId, [
+        'templateUrl' => $templateUrl,
+        'homeUrl' => $homeUrl,
+    ]),
+));
+```
+
+The grammar, the checks, the `placeholder:` nodes, the `src:` / `url:`
+rebasing and the errors are the catalogue's. An explicit
+`<kind>/<slug>[/<name>]` reference needs no caller; the bare and the
+one-segment form throw without one. Do not register `StyleguideTwigExtension`
+or the package runtime for this: the runtime answers only inside a catalogue
+render.
+
 ---
 
 ## File layout (after install)

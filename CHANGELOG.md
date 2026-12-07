@@ -8,6 +8,10 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+### Added
+
+- **A host reads sidecar data outside the catalogue** (#307). `styleguide_data()` answers only while the catalogue renders a fixture, so a host that renders the same fixture itself (a page fixture served as a live page) could not read its sidecars. The new `@api` class `SidecarData` resolves a reference with the catalogue's grammar, checks, `placeholder:` nodes, `src:` / `url:` rebasing and errors. The host registers its own `styleguide_data` function backed by `SidecarData::resolve()`, names the calling entry and passes its request's `templateUrl` and `homeUrl`. The catalogue's `styleguide_data()` now resolves through the same class; its behaviour does not change. Specification R5.5.
+
 ## [1.41.0] - 2026-12-05
 
 ### Added

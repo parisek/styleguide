@@ -300,6 +300,15 @@ public static function normaliseUsage(mixed $value): array // list<string>
 
 Coerces a `usage:` YAML value (comma-separated string, the authoring convention — or an already-array value, accepted gracefully) into the `list<string>` shape the `usage` field emits on the wire. Shared with `Cli\Linter`'s `broken-usage-ref` rule so the catalogue and the linter can never disagree about how a `usage:` value splits into ids; used by the CLI and any downstream consumer that wants the same coercion.
 
+### `Parisek\Styleguide\SidecarData` (`@api`, added 1.42.0)
+
+```php
+public function __construct(string|array $templatesPath)  // a path, or list<string> of roots
+public function resolve(?string $ref = null, ?string $caller = null, array $context = []): array
+```
+
+Resolves a `styleguide_data()` reference outside a catalogue render, for a host that renders fixtures itself. `$ref` takes the grammar of § `styleguide_data()` below. `$caller` names the calling entry as `<kind>/<slug>`; the bare and the one-segment form need it, a `<kind>/<slug>[/<name>]` reference does not. `$context` is the host's render context: `templateUrl` rebases `src:`, `homeUrl` rebases `url:`. The result, the checks and the errors are those of the catalogue's `styleguide_data()`, which resolves through this class. A missing caller where one is needed, or a malformed one, throws `RuntimeException`.
+
 ### Other PHP classes & methods — `@internal`
 
 These are public PHP visibility for autoload / framework reasons, but **not** part of the SemVer contract:
@@ -517,6 +526,8 @@ diagnostic is new.
 ### `styleguide_data()` — full contract
 
 Registered by `Renderer` (not `Styleguide::registerBundledHelpers()`) because it needs to read the "currently rendering directory" — state only `Renderer` has, set in `renderInner()` immediately before each Twig render call and read by the function's closure at CALL time. See README § *YAML sidecar data* for the motivation and worked examples.
+
+Inside the catalogue the function resolves through `SidecarData` against the fixture `Renderer` is rendering. Outside a render it throws (see *Error handling*); a host that renders fixtures itself calls `SidecarData::resolve()` from its own function (§ `SidecarData` above).
 
 - **No-arg form:** `styleguide_data()` resolves `<templates_path>/<kind>/<slug>/styleguide.data.yaml` — the DEFAULT set — where `<kind>`/`<slug>` are whichever component/page/doc is currently being rendered. Parsed via the same `symfony/yaml` `Yaml::parseFile()` the package already uses for `styleguide.yaml`, with no `Yaml::PARSE_OBJECT` / `Yaml::PARSE_CUSTOM_TAGS` flags — see *Error handling* below for what that means for tagged/object-shaped YAML nodes.
 - **Named-set form:** `styleguide_data('<name>')` resolves `<templates_path>/<kind>/<slug>/styleguide.data-<name>.yaml` instead — a SIBLING file in the SAME directory. `<name>` must match `/^[a-z0-9-]+$/` — the SAME id rule `Router::whitelistVariant()` / `Renderer::renderInner()` already enforce for `styleguide.<variant>.twig` variant ids; a non-matching `<name>` is rejected with a `RuntimeException` before the filesystem is even touched.
