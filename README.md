@@ -1767,26 +1767,52 @@ simpler home.
 only while the catalogue renders a fixture. A host that renders the same
 fixtures itself (a page fixture served as a live page, a CMS template that
 reuses demo data) reads the sidecars through `SidecarData` instead. Register
-your own `styleguide_data` function on your own Twig environment, backed by
-it, and name the calling entry and the request's context:
+your own `styleguide_data` function in a Twig extension of your own:
 
 ```php
 use Parisek\Styleguide\SidecarData;
+use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
-$data = new SidecarData($templatesPath); // a path, or the ordered list of roots
-$twig->addFunction(new TwigFunction(
-    'styleguide_data',
-    fn (?string $ref = null): array => $data->resolve($ref, 'page/' . $pageId, [
-        'templateUrl' => $templateUrl,
-        'homeUrl' => $homeUrl,
-    ]),
-));
+final class SidecarDataExtension extends AbstractExtension
+{
+    public function __construct(private SidecarData $data) {}
+
+    public function getFunctions(): array
+    {
+        return [new TwigFunction(
+            'styleguide_data',
+            fn (array $context, ?string $ref = null): array => $this->data->resolve(
+                $ref,
+                $context['styleguide_entry'] ?? null, // the entry you render: 'page/home'
+                $context['templateUrl'] ?? null,
+                $context['homeUrl'] ?? null,
+            ),
+            ['needs_context' => true],
+        )];
+    }
+}
+
+// Pass `templates_path` in the form your catalogue uses: a string, or the list of roots.
+$twig->addExtension(new SidecarDataExtension(new SidecarData($templatesPath)));
 ```
+
+- **An extension, not `addFunction()`.** Symfony and other frameworks
+  initialise the environment before the first page; a later `addFunction()`
+  throws `LogicException`.
+- **Read the entry and the URLs at call time.** One environment serves many
+  pages. Here the page's own context carries them; a request object or a
+  service works too.
+- **The same `templates_path` form as the catalogue.** A string is the legacy
+  single root. A list is an overlay: the root that owns the entry (ADR-0009)
+  answers, and a list root that does not exist throws at construction.
+- **Keep this extension out of the catalogue's `twig_extensions`.** A host
+  helper of the same name wins in the catalogue (ADR-0011), and your function
+  does not know which entry the catalogue renders.
 
 The grammar, the checks, the `placeholder:` nodes, the `src:` / `url:`
 rebasing and the errors are the catalogue's. An explicit
-`<kind>/<slug>[/<name>]` reference needs no caller; the bare and the
+`<kind>/<slug>[/<name>]` reference does not read the entry; the bare and the
 one-segment form throw without one. Do not register `StyleguideTwigExtension`
 or the package runtime for this: the runtime answers only inside a catalogue
 render.

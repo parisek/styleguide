@@ -49,8 +49,6 @@ final class Renderer
 
     private ?TemplateRoots $roots = null;
 
-    private ?string $templatesPath = null;
-
     private ?SidecarData $sidecarData = null;
 
     /**
@@ -93,7 +91,6 @@ final class Renderer
         private bool $showErrorDetail = true,
     ) {
         $this->roots = $templatesPath === null ? null : TemplateRoots::from($templatesPath);
-        $this->templatesPath = $this->roots?->first();
         if ($twigRuntime === null) {
             $this->registerDataFunction();
         }
@@ -129,28 +126,41 @@ final class Renderer
     /**
      * `styleguide_data()` Twig function implementation: resolves `$ref` against
      * the fixture this `Renderer` is rendering. The grammar, the checks and the
-     * errors live in {@see SidecarData::resolveFor()}.
+     * errors live in {@see SidecarData::resolve()}, the same door a host uses.
      *
      * @return array<string, mixed>
      *
      * @throws \RuntimeException When no fixture is rendering, and everything
-     *         {@see SidecarData::resolveFor()} throws.
+     *         {@see SidecarData::resolve()} throws.
      *
      * @internal Reachable from StyleguideRuntime; widened from private for the
      *           Twig runtime. Not a consumer surface.
      */
     public function resolveStyleguideData(?string $ref = null): array
     {
-        if ($this->templatesPath === null || $this->currentKind === null || $this->currentSlug === null) {
+        if ($this->roots === null || $this->currentKind === null || $this->currentSlug === null) {
             throw new \RuntimeException(
                 'styleguide_data(): no active render context — this function can only be called '
                 . 'while rendering a component/page/doc fixture (styleguide.twig / styleguide.<variant>.twig)',
             );
         }
 
-        $this->sidecarData ??= new SidecarData($this->roots ?? TemplateRoots::from($this->templatesPath));
+        // The same form the catalogue was configured with: the form decides
+        // the lookup (see SidecarData::__construct()).
+        $this->sidecarData ??= new SidecarData(
+            $this->roots->isLegacyString() ? $this->roots->first() : $this->roots->all(),
+        );
 
-        return $this->sidecarData->resolveFor($ref, $this->currentKind, $this->currentSlug, $this->context);
+        // The render context keeps its historical reading: `templateUrl` is
+        // cast to a string, `homeUrl` counts only as a string.
+        $homeUrl = $this->context['homeUrl'] ?? null;
+
+        return $this->sidecarData->resolve(
+            $ref,
+            $this->currentKind . '/' . $this->currentSlug,
+            (string) ($this->context['templateUrl'] ?? ''),
+            is_string($homeUrl) ? $homeUrl : null,
+        );
     }
 
     /**

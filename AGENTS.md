@@ -114,6 +114,7 @@ After `composer styleguide:local`, edit files freely in `/Users/pari/Sites/style
 │   ├── Styleguide.php         # public entry point — bootstrap + run()
 │   ├── Router.php             # /styleguide/* URI parser
 │   ├── Renderer.php           # iframe HTML wrapper for one component / page
+│   ├── SidecarData.php        # styleguide_data() resolver; @api door for a host
 │   ├── ComponentParser.php    # reads component metadata (<id>.yaml, else the .twig front-comment)
 │   ├── FieldsNormalizer.php   # normalises the `fields:` shape (ADR-0002 open contract)
 │   ├── AssetServer.php        # serves dist/ with ETag + immutable cache

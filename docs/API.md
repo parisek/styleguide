@@ -303,11 +303,24 @@ Coerces a `usage:` YAML value (comma-separated string, the authoring convention 
 ### `Parisek\Styleguide\SidecarData` (`@api`, added 1.42.0)
 
 ```php
-public function __construct(string|array $templatesPath)  // a path, or list<string> of roots
-public function resolve(?string $ref = null, ?string $caller = null, array $context = []): array
+public function __construct(string|array $templatesPath)  // string, or list<string> of roots
+public function resolve(
+    ?string $ref = null,
+    ?string $entry = null,
+    string|\Stringable|null $templateUrl = null,
+    string|\Stringable|null $homeUrl = null,
+): array
 ```
 
-Resolves a `styleguide_data()` reference outside a catalogue render, for a host that renders fixtures itself. `$ref` takes the grammar of § `styleguide_data()` below. `$caller` names the calling entry as `<kind>/<slug>`; the bare and the one-segment form need it, a `<kind>/<slug>[/<name>]` reference does not. `$context` is the host's render context: `templateUrl` rebases `src:`, `homeUrl` rebases `url:`. The result, the checks and the errors are those of the catalogue's `styleguide_data()`, which resolves through this class. A missing caller where one is needed, or a malformed one, throws `RuntimeException`.
+Resolves a `styleguide_data()` reference outside a catalogue render, for a host that renders fixtures itself. The catalogue's `styleguide_data()` resolves through the same method, so the result, the checks and the errors are the same.
+
+- `$templatesPath` takes the form of `bootstrap.templates_path`, and the form decides the lookup. A string is the legacy single root: it is not checked, and a missing file throws "sidecar file not found". A list (also a list of one) is an overlay: every root must exist (`InvalidArgumentException` here), the root that owns `<kind>/<slug>/` answers (ADR-0009), and an entry no root owns throws "no template root holds an entry".
+- `$ref` takes the grammar of § `styleguide_data()` below.
+- `$entry` is the catalogue entry the host renders, as `<kind>/<slug>` (`page/home`), not the template that makes the call. The bare and the one-segment form need it; a `<kind>/<slug>[/<name>]` reference does not read it. A missing or malformed entry where one is needed throws `RuntimeException`. The slug is one folder name: not empty, no `/`, `\` or NUL, not `.` or `..`.
+- `$templateUrl` rebases `src:`, `$homeUrl` rebases `url:`, as the catalogue's render context does. Null or `''` leaves the values as written.
+- Each call parses the file again. A failure also writes one `error_log()` line with the absolute path.
+
+Register the host function in a Twig extension, and read the entry and the URLs when it is called (README, "Reading sidecar data outside the catalogue"). Keep that extension out of `twig_extensions`: a host helper of the same name wins in the catalogue (ADR-0011).
 
 ### Other PHP classes & methods — `@internal`
 
@@ -527,7 +540,7 @@ diagnostic is new.
 
 Registered by `Renderer` (not `Styleguide::registerBundledHelpers()`) because it needs to read the "currently rendering directory" — state only `Renderer` has, set in `renderInner()` immediately before each Twig render call and read by the function's closure at CALL time. See README § *YAML sidecar data* for the motivation and worked examples.
 
-Inside the catalogue the function resolves through `SidecarData` against the fixture `Renderer` is rendering. Outside a render it throws (see *Error handling*); a host that renders fixtures itself calls `SidecarData::resolve()` from its own function (§ `SidecarData` above).
+Inside the catalogue the function resolves through `SidecarData` against the fixture `Renderer` is rendering. Outside a render it throws (see *Error handling*); a host that renders fixtures itself calls `SidecarData::resolve()` from its own function, registered in a Twig extension (§ `SidecarData` above).
 
 - **No-arg form:** `styleguide_data()` resolves `<templates_path>/<kind>/<slug>/styleguide.data.yaml` — the DEFAULT set — where `<kind>`/`<slug>` are whichever component/page/doc is currently being rendered. Parsed via the same `symfony/yaml` `Yaml::parseFile()` the package already uses for `styleguide.yaml`, with no `Yaml::PARSE_OBJECT` / `Yaml::PARSE_CUSTOM_TAGS` flags — see *Error handling* below for what that means for tagged/object-shaped YAML nodes.
 - **Named-set form:** `styleguide_data('<name>')` resolves `<templates_path>/<kind>/<slug>/styleguide.data-<name>.yaml` instead — a SIBLING file in the SAME directory. `<name>` must match `/^[a-z0-9-]+$/` — the SAME id rule `Router::whitelistVariant()` / `Renderer::renderInner()` already enforce for `styleguide.<variant>.twig` variant ids; a non-matching `<name>` is rejected with a `RuntimeException` before the filesystem is even touched.

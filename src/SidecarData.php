@@ -11,26 +11,28 @@ use Symfony\Component\Yaml\Yaml;
  *      with or without a catalogue render.
  *
  * Inside the catalogue, `styleguide_data()` resolves through this class
- * against the fixture `Renderer` is rendering. A host that renders the same
+ * against the entry `Renderer` is rendering. A host that renders the same
  * fixtures itself (a page fixture served as a live page) calls
- * {@see resolve()} from its own `styleguide_data` function, names the
- * calling entry and passes its own render context. Both paths share the
- * grammar (ADR-0003), the checks, the `placeholder:` nodes, the `src:` /
- * `url:` rebasing and the error messages, so a fixture reads the same data
- * in both.
+ * {@see resolve()} from its own `styleguide_data` function, names the entry
+ * it renders and passes its own `templateUrl` and `homeUrl`. Both paths share
+ * the grammar (ADR-0003), the checks, the `placeholder:` nodes, the `src:` /
+ * `url:` rebasing and the error messages, so a fixture reads the same data in
+ * both.
  *
  * The host registers only its own function, never the package's runtime or
  * `StyleguideTwigExtension`: the runtime answers only inside a `Renderer`
  * render, and the extension brings helpers the host may define itself.
+ * Register the function in an extension, because a framework such as Symfony
+ * initialises its environment before the first page and refuses a late
+ * `addFunction()`. Read the entry and the URLs when the function is called,
+ * not when it is registered: one environment serves many pages.
  *
- * ```php
- * $data = new SidecarData($templatesPath);
- * $twig->addFunction(new TwigFunction('styleguide_data',
- *     fn (?string $ref = null) => $data->resolve($ref, 'page/' . $pageId, [
- *         'templateUrl' => $templateUrl,
- *         'homeUrl' => $homeUrl,
- *     ])));
- * ```
+ * Keep that extension out of the catalogue's `twig_extensions`. A host helper
+ * of the same name wins there (ADR-0011), and the host function does not know
+ * which entry the catalogue renders.
+ *
+ * Each call reads and parses the YAML file again. A missing or malformed file
+ * throws and also writes one `error_log()` line with the absolute path.
  */
 final class SidecarData
 {
@@ -44,65 +46,92 @@ final class SidecarData
     private TemplateRoots $roots;
 
     /**
-     * @param string|list<string>|TemplateRoots $templatesPath The project's
-     *        `templates_path`: one absolute directory, or the ordered list of
-     *        roots (ADR-0008). `TemplateRoots` is for the package's own use.
+     * @param string|list<string> $templatesPath The project's `templates_path`,
+     *        in the same form as the catalogue's `bootstrap.templates_path`
+     *        (ADR-0008). Pass the same value, because the form decides the
+     *        lookup:
+     *        - one string: the legacy single root. It is not resolved or
+     *          checked; a missing file throws "sidecar file not found".
+     *        - a list (also a list of one): an overlay, strongest root first.
+     *          Every root must exist (else `InvalidArgumentException` here).
+     *          The first root that holds an entry marker of `<kind>/<slug>/`
+     *          owns its sidecars (ADR-0009); with no owner, the call throws
+     *          "no template root holds an entry".
+     *
+     * @throws \InvalidArgumentException When the value is empty, or a listed
+     *         root is not an existing directory.
      */
-    public function __construct(string|array|TemplateRoots $templatesPath)
+    public function __construct(string|array $templatesPath)
     {
         $this->roots = TemplateRoots::from($templatesPath);
     }
 
     /**
-     * Resolve `$ref` as `styleguide_data($ref)` would inside the fixture
-     * `$caller`.
+     * Resolve `$ref` as `styleguide_data($ref)` resolves it inside the entry
+     * `$entry`.
      *
-     * `$caller` names the calling entry as `<kind>/<slug>` (`page/home`). The
-     * bare form and a one-segment set name resolve against it, so they need
-     * it. A `<kind>/<slug>[/<set>]` reference does not.
+     * `$entry` is the catalogue entry the host renders, as `<kind>/<slug>`
+     * (`page/home`), not the template that makes the call: a component that a
+     * page includes still resolves against the page. The bare form and a
+     * one-segment set name resolve against the entry, so they need it. A
+     * `<kind>/<slug>[/<set>]` reference does not read it.
      *
-     * `$context` is the render context of the host: `templateUrl` rebases a
-     * relative `src:`, `homeUrl` a relative `url:`, exactly as in the
-     * catalogue. Pass the values of the current request.
-     *
-     * @param array<string, mixed> $context
+     * `$templateUrl` rebases a relative `src:`, `$homeUrl` a relative `url:`,
+     * exactly as the catalogue's render context does. Pass the values of the
+     * current request. Null or an empty string leaves the values as written.
      *
      * @return array<string, mixed>
      *
-     * @throws \RuntimeException When the reference needs a caller and none is
-     *         given, when `$caller` is malformed, and everything
-     *         {@see resolveFor()} throws.
+     * @throws \RuntimeException When the reference needs an entry and none is
+     *         given, when that entry is malformed, when the reference is
+     *         malformed, when no root owns the entry, when the file is
+     *         missing, and when its top level is not a mapping or a list.
      * @throws \InvalidArgumentException For the reserved set name `default`.
+     * @throws \Symfony\Component\Yaml\Exception\ParseException On malformed
+     *         YAML.
      */
-    public function resolve(?string $ref = null, ?string $caller = null, array $context = []): array
-    {
-        if ($caller === null) {
-            if ($ref === null || $ref === '' || !str_contains($ref, '/')) {
-                throw new \RuntimeException(sprintf(
-                    'styleguide_data(): the reference "%s" resolves against the calling entry — '
-                    . 'pass the caller as "<kind>/<slug>", or use a "<kind>/<slug>[/<name>]" reference',
-                    (string) $ref,
-                ));
-            }
-            // An explicit reference ignores the caller; any valid pair will do.
-            return $this->resolveFor($ref, 'component', 'none', $context);
-        }
+    public function resolve(
+        ?string $ref = null,
+        ?string $entry = null,
+        string|\Stringable|null $templateUrl = null,
+        string|\Stringable|null $homeUrl = null,
+    ): array {
+        [$kind, $slug, $name] = $this->parseDataReference($ref, $entry);
 
-        $parts = explode('/', $caller);
+        return $this->load($kind, $slug, $name, (string) $templateUrl, (string) $homeUrl);
+    }
+
+    /**
+     * Split an entry `<kind>/<slug>` into its two parts.
+     *
+     * The kind is one of {@see DATA_SOURCE_KINDS}. The slug is one folder
+     * name, as the catalogue routes it: not empty, no `/`, `\` or NUL, not
+     * `.` or `..`. The catalogue checks no stricter rule for the entry it
+     * renders, so neither does this.
+     *
+     * @return array{0: string, 1: string}
+     *
+     * @throws \RuntimeException When the entry is malformed.
+     */
+    private static function parseEntry(string $entry): array
+    {
+        $parts = explode('/', $entry);
         if (
             count($parts) !== 2
             || !in_array($parts[0], self::DATA_SOURCE_KINDS, true)
-            || preg_match('/^[a-z0-9-]+$/D', $parts[1]) !== 1
+            || $parts[1] === ''
+            || $parts[1] === '.'
+            || $parts[1] === '..'
+            || strpbrk($parts[1], "\\\0") !== false
         ) {
             throw new \RuntimeException(sprintf(
-                'styleguide_data(): invalid caller "%s" — expected "<kind>/<slug>", kind one of %s, '
-                . 'slug matching ^[a-z0-9-]+$',
-                $caller,
+                'styleguide_data(): invalid entry "%s" — expected "<kind>/<slug>", kind one of %s',
+                $entry,
                 implode(' / ', self::DATA_SOURCE_KINDS),
             ));
         }
 
-        return $this->resolveFor($ref, $parts[0], $parts[1], $context);
+        return [$parts[0], $parts[1]];
     }
 
     /**
@@ -124,6 +153,9 @@ final class SidecarData
      * unambiguously a set name in the current directory, which is why every call
      * written before cross-fixture references existed keeps its exact meaning.
      *
+     * "Own" means the entry `$entry`. It is read only for the first two
+     * shapes; the other two never look at it.
+     *
      * Validation is whitelist-only rather than a traversal filter. The result is
      * concatenated into a filesystem path, and a blacklist ("reject `..`") is the
      * shape of that check that keeps being bypassed — encoded separators,
@@ -133,23 +165,19 @@ final class SidecarData
      *
      * @return array{0: string, 1: string, 2: string|null}
      *
-     * @throws \RuntimeException When the reference is malformed or names an unknown kind.
+     * @throws \RuntimeException When the reference is malformed or names an
+     *         unknown kind, or when it needs an entry that is missing or
+     *         malformed.
      */
-    private function parseDataReference(?string $ref, string $callerKind, string $callerSlug): array
+    private static function parseDataReference(?string $ref, ?string $entry): array
     {
-        if ($ref === null) {
-            /** @var array{0: string, 1: string, 2: string|null} */
-            return [$callerKind, $callerSlug, null];
-        }
-
         // `''` resolved to the current default set before references existed, and
         // a consumer calling `styleguide_data(someEmptyVariable)` must not start
         // throwing. Kept as an alias of the no-argument form rather than
         // rejected, because the compatibility promise is the point of the
         // segment-count grammar.
-        if ($ref === '') {
-            /** @var array{0: string, 1: string, 2: string|null} */
-            return [$callerKind, $callerSlug, null];
+        if ($ref === null || $ref === '') {
+            return [...self::ownEntry($ref, $entry), null];
         }
 
         $parts = explode('/', $ref);
@@ -171,8 +199,7 @@ final class SidecarData
 
         if (count($parts) === 1) {
             // No separator — a set name in the currently-rendering directory.
-            /** @var array{0: string, 1: string, 2: string|null} */
-            return [$callerKind, $callerSlug, $parts[0]];
+            return [...self::ownEntry($ref, $entry), $parts[0]];
         }
 
         if (count($parts) > 3) {
@@ -208,13 +235,32 @@ final class SidecarData
     }
 
     /**
-     * The `styleguide_data()` implementation for a known calling entry.
+     * The entry a bare or one-segment reference resolves against.
      *
-     * Resolves ONE OF POTENTIALLY SEVERAL sidecar files sitting next to the
-     * calling component/page/doc (`$callerKind` / `$callerSlug`; inside the
-     * catalogue, the fixture `Renderer` is rendering):
+     * @return array{0: string, 1: string}
      *
-     *  - No argument (or `null`) → the DEFAULT set, `styleguide.data.yaml`.
+     * @throws \RuntimeException When `$entry` is missing or malformed.
+     */
+    private static function ownEntry(?string $ref, ?string $entry): array
+    {
+        if ($entry === null) {
+            throw new \RuntimeException(sprintf(
+                'styleguide_data(): the reference "%s" resolves against the entry being rendered — '
+                . 'pass the entry as "<kind>/<slug>", or use a "<kind>/<slug>[/<name>]" reference',
+                (string) $ref,
+            ));
+        }
+
+        return self::parseEntry($entry);
+    }
+
+    /**
+     * Load and resolve one sidecar file.
+     *
+     * Resolves ONE OF POTENTIALLY SEVERAL sidecar files sitting next to a
+     * component/page/doc:
+     *
+     *  - `$name` null → the DEFAULT set, `styleguide.data.yaml`.
      *  - `$name` given → the NAMED set `styleguide.data-<name>.yaml`, where
      *    `<name>` must match `^[a-z0-9-]+$` — the SAME id rule
      *    `Router::whitelistVariant()` / `Renderer::renderInner()` already use
@@ -222,25 +268,12 @@ final class SidecarData
      *    the two flat-suffix-naming families (variant `.twig` siblings and
      *    named `.yaml` data sets) stay consistent.
      *
-     * The single `$ref` argument is a PATH, and its segment count selects the
-     * shape ({@see parseDataReference()} for the grammar and its validation):
-     *
-     *   styleguide_data()                        own default set
-     *   styleguide_data('gallery')               own named set — unchanged
-     *   styleguide_data('component/header')      another fixture's default set
-     *   styleguide_data('component/header/dark') another fixture's named set
-     *
-     * The cross-fixture shapes exist because a fixture's data used to be
-     * unshareable, which left `{% include %}` as the only tool — and an include
-     * cannot export variables to its caller, so the partial ends up holding
-     * every consumer's data as well as rendering it. One downstream project's
-     * reached 1147 lines that way, while the component owning that data held
-     * none of it.
-     *
-     * One argument rather than two, deliberately. A second parameter would have
-     * to mean "the set" in one call and "the source" in another depending on
-     * what the first one looked like; a path says both at once, in the order a
-     * reader already expects from the directory layout it mirrors.
+     * The cross-fixture shapes of the reference exist because a fixture's
+     * data used to be unshareable, which left `{% include %}` as the only
+     * tool — and an include cannot export variables to its caller, so the
+     * partial ends up holding every consumer's data as well as rendering it.
+     * One downstream project's reached 1147 lines that way, while the
+     * component owning that data held none of it.
      *
      * Two resolution steps run over the parsed YAML, in order:
      *  1. {@see resolvePlaceholders()} — recursively replaces every
@@ -248,9 +281,9 @@ final class SidecarData
      *     output (the same shape the Twig `placeholder()` function itself
      *     returns).
      *  2. {@see resolvePaths()} — recursively rebases `src:` / `url:` string
-     *     values onto `templateUrl` / `homeUrl` (same rules as
-     *     {@see resolveAssetUrl()} already applies to iframe assets / logo
-     *     entries).
+     *     values onto `$templateUrl` / `$homeUrl` (same rules as
+     *     {@see Renderer::resolveAssetUrl()} already applies to iframe assets /
+     *     logo entries).
      *
      * @throws \InvalidArgumentException
      *   When `$name` is the literal string `'default'` — that name is
@@ -261,13 +294,12 @@ final class SidecarData
      *   `styleguide_data('default')` call — the no-arg form is the only way
      *   to reach the default set.
      * @throws \RuntimeException
-     *   When the reference is malformed or names an unknown kind; when
-     *   several roots hold no entry `<kind>/<slug>`; when `$name` doesn't match `^[a-z0-9-]+$`;
-     *   when the resolved sidecar file doesn't exist on disk — in that case
-     *   the message also enumerates whatever `styleguide.data*.yaml` sets
-     *   ARE present in the directory (a typo aid), via
-     *   {@see describeAvailableDataSets()}, using a path RELATIVE to
-     *   `templates_path` (the absolute path is logged via `error_log()`
+     *   When several roots hold no entry `<kind>/<slug>`; when `$name`
+     *   doesn't match `^[a-z0-9-]+$`; when the resolved sidecar file doesn't
+     *   exist on disk — in that case the message also enumerates whatever
+     *   `styleguide.data*.yaml` sets ARE present in the directory (a typo
+     *   aid), via {@see describeAvailableDataSets()}, using a path RELATIVE
+     *   to `templates_path` (the absolute path is logged via `error_log()`
      *   instead, so it never leaks into rendered 500-page markup); or when
      *   the parsed YAML's top-level node is a bare scalar (a shape that
      *   can't sensibly stand in for the "data" mapping/list the rest of this
@@ -287,17 +319,9 @@ final class SidecarData
      *   `ParseException` rather than silently constructing anything.
      *
      * @return array<string, mixed>
-     *
-     * @param array<string, mixed> $context The render context: `templateUrl`
-     *        rebases `src:`, `homeUrl` rebases `url:`.
-     *
-     * @internal Called by `Renderer` with the fixture it is rendering. A host
-     *           calls {@see resolve()}.
      */
-    public function resolveFor(?string $ref, string $callerKind, string $callerSlug, array $context = []): array
+    private function load(string $kind, string $slug, ?string $name, string $templateUrl, string $homeUrl): array
     {
-        [$kind, $slug, $name] = $this->parseDataReference($ref, $callerKind, $callerSlug);
-
         if ($name === 'default') {
             throw new \InvalidArgumentException(
                 'styleguide_data(): "default" is a reserved data set name — '
@@ -305,7 +329,7 @@ final class SidecarData
             );
         }
 
-        if ($name !== null && $name !== '' && preg_match('/^[a-z0-9-]+$/D', $name) !== 1) {
+        if ($name !== null && preg_match('/^[a-z0-9-]+$/D', $name) !== 1) {
             throw new \RuntimeException(sprintf(
                 'styleguide_data(): invalid data set name "%s" — must match ^[a-z0-9-]+$ '
                 . '(same id rule as styleguide.<variant>.twig variant ids)',
@@ -329,28 +353,18 @@ final class SidecarData
         $ownerRoot = $this->roots->all()[$ownerIndex];
         $dir = rtrim($ownerRoot, '/') . '/' . $kind . '/' . $slug;
 
-        // Belt-and-braces containment. The whitelist above already makes a
-        // traversal segment inexpressible, so this only fires when the path is
-        // pulled out of the tree by something the string cannot describe — a
-        // symlinked component directory pointing outside `templates_path`.
-        // `$from` reaches this method from a project's own Twig template rather
-        // than from a request, so that is a consistency guarantee rather than a
-        // trust boundary; the package nonetheless resolves every other
-        // filesystem read through PathGuard, and an exception here would be a
-        // silent one.
-
-        $filename = ($name === null || $name === '') ? 'styleguide.data.yaml' : sprintf('styleguide.data-%s.yaml', $name);
+        $filename = $name === null ? 'styleguide.data.yaml' : sprintf('styleguide.data-%s.yaml', $name);
         $file = $dir . '/' . $filename;
         // Path relative to templates_path — used in the exception messages
         // below so an absolute filesystem path never reaches rendered
         // 500-page markup; the absolute path is still logged server-side.
         $relativeFile = $kind . '/' . $slug . '/' . $filename;
 
-        // Containment is checked on the resolved FILE, not on its directory: the
-        // sidecar itself can be a symlink pointing out of the tree, and a
-        // directory-only check walks straight past that. The lexical whitelist
-        // above already makes a traversal segment inexpressible, so this only
-        // fires on the one escape a string cannot describe.
+        // Belt-and-braces containment, checked on the resolved FILE, not on its
+        // directory: the sidecar itself can be a symlink pointing out of the
+        // tree, and a directory-only check walks straight past that. The
+        // whitelist above already makes a traversal segment inexpressible, so
+        // this only fires on the one escape a string cannot describe.
         //
         // The reference reaches this method from a project's own Twig template
         // rather than from a request, so this is consistency with how the
@@ -400,8 +414,10 @@ final class SidecarData
             ));
         }
 
+        /** @var array<string, mixed> $data */
         $data = self::resolvePlaceholders($data);
-        $data = self::resolvePaths($data, $context);
+        /** @var array<string, mixed> $data */
+        $data = self::resolvePaths($data, $templateUrl, $homeUrl);
 
         return $data;
     }
@@ -532,21 +548,18 @@ final class SidecarData
     /**
      * Recursively rebases `src:` / `url:` string values anywhere in a
      * `styleguide.data.yaml` tree, mirroring the exact rules
-     * {@see resolveAssetUrl()} already applies to `iframe.css` /
+     * {@see Renderer::resolveAssetUrl()} already applies to `iframe.css` /
      * `project.favicon` / `styleguide.logo[*].src`:
      *
-     *  - `src:` → rebased onto `$context['templateUrl']` (the
-     *    consumer's asset base). Absent/empty `templateUrl` → no-op
-     *    (standalone layout, byte-for-byte the historical behaviour).
-     *  - `url:` → rebased onto `$context['homeUrl']` ONLY when that
-     *    key is present in the render context as a non-empty string;
+     *  - `src:` → rebased onto `$templateUrl` (the consumer's asset base).
+     *    Empty `$templateUrl` → no-op (standalone layout, byte-for-byte the
+     *    historical behaviour).
+     *  - `url:` → rebased onto `$homeUrl` ONLY when it is non-empty;
      *    otherwise the value is left untouched (never throws).
-     *  - Absolute values (scheme incl. `data:`, `/`, `//`) always pass
-     *    through unchanged — enforced by `resolveAssetUrl()` itself.
-     *
-     * @param array<string, mixed> $context
+     *  - Absolute values (scheme incl. `data:`, `//`) always pass through
+     *    unchanged — enforced by `resolveAssetUrl()` itself.
      */
-    private static function resolvePaths(mixed $data, array $context): mixed
+    private static function resolvePaths(mixed $data, string $templateUrl, string $homeUrl): mixed
     {
         if (!is_array($data)) {
             return $data;
@@ -554,15 +567,11 @@ final class SidecarData
         $out = [];
         foreach ($data as $key => $value) {
             if ($key === 'src' && is_string($value)) {
-                $assetBase = (string) ($context['templateUrl'] ?? '');
-                $out[$key] = Renderer::resolveAssetUrl($value, $assetBase);
+                $out[$key] = Renderer::resolveAssetUrl($value, $templateUrl);
             } elseif ($key === 'url' && is_string($value)) {
-                $homeUrl = $context['homeUrl'] ?? null;
-                $out[$key] = (is_string($homeUrl) && $homeUrl !== '')
-                    ? Renderer::resolveAssetUrl($value, $homeUrl)
-                    : $value;
+                $out[$key] = $homeUrl !== '' ? Renderer::resolveAssetUrl($value, $homeUrl) : $value;
             } else {
-                $out[$key] = self::resolvePaths($value, $context);
+                $out[$key] = self::resolvePaths($value, $templateUrl, $homeUrl);
             }
         }
         return $out;
