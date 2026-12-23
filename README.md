@@ -474,6 +474,8 @@ FrontController::run(__DIR__, ProjectKernel::class);
 
 The cache lives in a directory private to the PHP user under the system temp directory, not in the project: the static directory is usually the document root. Nothing needs to be writable in the project. The cache key follows the front controller's contents and the Composer install, so a deploy of either rebuilds the container. A subclass that imports other files returns a fingerprint of them from `cacheVersion()`.
 
+Only the PHP user may open that directory. When something on the host lets others read it, such as a monitoring agent that adds an ACL entry, the kernel throws the cache away, closes the directory and writes a line to the PHP error log. All projects of that user keep their cache there, so each of them builds a new one, and a request that runs at that moment can fail once. When the line comes back in the log, keep the agent out of the directory. A directory that others can write to, that belongs to someone else or that is a link is refused: every request is then a 500, and the PHP error log names the directory. Find out who changed it, then delete it.
+
 ### Apache / Nginx rewrite
 
 The package handles routing in PHP, but the entry script needs to receive `/styleguide/*` requests. Apache:

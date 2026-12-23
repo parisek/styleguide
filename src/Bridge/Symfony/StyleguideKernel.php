@@ -38,6 +38,13 @@ class StyleguideKernel extends Kernel
 {
     use MicroKernelTrait;
 
+    /**
+     * The mode of a cache directory while it is emptied: the group can read the
+     * names in it and gets no further. That bit is there so that every kernel,
+     * one from an older version too, still takes the directory for an open one.
+     */
+    private const EMPTYING = 0o740;
+
     private readonly string $staticDir;
 
     private ?string $cacheDir = null;
@@ -327,9 +334,14 @@ class StyleguideKernel extends Kernel
     /**
      * `<temp>/styleguide-kernel-<uid>`, mode 0700, owned by the current user.
      *
-     * Created on first use. Refused, not repaired, when it already exists and
-     * is a symlink, belongs to someone else, or is open to group or others:
-     * another user got there first, and nothing inside can be trusted.
+     * Created on first use. An existing one is refused, not repaired, when it
+     * is a symlink, belongs to someone else, or can be written to by group or
+     * others: another user got there first, and nothing inside can be trusted.
+     *
+     * One that others can only read is ours, and something on the host opened
+     * it: a monitoring agent that gives itself read access, for example. It is
+     * emptied and closed. An ACL entry counts too, because its mask is what
+     * the group bits of the mode show.
      */
     private static function privateTempDir(string $tempDir): string
     {
@@ -356,20 +368,138 @@ class StyleguideKernel extends Kernel
             return $dir;
         }
 
-        clearstatcache(true, $dir);
-        $owner = @fileowner($dir);
-        $mode = @fileperms($dir);
+        if (self::isOpenToReaders(self::ownDirectoryMode($dir, $uid))) {
+            self::emptyAndClose($dir, $uid);
+        }
 
-        if (is_link($dir) || $owner !== $uid || $mode === false || ($mode & 0o077) !== 0) {
+        if (!self::isPrivate(self::ownDirectoryMode($dir, $uid))) {
             throw new \RuntimeException(sprintf(
                 'StyleguideKernel: refusing the cache directory %s. It must be a real directory owned by '
-                . 'uid %d with mode 0700; another local user may have created it. Remove it and retry.',
+                . 'uid %d with mode 0700; another local user may have created or changed it. Find out who did, '
+                . 'then remove it and retry.',
                 $dir,
                 $uid,
             ));
         }
 
         return $dir;
+    }
+
+    /**
+     * The mode of a directory that belongs to the user, null for a link, for a
+     * directory of someone else and for one that cannot be read.
+     */
+    private static function ownDirectoryMode(string $dir, int $uid): ?int
+    {
+        clearstatcache(true, $dir);
+        $mode = @fileperms($dir);
+
+        return $mode === false || is_link($dir) || @fileowner($dir) !== $uid ? null : $mode;
+    }
+
+    private static function isPrivate(?int $mode): bool
+    {
+        return $mode !== null && ($mode & 0o077) === 0;
+    }
+
+    /**
+     * Others can read the directory. They cannot add or replace an entry in it.
+     */
+    private static function isOpenToReaders(?int $mode): bool
+    {
+        return $mode !== null && !self::isPrivate($mode) && ($mode & 0o022) === 0;
+    }
+
+    /**
+     * Throws away what is in a directory that others could read, and closes it.
+     *
+     * Nobody else could add or replace an entry in it. But Symfony creates the
+     * directories below with the umask of the process, so with an open umask
+     * whoever got in could write there, and the container is PHP the kernel
+     * includes.
+     *
+     * The order matters. First nobody else gets in any more, while every kernel
+     * still takes the directory for an open one (EMPTYING). Then the entries
+     * move out of the way, also those that a running request has just added.
+     * Only then the mode is 0700 and every kernel trusts the directory again.
+     *
+     * A request that runs on the cache while it goes away can fail. The next
+     * one builds a new cache. When an entry cannot be moved, or someone changes
+     * the mode in the meantime, the caller refuses the directory.
+     */
+    private static function emptyAndClose(string $dir, int $uid): void
+    {
+        // One request does it and the others wait, or they would throw away the
+        // new cache. They wait half a second at most: whoever could read the
+        // directory can hold this lock too.
+        $lock = @fopen($dir, 'r');
+        for ($i = 0; $lock !== false && $i < 50 && !flock($lock, \LOCK_EX | \LOCK_NB); ++$i) {
+            usleep(10_000);
+        }
+
+        $mode = self::ownDirectoryMode($dir, $uid);
+        if (!self::isOpenToReaders($mode) || !@chmod($dir, self::EMPTYING)) {
+            return;
+        }
+
+        $entries = @scandir($dir);
+        if ($entries === false) {
+            return;
+        }
+
+        $old = [];
+        foreach (array_diff($entries, ['.', '..']) as $entry) {
+            $aside = $dir . '/old-' . bin2hex(random_bytes(8));
+            if (!@rename($dir . '/' . $entry, $aside)) {
+                return;
+            }
+            $old[] = $aside;
+        }
+
+        if (((self::ownDirectoryMode($dir, $uid) ?? 0) & 0o777) !== self::EMPTYING || !@chmod($dir, 0o700)) {
+            return;
+        }
+        $lock = null;
+
+        error_log(sprintf(
+            'StyleguideKernel: other users could read the cache directory %s (mode %04o). It is closed now, and the cache starts empty.',
+            $dir,
+            $mode & 0o777,
+        ));
+
+        // A request that dies here leaves the rest behind. Nothing loads it.
+        foreach ($old as $path) {
+            self::delete($path, $uid);
+        }
+    }
+
+    /**
+     * Deletes a file, or a directory with everything in it. A link is deleted,
+     * not followed.
+     *
+     * Nobody else can write to the directory that holds $path, so nobody else
+     * can swap $path for a link between the checks below. To keep that true one
+     * level down, $path is closed before it is read: someone may still have it
+     * open from before. A directory of someone else stays, because its owner
+     * can open it again. Nothing loads it.
+     */
+    private static function delete(string $path, int $uid): void
+    {
+        if (is_link($path) || !is_dir($path)) {
+            @unlink($path);
+
+            return;
+        }
+
+        if (@fileowner($path) !== $uid || !@chmod($path, 0o700)) {
+            return;
+        }
+
+        foreach (array_diff(@scandir($path) ?: [], ['.', '..']) as $entry) {
+            self::delete($path . '/' . $entry, $uid);
+        }
+
+        @rmdir($path);
     }
 
     /**
