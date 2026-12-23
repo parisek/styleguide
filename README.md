@@ -474,7 +474,11 @@ FrontController::run(__DIR__, ProjectKernel::class);
 
 The cache lives in a directory private to the PHP user under the system temp directory, not in the project: the static directory is usually the document root. Nothing needs to be writable in the project. The cache key follows the front controller's contents and the Composer install, so a deploy of either rebuilds the container. A subclass that imports other files returns a fingerprint of them from `cacheVersion()`.
 
-Only the PHP user may open that directory. When something on the host lets others read it, such as a monitoring agent that adds an ACL entry, the kernel throws the cache away, closes the directory and writes a line to the PHP error log. All projects of that user keep their cache there, so each of them builds a new one, and a request that runs at that moment can fail once. When the line comes back in the log, keep the agent out of the directory. A directory that others can write to, that belongs to someone else or that is a link is refused: every request is then a 500, and the PHP error log names the directory. Find out who changed it, then delete it.
+Only the PHP user may open that directory. When something on the host lets others read it, such as a monitoring agent that adds an ACL entry, the kernel throws the content away, closes the directory and writes a line to the PHP error log. When that line comes back, keep the agent out of the directory.
+
+All projects of that user keep their cache and their logs (`%kernel.logs_dir%`) there. So each of them builds a new cache, and a request that runs at that moment can fail once. Update all of them: when this happens while a project on 1.42.0 or older builds its cache, that project can stay on a 500 until someone deletes the directory.
+
+A directory that others can write to or replace, that belongs to someone else or that is a link is refused: every request is then a 500, and the PHP error log names the directory. Find out who changed it, then delete it. Others can replace it when they can write to the temp directory and that has no sticky bit; `/tmp` normally has it.
 
 ### Apache / Nginx rewrite
 

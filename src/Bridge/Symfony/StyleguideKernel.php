@@ -340,8 +340,8 @@ class StyleguideKernel extends Kernel
      *
      * One that others can only read is ours, and something on the host opened
      * it: a monitoring agent that gives itself read access, for example. It is
-     * emptied and closed. An ACL entry counts too, because its mask is what
-     * the group bits of the mode show.
+     * emptied and closed, unless others can replace it. On Linux an ACL entry
+     * counts too, because its mask is what the group bits of the mode show.
      */
     private static function privateTempDir(string $tempDir): string
     {
@@ -349,12 +349,15 @@ class StyleguideKernel extends Kernel
         $dir = rtrim($tempDir, '/\\') . '/styleguide-kernel-' . $uid;
 
         if (!is_dir($dir)) {
-            if (!@mkdir($dir, 0o700) && !is_dir($dir)) {
-                throw new \RuntimeException(sprintf('StyleguideKernel: cannot create the cache directory %s.', $dir));
+            if (!@mkdir($dir, 0o700)) {
+                if (!is_dir($dir)) {
+                    throw new \RuntimeException(sprintf('StyleguideKernel: cannot create the cache directory %s.', $dir));
+                }
+            } elseif (self::staysInPlace($dir, $uid)) {
+                // mkdir() applies the umask, which can only remove bits; set the
+                // mode explicitly so a restrictive umask cannot leave it unusable.
+                @chmod($dir, 0o700);
             }
-            // mkdir() applies the umask, which can only remove bits; set the
-            // mode explicitly so a restrictive umask cannot leave it unusable.
-            @chmod($dir, 0o700);
         }
 
         // Windows has no POSIX owner or mode bits to check. Its default temp
@@ -368,7 +371,7 @@ class StyleguideKernel extends Kernel
             return $dir;
         }
 
-        if (self::isOpenToReaders(self::ownDirectoryMode($dir, $uid))) {
+        if (self::isOpenToReaders(self::ownDirectoryMode($dir, $uid)) && self::staysInPlace($dir, $uid)) {
             self::emptyAndClose($dir, $uid);
         }
 
@@ -408,6 +411,25 @@ class StyleguideKernel extends Kernel
     private static function isOpenToReaders(?int $mode): bool
     {
         return $mode !== null && !self::isPrivate($mode) && ($mode & 0o022) === 0;
+    }
+
+    /**
+     * Nobody else can put something else in the place of the directory: the
+     * one above belongs to the user or to root, and nobody else can write to
+     * it, or it has the sticky bit, as /tmp has.
+     *
+     * PHP changes a mode and moves a file by its path. Without this check
+     * someone could swap the directory for a link in the middle, and the kernel
+     * would close or empty what the link points to.
+     */
+    private static function staysInPlace(string $dir, int $uid): bool
+    {
+        $parent = \dirname($dir);
+        $mode = @fileperms($parent);
+
+        return $mode !== false
+            && \in_array(@fileowner($parent), [0, $uid], true)
+            && (($mode & 0o022) === 0 || ($mode & 0o1000) !== 0);
     }
 
     /**

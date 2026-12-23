@@ -37,20 +37,37 @@ final class StyleguideKernelTest extends TestCase
 
     /**
      * Runs when the kernel moves an entry out of an open cache directory. False
-     * stops the move. See tests/Support/kernel-rename.php.
+     * stops the move. See tests/Support/kernel-functions.php.
      *
      * @var (\Closure(): bool)|null
      */
     public static ?\Closure $onMove = null;
 
+    /**
+     * Runs in place of the mkdir() that makes the cache directory, and gets the
+     * real one. See the same file.
+     *
+     * @var (\Closure(\Closure(): bool): bool)|null
+     */
+    public static ?\Closure $onMkdir = null;
+
+    /**
+     * The owner that the kernel sees, by path. See the same file.
+     *
+     * @var array<string, int>
+     */
+    public static array $owners = [];
+
     public static function setUpBeforeClass(): void
     {
-        require_once \dirname(__DIR__, 2) . '/Support/kernel-rename.php';
+        require_once \dirname(__DIR__, 2) . '/Support/kernel-functions.php';
     }
 
     protected function tearDown(): void
     {
         self::$onMove = null;
+        self::$onMkdir = null;
+        self::$owners = [];
         ini_restore('error_log');
 
         foreach ($this->cacheRoots as $dir) {
@@ -138,6 +155,47 @@ final class StyleguideKernelTest extends TestCase
     }
 
     #[Test]
+    public function a_strict_umask_does_not_lock_the_cache_directory(): void
+    {
+        $temp = $this->tempRoot();
+
+        $umask = umask(0o300);
+        try {
+            $this->kernelIn($temp)->getCacheDir();
+        } finally {
+            umask($umask);
+        }
+
+        self::assertSame(0o700, self::mode($temp . '/styleguide-kernel-' . posix_geteuid()));
+    }
+
+    #[Test]
+    #[TestWith([0o1777, 'before'])]
+    #[TestWith([0o777, 'after'])]
+    public function a_link_that_appears_while_the_cache_directory_is_made_is_not_followed(int $tempMode, string $when): void
+    {
+        $temp = $this->tempRoot();
+        $dir = $temp . '/styleguide-kernel-' . posix_geteuid();
+        $outside = $temp . '/outside';
+        mkdir($outside);
+        chmod($outside, 0o755);
+        chmod($temp, $tempMode);
+        self::$onMkdir = static function (\Closure $mkdir) use ($dir, $outside, $when): bool {
+            if ($when === 'after') {
+                $mkdir();
+                rmdir($dir);
+            }
+            symlink($outside, $dir);
+
+            return $when === 'after' || $mkdir();
+        };
+
+        $this->assertRefused($dir);
+
+        self::assertSame(0o755, self::mode($outside));
+    }
+
+    #[Test]
     #[TestWith([0o777])]
     #[TestWith([0o770])]
     #[TestWith([0o720])]
@@ -169,6 +227,38 @@ final class StyleguideKernelTest extends TestCase
         self::assertSame(0o700, self::mode($dir));
         self::assertSame(['.', '..'], scandir($dir));
         self::assertStringContainsString($dir, (string) file_get_contents($this->errorLog));
+    }
+
+    #[Test]
+    public function a_cache_directory_in_the_temp_directory_of_a_server_is_closed(): void
+    {
+        $dir = $this->openCacheDirectory(0o750);
+        self::$owners[\dirname($dir)] = 0;
+        chmod(\dirname($dir), 0o1777);
+
+        $this->kernelIn(\dirname($dir))->getCacheDir();
+
+        self::assertSame(0o700, self::mode($dir));
+    }
+
+    #[Test]
+    #[TestWith([0o777, 0])]
+    #[TestWith([0o775, 0])]
+    #[TestWith([0o1777, 4242])]
+    #[TestWith([0o755, 4242])]
+    public function a_cache_directory_others_can_replace_is_refused(int $tempMode, int $tempOwner): void
+    {
+        // Who can write to the temp directory can put a link in the place of
+        // the cache directory, and the kernel would close and empty what the
+        // link points to. With the sticky bit only the owner can.
+        $dir = $this->openCacheDirectory(0o750);
+        self::$owners[\dirname($dir)] = $tempOwner;
+        chmod(\dirname($dir), $tempMode);
+
+        $this->assertRefused($dir);
+
+        self::assertSame(0o750, self::mode($dir));
+        self::assertFileExists($dir . '/old/prod/old.php');
     }
 
     #[Test]
