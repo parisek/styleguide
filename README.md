@@ -478,7 +478,12 @@ Only the PHP user may open that directory. When something on the host lets other
 
 All projects of that user keep their cache and their logs (`%kernel.logs_dir%`) there. So each of them builds a new cache, and a request that runs at that moment can fail once. Update all of them: when this happens while a project on 1.42.0 or older builds its cache, that project can stay on a 500 until someone deletes the directory.
 
-A directory that others can write to or replace, that belongs to someone else or that is a link is refused: every request is then a 500, and the PHP error log names the directory. Find out who changed it, then delete it. Others can replace it when they can write to the temp directory and that has no sticky bit; `/tmp` normally has it.
+The kernel refuses a directory that others can write to, that belongs to someone else or that is a link. Every request is then a 500, and the PHP error log names the directory. Find out who changed it, then delete it.
+
+The same happens with an open directory that the kernel cannot repair:
+
+- Others could put something else in its place. That is so when the temp directory belongs to neither root nor the PHP user, or when others can write to it and it has no sticky bit. `/tmp` normally belongs to root and has that bit.
+- It is part of a container image, so the kernel cannot move its content away. Delete it at the end of the image build.
 
 ### Apache / Nginx rewrite
 

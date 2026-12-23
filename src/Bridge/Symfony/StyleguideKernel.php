@@ -453,7 +453,9 @@ class StyleguideKernel extends Kernel
     {
         // One request does it and the others wait, or they would throw away the
         // new cache. They wait half a second at most: whoever could read the
-        // directory can hold this lock too.
+        // directory can hold this lock too, and must not keep every request on
+        // a 500. Without the lock two requests can do it at the same time. Then
+        // one of them can fail, and the next one is right or does it again.
         $lock = @fopen($dir, 'r');
         for ($i = 0; $lock !== false && $i < 50 && !flock($lock, \LOCK_EX | \LOCK_NB); ++$i) {
             usleep(10_000);

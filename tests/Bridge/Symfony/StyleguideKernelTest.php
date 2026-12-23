@@ -19,6 +19,10 @@ use Symfony\Component\HttpKernel\Profiler\Profiler;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 
+// Here and not in the class: PHP keeps the function that a call finds first, so
+// this must be loaded before any other test boots a kernel.
+require_once \dirname(__DIR__, 2) . '/Support/kernel-functions.php';
+
 /**
  * The micro-kernel, through real requests.
  *
@@ -52,22 +56,27 @@ final class StyleguideKernelTest extends TestCase
     public static ?\Closure $onMkdir = null;
 
     /**
-     * The owner that the kernel sees, by path. See the same file.
+     * The owner that the kernel sees, by path, or by name for a directory that
+     * the kernel moves. See the same file.
      *
      * @var array<string, int>
      */
     public static array $owners = [];
 
-    public static function setUpBeforeClass(): void
-    {
-        require_once \dirname(__DIR__, 2) . '/Support/kernel-functions.php';
-    }
+    /**
+     * Runs when the kernel lists a directory, and gets its path. False makes the
+     * listing fail. See the same file.
+     *
+     * @var (\Closure(string): bool)|null
+     */
+    public static ?\Closure $onList = null;
 
     protected function tearDown(): void
     {
         self::$onMove = null;
         self::$onMkdir = null;
         self::$owners = [];
+        self::$onList = null;
         ini_restore('error_log');
 
         foreach ($this->cacheRoots as $dir) {
@@ -214,8 +223,10 @@ final class StyleguideKernelTest extends TestCase
     #[Test]
     #[TestWith([0o750])]
     #[TestWith([0o755])]
+    #[TestWith([0o740])]
     #[TestWith([0o710])]
     #[TestWith([0o704])]
+    #[TestWith([0o701])]
     #[TestWith([0o550])]
     #[TestWith([0o350])]
     public function a_cache_directory_others_can_read_is_emptied_and_closed(int $mode): void
@@ -226,7 +237,7 @@ final class StyleguideKernelTest extends TestCase
 
         self::assertSame(0o700, self::mode($dir));
         self::assertSame(['.', '..'], scandir($dir));
-        self::assertStringContainsString($dir, (string) file_get_contents($this->errorLog));
+        self::assertStringContainsString(sprintf('%s (mode %04o)', $dir, $mode), (string) file_get_contents($this->errorLog));
     }
 
     #[Test]
@@ -290,14 +301,29 @@ final class StyleguideKernelTest extends TestCase
     }
 
     #[Test]
-    public function a_cache_directory_that_opens_again_while_it_is_emptied_is_refused(): void
+    public function a_cache_directory_that_cannot_be_listed_is_refused(): void
     {
         $dir = $this->openCacheDirectory(0o750);
-        self::$onMove = static fn(): bool => chmod($dir, 0o750);
+        self::$onList = static fn(): bool => false;
 
         $this->assertRefused($dir);
 
-        self::assertSame(0o750, self::mode($dir));
+        self::assertSame(0o740, self::mode($dir));
+    }
+
+    #[Test]
+    #[TestWith([0o750])]
+    #[TestWith([0o741])]
+    public function a_cache_directory_that_opens_again_while_it_is_emptied_is_refused(int $mode): void
+    {
+        $dir = $this->openCacheDirectory(0o750);
+        self::$onMove = static fn(): bool => chmod($dir, $mode);
+
+        $this->assertRefused($dir);
+
+        // The log must not say that it is closed.
+        self::assertSame($mode, self::mode($dir));
+        self::assertFileDoesNotExist($this->errorLog);
     }
 
     #[Test]
@@ -346,6 +372,41 @@ final class StyleguideKernelTest extends TestCase
     }
 
     #[Test]
+    public function a_directory_in_an_open_cache_directory_is_closed_before_it_is_read(): void
+    {
+        // Someone may have it open from before, and could swap what is in it.
+        $dir = $this->openCacheDirectory(0o750);
+        chmod($dir . '/old', 0o777);
+        chmod($dir . '/old/prod', 0o777);
+        $modes = [];
+        self::$onList = static function (string $path) use (&$modes): bool {
+            $modes[] = self::mode($path);
+
+            return true;
+        };
+
+        $this->kernelIn(\dirname($dir))->getCacheDir();
+
+        self::assertSame([0o740, 0o700, 0o700], $modes);
+    }
+
+    #[Test]
+    public function a_directory_of_someone_else_in_an_open_cache_directory_is_only_moved(): void
+    {
+        // Its owner can open it again and swap what is in it.
+        $dir = $this->openCacheDirectory(0o750);
+        mkdir($dir . '/old/theirs');
+        touch($dir . '/old/theirs/keep.txt');
+        self::$owners['theirs'] = posix_geteuid() + 1;
+
+        $this->kernelIn(\dirname($dir))->getCacheDir();
+
+        self::assertSame(0o700, self::mode($dir));
+        self::assertDirectoryDoesNotExist($dir . '/old');
+        self::assertCount(1, glob($dir . '/old-*/theirs/keep.txt') ?: []);
+    }
+
+    #[Test]
     public function a_request_waits_while_another_one_empties_the_cache_directory(): void
     {
         $dir = $this->openCacheDirectory(0o750);
@@ -377,6 +438,16 @@ final class StyleguideKernelTest extends TestCase
 
         self::assertSame(0o700, self::mode($dir));
         self::assertSame(['.', '..'], scandir($dir));
+    }
+
+    #[Test]
+    public function a_cache_directory_of_someone_else_is_refused(): void
+    {
+        // Its mode is private now, but its owner can change that.
+        $dir = $this->openCacheDirectory(0o700);
+        self::$owners[$dir] = posix_geteuid() + 1;
+
+        $this->assertRefused($dir);
     }
 
     #[Test]

@@ -36,5 +36,16 @@ function mkdir(string $directory, int $permissions = 0o777): bool
  */
 function fileowner(string $path): int|false
 {
-    return StyleguideKernelTest::$owners[$path] ?? \fileowner($path);
+    return StyleguideKernelTest::$owners[$path] ?? StyleguideKernelTest::$owners[basename($path)] ?? \fileowner($path);
+}
+
+/**
+ * Lets a test look at a directory in the moment when the kernel lists it, or
+ * make the listing fail.
+ *
+ * @return list<string>|false
+ */
+function scandir(string $directory): array|false
+{
+    return StyleguideKernelTest::$onList === null || (StyleguideKernelTest::$onList)($directory) ? \scandir($directory) : false;
 }
