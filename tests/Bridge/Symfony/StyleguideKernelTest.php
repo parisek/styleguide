@@ -7,11 +7,15 @@ namespace Parisek\Styleguide\Tests\Bridge\Symfony;
 use Parisek\Styleguide\Bridge\Symfony\StyleguideKernel;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\ConfigCache;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Bundle\Bundle;
 use Symfony\Component\HttpKernel\Profiler\Profiler;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 
 /**
@@ -221,6 +225,95 @@ final class StyleguideKernelTest extends TestCase
     }
 
     #[Test]
+    public function a_cache_that_lost_a_file_is_rebuilt(): void
+    {
+        // Many hosts clean the temp directory by age, file by file.
+        $temp = $this->tempRoot();
+        $container = self::requestInNewProcess($temp)['container'];
+        $loaded = self::requestInNewProcess($temp)['files'];
+        self::assertNotSame([], $loaded);
+
+        foreach ($loaded as $file) {
+            unlink($file);
+
+            self::assertSame(200, self::requestInNewProcess($temp)['status'], basename($file) . ' was missing.');
+        }
+
+        // A file that this request does not load comes back too: another page
+        // may need it.
+        $other = array_diff(glob(\dirname($container) . '/Container*/*.php') ?: [], $loaded);
+        self::assertNotSame([], $other);
+        $file = end($other);
+        unlink($file);
+
+        self::requestInNewProcess($temp);
+        self::assertFileExists($file);
+    }
+
+    #[Test]
+    public function a_container_that_lost_a_file_while_it_was_written_does_not_stay(): void
+    {
+        $losing = new LosingKernel('prod', false, self::STATIC_DIR);
+        $losing->temp = $this->tempRoot();
+
+        try {
+            @$losing->handle(Request::create('/styleguide/'));
+        } catch (\Throwable) {
+            // This request may fail. The next one must not.
+        }
+
+        self::assertTrue($losing->lost);
+        $next = new LosingKernel('prod', false, self::STATIC_DIR);
+        $next->temp = $losing->temp;
+        $next->lost = true;
+        self::assertSame(200, $next->handle(Request::create('/styleguide/'))->getStatusCode());
+    }
+
+    #[Test]
+    public function a_rebuilt_container_gets_its_own_routes(): void
+    {
+        // The project renamed a service and its route, and cacheVersion() does
+        // not say so. Production keeps both until the container is rebuilt.
+        $before = new RenamingKernel('prod', false, self::STATIC_DIR);
+        $before->temp = $this->tempRoot();
+        self::assertSame('/hook', $before->handle(Request::create('/hook'))->getContent());
+
+        unlink(glob($before->getCacheDir() . '/Container*/removed-ids.php')[0]);
+        $after = new RenamingKernel('prod', false, self::STATIC_DIR);
+        $after->temp = $before->temp;
+        $after->name = 'new_name';
+        self::assertSame('/hook', $after->handle(Request::create('/hook'))->getContent());
+    }
+
+    #[Test]
+    public function a_complete_cache_is_kept(): void
+    {
+        $temp = $this->tempRoot();
+        $container = self::requestInNewProcess($temp)['container'];
+        file_put_contents($container, "\n// kept\n", \FILE_APPEND);
+
+        self::assertSame(200, self::requestInNewProcess($temp)['status']);
+        self::assertStringEndsWith("\n// kept\n", (string) file_get_contents($container));
+    }
+
+    #[Test]
+    public function a_debug_container_still_follows_its_sources(): void
+    {
+        $kernel = $this->kernel('dev', true);
+        $kernel->boot();
+        $container = glob($kernel->getCacheDir() . '/*Container.php')[0];
+        self::assertTrue((new ConfigCache($container, true))->isFresh());
+
+        // Older than the code it was built from. Symfony reads the time from
+        // the container or from the list of sources next to it.
+        foreach (glob($container . '*') as $file) {
+            touch($file, 1);
+        }
+        clearstatcache();
+        self::assertFalse((new ConfigCache($container, true))->isFresh());
+    }
+
+    #[Test]
     public function an_invalid_yaml_mount_fails_at_container_build(): void
     {
         $static = sys_get_temp_dir() . '/sg-kernel-mount-' . bin2hex(random_bytes(4));
@@ -274,6 +367,56 @@ final class StyleguideKernelTest extends TestCase
         return $kernel;
     }
 
+    /**
+     * An empty temp directory for one test, removed after it.
+     */
+    private function tempRoot(): string
+    {
+        $temp = sys_get_temp_dir() . '/sg-kernel-temp-' . bin2hex(random_bytes(4));
+        mkdir($temp, 0o700);
+        $this->cacheRoots[] = $temp;
+
+        return $temp;
+    }
+
+    /**
+     * One production request in a PHP process of its own. A process that
+     * booted the container keeps its classes in memory, so only a new one
+     * notices that a file is gone.
+     *
+     * @return array{status: int, container: string, files: list<string>} the status, the container's main
+     *                                                                    file, and the cache files the request loaded
+     */
+    private static function requestInNewProcess(string $temp): array
+    {
+        $code = <<<'PHP'
+            require $argv[1];
+            $kernel = new Parisek\Styleguide\Bridge\Symfony\StyleguideKernel('prod', false, $argv[2]);
+            $response = $kernel->handle(Symfony\Component\HttpFoundation\Request::create('/styleguide/'));
+            $cache = realpath($kernel->getCacheDir());
+            $loaded = array_filter(get_included_files(), static fn(string $file): bool => str_starts_with($file, $cache));
+            echo json_encode([
+                'status' => $response->getStatusCode(),
+                'container' => glob($cache . '/*Container.php')[0],
+                'files' => array_values($loaded),
+            ]);
+            PHP;
+        $process = proc_open(
+            [
+                \PHP_BINARY, '-d', 'sys_temp_dir=' . $temp, '-d', 'display_errors=stderr', '-d', 'log_errors=0', '-r', $code, '--',
+                \dirname(__DIR__, 3) . '/vendor/autoload.php', self::STATIC_DIR,
+            ],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        self::assertIsResource($process);
+        $output = (string) stream_get_contents($pipes[1]);
+        $errors = (string) stream_get_contents($pipes[2]);
+        self::assertSame(0, proc_close($process), $errors);
+
+        return json_decode($output, true, flags: \JSON_THROW_ON_ERROR);
+    }
+
     private static function removeDirectory(string $dir): void
     {
         if (!is_dir($dir)) {
@@ -310,6 +453,90 @@ final class TempDirKernel extends StyleguideKernel
     protected function cacheVersion(): string
     {
         return $this->version;
+    }
+}
+
+/**
+ * Loses a file of its container once, before Symfony has written the last one.
+ */
+final class LosingKernel extends StyleguideKernel
+{
+    public string $temp = '';
+
+    public bool $lost = false;
+
+    protected function tempDir(): string
+    {
+        return $this->temp;
+    }
+
+    protected function getContainerBuilder(): ContainerBuilder
+    {
+        // Symfony asks for the resources between the last service file and the
+        // main file.
+        $container = new class ($this->lose(...)) extends ContainerBuilder {
+            public function __construct(private readonly \Closure $lose)
+            {
+                parent::__construct();
+            }
+
+            public function getResources(): array
+            {
+                ($this->lose)();
+
+                return parent::getResources();
+            }
+        };
+        $container->getParameterBag()->add($this->getKernelParameters());
+
+        return $container;
+    }
+
+    private function lose(): void
+    {
+        $file = glob($this->getCacheDir() . '/Container*/getStyleguideControllerService.php')[0] ?? null;
+        if (!$this->lost && $file !== null) {
+            $this->lost = unlink($file);
+        }
+    }
+}
+
+/**
+ * The same cache key for a service and a route that get a new name.
+ */
+final class RenamingKernel extends StyleguideKernel
+{
+    public string $temp = '';
+
+    public string $name = 'old_name';
+
+    protected function tempDir(): string
+    {
+        return $this->temp;
+    }
+
+    protected function configureProject(ContainerConfigurator $container): void
+    {
+        $container->services()
+            ->set($this->name, OwnPathController::class)
+            ->args([new Reference('router'), $this->name])
+            ->public()
+            ->tag('controller.service_arguments');
+    }
+
+    protected function configureProjectRoutes(RoutingConfigurator $routes): void
+    {
+        $routes->add($this->name, '/hook')->controller($this->name);
+    }
+}
+
+final class OwnPathController
+{
+    public function __construct(private readonly UrlGeneratorInterface $urls, private readonly string $route) {}
+
+    public function __invoke(): Response
+    {
+        return new Response($this->urls->generate($this->route));
     }
 }
 
