@@ -32,11 +32,30 @@ function mkdir(string $directory, int $permissions = 0o777): bool
 }
 
 /**
- * Lets a test give a directory to another user, which only root can do.
+ * Lets a test give a directory to another user, which only root can do, and
+ * record that the kernel read the owner.
  */
 function fileowner(string $path): int|false
 {
+    if (StyleguideKernelTest::$onStat !== null) {
+        (StyleguideKernelTest::$onStat)('fileowner', $path);
+    }
+
     return StyleguideKernelTest::$owners[$path] ?? StyleguideKernelTest::$owners[basename($path)] ?? \fileowner($path);
+}
+
+/**
+ * Lets a test record that the kernel read the link flag of a path. The order
+ * of this call against fileowner() is load-bearing; see
+ * StyleguideKernel::ownDirectoryMode().
+ */
+function is_link(string $path): bool
+{
+    if (StyleguideKernelTest::$onStat !== null) {
+        (StyleguideKernelTest::$onStat)('is_link', $path);
+    }
+
+    return \is_link($path);
 }
 
 /**

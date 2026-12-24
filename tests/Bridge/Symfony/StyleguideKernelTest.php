@@ -71,12 +71,22 @@ final class StyleguideKernelTest extends TestCase
      */
     public static ?\Closure $onList = null;
 
+    /**
+     * Records a stat call the kernel makes on a path while it reads the cache
+     * directory: the function name ('is_link' or 'fileowner') and the path. See
+     * tests/Support/kernel-functions.php.
+     *
+     * @var (\Closure(string, string): void)|null
+     */
+    public static ?\Closure $onStat = null;
+
     protected function tearDown(): void
     {
         self::$onMove = null;
         self::$onMkdir = null;
         self::$owners = [];
         self::$onList = null;
+        self::$onStat = null;
         ini_restore('error_log');
 
         foreach ($this->cacheRoots as $dir) {
@@ -237,7 +247,11 @@ final class StyleguideKernelTest extends TestCase
 
         self::assertSame(0o700, self::mode($dir));
         self::assertSame(['.', '..'], scandir($dir));
-        self::assertStringContainsString(sprintf('%s (mode %04o)', $dir, $mode), (string) file_get_contents($this->errorLog));
+        $log = (string) file_get_contents($this->errorLog);
+        self::assertStringContainsString(sprintf('%s (mode %04o)', $dir, $mode), $log);
+        // The logs live in the same directory and go with the cache. The line
+        // must name them, or an operator who looks for the lost logs gets no hint.
+        self::assertStringContainsString('logs', $log);
     }
 
     #[Test]
@@ -463,6 +477,32 @@ final class StyleguideKernelTest extends TestCase
 
         $this->expectException(\RuntimeException::class);
         $kernel->getCacheDir();
+    }
+
+    #[Test]
+    public function the_guard_reads_the_link_flag_before_the_owner(): void
+    {
+        // ownDirectoryMode() checks is_link() before it reads fileowner(). The
+        // boolean result is the same in either order, so only the call order
+        // tells a swap of the two apart, and that swap survives every other
+        // test. See the comment in ownDirectoryMode() for why it is load-bearing.
+        $dir = $this->openCacheDirectory(0o700);
+        $order = [];
+        self::$onStat = static function (string $fn, string $path) use ($dir, &$order): void {
+            if ($path === $dir) {
+                $order[] = $fn;
+            }
+        };
+
+        $this->kernelIn(\dirname($dir))->getCacheDir();
+
+        self::assertContains('is_link', $order, 'ownDirectoryMode() did not read the link flag.');
+        self::assertContains('fileowner', $order, 'ownDirectoryMode() did not read the owner.');
+        self::assertLessThan(
+            array_search('fileowner', $order, true),
+            array_search('is_link', $order, true),
+            'is_link() must run before fileowner() on the cache directory: ' . implode(', ', $order),
+        );
     }
 
     #[Test]

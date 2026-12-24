@@ -482,7 +482,7 @@ The kernel refuses a directory that others can write to, that belongs to someone
 
 The same happens with an open directory that the kernel cannot repair:
 
-- Others could put something else in its place. That is so when the temp directory belongs to neither root nor the PHP user, or when others can write to it and it has no sticky bit. `/tmp` normally belongs to root and has that bit.
+- Others could put something else in its place. That is so when the temp directory belongs to neither root nor the PHP user, or when others can write to it and it has no sticky bit. `/tmp` normally belongs to root and has that bit. The kernel checks the temp directory itself, not the path above it: a directory higher up that others can write to without the sticky bit is outside this check.
 - It is part of a container image, so the kernel cannot move its content away. Delete it at the end of the image build.
 
 ### Apache / Nginx rewrite

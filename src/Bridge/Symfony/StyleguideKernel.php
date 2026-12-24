@@ -391,6 +391,14 @@ class StyleguideKernel extends Kernel
     /**
      * The mode of a directory that belongs to the user, null for a link, for a
      * directory of someone else and for one that cannot be read.
+     *
+     * is_link() is read before fileowner() on purpose. fileowner() follows a
+     * link, so a link could pass as whatever it points to. Reading is_link()
+     * first rejects the link, and settles PHP's stat cache on the entry, so
+     * fileowner() then answers for the entry and not for a link's target. If
+     * another user swaps the directory for a link in the middle, this order is
+     * what stops the kernel from trusting what the link points to. Both checks
+     * give the same result either way, so only the order holds the line.
      */
     private static function ownDirectoryMode(string $dir, int $uid): ?int
     {
@@ -417,6 +425,11 @@ class StyleguideKernel extends Kernel
      * Nobody else can put something else in the place of the directory: the
      * one above belongs to the user or to root, and nobody else can write to
      * it, or it has the sticky bit, as /tmp has.
+     *
+     * Only the one directory above is checked, not the ones higher up. On a
+     * host where a directory further up than the temp directory can be written
+     * by others without the sticky bit, someone could still move a whole branch
+     * into place. Such a host is unusual; /tmp is not one.
      *
      * PHP changes a mode and moves a file by its path. Without this check
      * someone could swap the directory for a link in the middle, and the kernel
@@ -486,7 +499,7 @@ class StyleguideKernel extends Kernel
         $lock = null;
 
         error_log(sprintf(
-            'StyleguideKernel: other users could read the cache directory %s (mode %04o). It is closed now, and the cache starts empty.',
+            'StyleguideKernel: other users could read the cache directory %s (mode %04o). It is closed now, and its cache and logs start empty.',
             $dir,
             $mode & 0o777,
         ));
