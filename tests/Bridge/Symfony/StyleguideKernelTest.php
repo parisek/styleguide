@@ -269,15 +269,18 @@ final class StyleguideKernelTest extends TestCase
     #[Test]
     #[TestWith([0o777, 0])]
     #[TestWith([0o775, 0])]
-    #[TestWith([0o1777, 4242])]
-    #[TestWith([0o755, 4242])]
+    #[TestWith([0o1777, -1])]
+    #[TestWith([0o755, -1])]
     public function a_cache_directory_others_can_replace_is_refused(int $tempMode, int $tempOwner): void
     {
         // Who can write to the temp directory can put a link in the place of
         // the cache directory, and the kernel would close and empty what the
         // link points to. With the sticky bit only the owner can.
+        // -1 means a real other user: one the runner is not, whatever its own
+        // uid, so the case holds even on a host that uses the uid a fixed
+        // number would have named.
         $dir = $this->openCacheDirectory(0o750);
-        self::$owners[\dirname($dir)] = $tempOwner;
+        self::$owners[\dirname($dir)] = $tempOwner === -1 ? posix_geteuid() + 1 : $tempOwner;
         chmod(\dirname($dir), $tempMode);
 
         $this->assertRefused($dir);
@@ -371,6 +374,27 @@ final class StyleguideKernelTest extends TestCase
         self::assertSame(['.', '..'], scandir($dir));
         self::assertSame('keep', file_get_contents($outside . '/keep.txt'));
         self::assertSame(0o755, self::mode($outside));
+    }
+
+    #[Test]
+    public function the_cleanup_of_an_open_cache_directory_leaks_no_server_path(): void
+    {
+        // R10.2: no response carries an absolute server path. With open_basedir
+        // on, a stat of a link that points outside it prints an open_basedir
+        // warning that names the path. The cleanup must suppress that, or a
+        // cache directory others opened turns a request into a path disclosure.
+        $dir = $this->openCacheDirectory(0o750);
+        $temp = \dirname($dir);
+        $outside = $this->tempRoot();
+        // Nested, so the directory still closes and the request returns: the
+        // link is sealed inside, and only the stat that finds it can leak.
+        symlink($outside, $dir . '/old/prod/deep');
+
+        $output = $this->closesInNewProcess($temp);
+
+        self::assertStringContainsString('closed', $output);
+        self::assertStringNotContainsString('open_basedir', $output);
+        self::assertStringNotContainsString('/styleguide-kernel-', $output);
     }
 
     #[Test]
@@ -817,6 +841,54 @@ final class StyleguideKernelTest extends TestCase
         self::assertSame(0, proc_close($process), $errors);
 
         return json_decode($output, true, flags: \JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Reads a cache directory in a child process, with open_basedir set to the
+     * repository and the temp root. A link inside the directory that points
+     * outside the temp root is then outside the allowed paths, the case that
+     * makes a stat warn. display_errors is on, so an unsuppressed warning lands
+     * in stdout the way it would reach a browser. Returns that stdout.
+     */
+    private function closesInNewProcess(string $temp): string
+    {
+        $repo = \dirname(__DIR__, 3);
+        $basedir = realpath($repo) . \PATH_SEPARATOR . realpath($temp);
+        $code = <<<'PHP'
+            require $argv[1];
+            $kernel = new class ($argv[2], $argv[3]) extends Parisek\Styleguide\Bridge\Symfony\StyleguideKernel {
+                public function __construct(string $static, private string $root)
+                {
+                    parent::__construct('prod', false, $static);
+                }
+
+                protected function tempDir(): string
+                {
+                    return $this->root;
+                }
+
+                protected function cacheVersion(): string
+                {
+                    return 'leak';
+                }
+            };
+            $kernel->getCacheDir();
+            echo 'closed';
+            PHP;
+        $process = proc_open(
+            [
+                \PHP_BINARY, '-d', 'open_basedir=' . $basedir, '-d', 'display_errors=1', '-d', 'log_errors=0', '-r', $code, '--',
+                $repo . '/vendor/autoload.php', self::STATIC_DIR, $temp,
+            ],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        self::assertIsResource($process);
+        $output = (string) stream_get_contents($pipes[1]);
+        stream_get_contents($pipes[2]);
+        proc_close($process);
+
+        return $output;
     }
 
     private static function removeDirectory(string $dir): void

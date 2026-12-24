@@ -511,18 +511,20 @@ class StyleguideKernel extends Kernel
     }
 
     /**
-     * Deletes a file, or a directory with everything in it. A link is deleted,
+     * Deletes a file, or a directory with everything in it. A link is removed,
      * not followed.
      *
      * Nobody else can write to the directory that holds $path, so nobody else
      * can swap $path for a link between the checks below. To keep that true one
      * level down, $path is closed before it is read: someone may still have it
-     * open from before. A directory of someone else stays, because its owner
-     * can open it again. Nothing loads it.
+     * open from before. What this cannot remove it leaves where it is: a
+     * directory owned by someone else, or, under open_basedir, a link to
+     * outside the allowed paths. The parent closes to 0700 around the leftover,
+     * so it is sealed and bounded, and nothing loads it.
      */
     private static function delete(string $path, int $uid): void
     {
-        if (is_link($path) || !is_dir($path)) {
+        if (@is_link($path) || !@is_dir($path)) {
             @unlink($path);
 
             return;
