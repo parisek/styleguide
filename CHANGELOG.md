@@ -8,6 +8,10 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Symfony micro-kernel rebuilds a cache that lost files** (#311). Many hosts clean the system temp directory by age, file by file, and `StyleguideKernel` keeps its compiled container there. In production it loaded the container without a check. When a file that every page needs was gone, every request was a 500 until someone deleted the cache by hand. The container's main file now looks for all the other files of the container. When one is missing, Symfony builds the container and its routes again and the request goes on. Symfony must be able to write the new container. While it cannot, on a full disk for example, every request is a 500, even when no page needs the lost file; 1.42.0 still answered then. The check is one `is_file()` call per file. On Linux with PHP 8.3 it took 0.06 ms for the 94 files of a production container, and 0.4 ms with `open_basedir`. A host that uses the bundle in its own kernel sees no change.
+
 ## [1.42.0] - 2026-12-07
 
 ### Added

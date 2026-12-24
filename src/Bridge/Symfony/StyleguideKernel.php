@@ -12,6 +12,8 @@ use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Bundle\TwigBundle\TwigBundle;
 use Symfony\Bundle\WebProfilerBundle\WebProfilerBundle;
+use Symfony\Component\Config\ConfigCache;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 use Symfony\Component\HttpKernel\Kernel;
@@ -230,6 +232,60 @@ class StyleguideKernel extends Kernel
         }
 
         $this->configureProjectRoutes($routes);
+    }
+
+    /**
+     * Makes a container that lost a file count as no container.
+     *
+     * Many hosts clean the temp directory by age, file by file: what a request
+     * read lately stays, the rest goes. A production kernel loads its container
+     * without a check. When a file that every request needs is gone, every
+     * request is a 500 until someone deletes the cache by hand.
+     *
+     * Symfony builds the container again when the main file returns no object.
+     * It does that itself, under its own lock, when the class file is gone.
+     * Here the main file looks for every other file of the container too. So a
+     * lost file always means a new build, and a build needs a cache directory
+     * that it can write to.
+     *
+     * The names come from the directory. A file that went away while Symfony
+     * still wrote the others is not there any more, so Symfony's preload file
+     * adds the names it has. Those are the files that pages normally load. A
+     * service with the tag container.no_preload is not among them.
+     *
+     * The compiled routes go with the old container. They name its services,
+     * and a production kernel never checks them again.
+     *
+     * @internal
+     */
+    protected function dumpContainer(ConfigCache $cache, ContainerBuilder $container, string $class, string $baseClass): void
+    {
+        parent::dumpContainer($cache, $container, $class, $baseClass);
+
+        $dir = \dirname($cache->getPath());
+        @unlink($dir . '/url_matching_routes.php');
+        @unlink($dir . '/url_generating_routes.php');
+
+        $code = (string) @file_get_contents($cache->getPath());
+        if (preg_match('#/(Container\w+)/#', $code, $match) !== 1) {
+            return;
+        }
+
+        $files = [];
+        foreach (@scandir($dir . '/' . $match[1]) ?: [] as $name) {
+            if (str_ends_with($name, '.php')) {
+                $files[] = '/' . $match[1] . '/' . $name;
+            }
+        }
+
+        $preload = (string) @file_get_contents($dir . '/' . $class . '.preload.php');
+        preg_match_all('#/' . $match[1] . '/[\w-]+\.php#', $preload, $named);
+        $files = array_values(array_unique([...$files, ...$named[0]]));
+
+        $check = "\n\n// Added by StyleguideKernel::dumpContainer().\n"
+            . 'if (array_filter(' . var_export($files, true) . ', static fn(string $file): bool => !is_file(__DIR__ . $file)) !== []) {'
+            . "\n    return;\n}";
+        $cache->write(substr_replace($code, $check, \strlen('<?php'), 0));
     }
 
     /**
