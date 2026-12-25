@@ -8,6 +8,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+## [1.42.1] - 2026-12-25
+
 ### Fixed
 
 - **The Symfony micro-kernel rebuilds a cache that lost files** (#311). Many hosts clean the system temp directory by age, file by file, and `StyleguideKernel` keeps its compiled container there. In production it loaded the container without a check. When a file that every page needs was gone, every request was a 500 until someone deleted the cache by hand. The container's main file now looks for all the other files of the container. When one is missing, Symfony builds the container and its routes again and the request goes on. Symfony must be able to write the new container. While it cannot, on a full disk for example, every request is a 500, even when no page needs the lost file; 1.42.0 still answered then. The check is one `is_file()` call per file. On Linux with PHP 8.3 it took 0.06 ms for the 94 files of a production container, and 0.4 ms with `open_basedir`. A host that uses the bundle in its own kernel sees no change.
@@ -2091,7 +2093,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 - **DOKUMENTACE sidebar group** — collapsible sidebar section grouping Foundations, Overview, and doc entries. Controlled by a new `nav.docs` i18n key (cs: `Dokumentace`, en: `Documentation`). The group is always present in the sidebar; doc entries appear below foundations + overview when `templates/doc/` is populated.
 - **General `responsive` front-comment flag** — new optional boolean YAML metadata key applicable to component, page, and doc templates (default `true`). When set to `false`, the SPA hides the responsive-width toolbar for that entry, useful for docs or fixed-layout demos where viewport resizing has no meaning.
 
-[Unreleased]: https://github.com/parisek/styleguide/compare/v1.42.0...HEAD
+[Unreleased]: https://github.com/parisek/styleguide/compare/v1.42.1...HEAD
+[1.42.1]: https://github.com/parisek/styleguide/compare/v1.42.0...v1.42.1
 [1.42.0]: https://github.com/parisek/styleguide/compare/v1.41.0...v1.42.0
 [1.41.0]: https://github.com/parisek/styleguide/compare/v1.40.0...v1.41.0
 [1.40.0]: https://github.com/parisek/styleguide/compare/v1.39.0...v1.40.0
