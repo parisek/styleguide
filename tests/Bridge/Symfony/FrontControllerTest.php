@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Parisek\Styleguide\Tests\Bridge\Symfony;
 
 use Parisek\Styleguide\Bridge\Symfony\FrontController;
+use Parisek\Styleguide\Bridge\Symfony\StyleguideKernel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -160,5 +161,48 @@ final class FrontControllerTest extends TestCase
         self::assertStringNotContainsString(sys_get_temp_dir(), $body);
         // The log carries the directory.
         self::assertStringContainsString(sys_get_temp_dir(), $logged);
+    }
+
+    #[Test]
+    public function a_refused_cache_directory_gets_a_plain_answer_without_the_path(): void
+    {
+        $temp = sys_get_temp_dir() . '/sg-refused-' . bin2hex(random_bytes(4));
+        mkdir($temp, 0o700);
+        $uid = fileowner($temp);
+        // A link is refused whatever it points to, also as root.
+        mkdir($temp . '/target', 0o700);
+        symlink($temp . '/target', $temp . '/styleguide-kernel-' . $uid);
+        RefusedCacheKernel::$temp = $temp;
+
+        $logFile = $temp . '/log';
+        $log = ini_set('error_log', $logFile);
+        ob_start();
+        try {
+            FrontController::run(self::STATIC_DIR, RefusedCacheKernel::class);
+        } finally {
+            $body = (string) ob_get_clean();
+            ini_set('error_log', (string) $log);
+            $logged = (string) @file_get_contents($logFile);
+            @unlink($logFile);
+            unlink($temp . '/styleguide-kernel-' . $uid);
+            rmdir($temp . '/target');
+            rmdir($temp);
+        }
+
+        self::assertSame(
+            'The styleguide cannot use its cache directory. The server log names the directory and the reason.',
+            $body,
+        );
+        self::assertStringContainsString($temp . '/styleguide-kernel-' . $uid, $logged);
+    }
+}
+
+final class RefusedCacheKernel extends StyleguideKernel
+{
+    public static string $temp = '';
+
+    protected function tempDir(): string
+    {
+        return self::$temp;
     }
 }

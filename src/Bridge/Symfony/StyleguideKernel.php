@@ -351,7 +351,7 @@ class StyleguideKernel extends Kernel
         if (!is_dir($dir)) {
             if (!@mkdir($dir, 0o700)) {
                 if (!is_dir($dir)) {
-                    throw new \RuntimeException(sprintf('StyleguideKernel: cannot create the cache directory %s.', $dir));
+                    throw new CacheDirectoryException(sprintf('StyleguideKernel: cannot create the cache directory %s.', $dir));
                 }
             } elseif (self::staysInPlace($dir, $uid)) {
                 // mkdir() applies the umask, which can only remove bits; set the
@@ -365,7 +365,7 @@ class StyleguideKernel extends Kernel
         // guarantee relied on there; a link is still refused.
         if (\PHP_OS_FAMILY === 'Windows') {
             if (is_link($dir)) {
-                throw new \RuntimeException(sprintf('StyleguideKernel: refusing the cache directory %s: it is a link.', $dir));
+                throw new CacheDirectoryException(sprintf('StyleguideKernel: refusing the cache directory %s: it is a link.', $dir));
             }
 
             return $dir;
@@ -376,7 +376,7 @@ class StyleguideKernel extends Kernel
         }
 
         if (!self::isPrivate(self::ownDirectoryMode($dir, $uid))) {
-            throw new \RuntimeException(sprintf(
+            throw new CacheDirectoryException(sprintf(
                 'StyleguideKernel: refusing the cache directory %s. It must be a real directory owned by '
                 . 'uid %d with mode 0700; another local user may have created or changed it. Find out who did, '
                 . 'then remove it and retry.',
@@ -555,14 +555,14 @@ class StyleguideKernel extends Kernel
 
         $probe = @tempnam($tempDir, 'sg-uid-');
         if ($probe === false) {
-            throw new \RuntimeException(sprintf('StyleguideKernel: cannot write to %s.', $tempDir));
+            throw new CacheDirectoryException(sprintf('StyleguideKernel: cannot write to %s.', $tempDir));
         }
 
         $uid = @fileowner($probe);
         @unlink($probe);
 
         if ($uid === false) {
-            throw new \RuntimeException(sprintf('StyleguideKernel: cannot read the owner of a file in %s.', $tempDir));
+            throw new CacheDirectoryException(sprintf('StyleguideKernel: cannot read the owner of a file in %s.', $tempDir));
         }
 
         return $uid;

@@ -87,7 +87,20 @@ final class FrontController
 
         $kernel = new $kernelClass($environment, $debug, $staticDir);
         $request = Request::createFromGlobals();
-        $response = $kernel->handle($request);
+        try {
+            $response = $kernel->handle($request);
+        } catch (CacheDirectoryException $e) {
+            // Thrown while the kernel boots, before Symfony can turn an
+            // exception into a response. Uncaught, it is an empty 500, or with
+            // display_errors on a page that names the directory.
+            self::fail(
+                'The styleguide cannot use its cache directory. The server log names the directory and the reason.',
+                $e->getMessage(),
+            );
+
+            return;
+        }
+
         $response->send();
         $kernel->terminate($request, $response);
     }

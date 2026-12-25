@@ -480,7 +480,7 @@ The repair closes the directory by its mode. On Linux that also neutralizes a PO
 
 All projects of that user keep their cache and their logs (`%kernel.logs_dir%`) there. So each of them builds a new cache, and a request that runs at that moment can fail once. Update all of them: when this happens while a project on 1.42.0 or older builds its cache, that project can stay on a 500 until someone deletes the directory.
 
-The kernel refuses a directory that others can write to, that belongs to someone else or that is a link. Every request is then a 500. The error that stops the request names the directory, and PHP writes it to the error log when error logging is on, the production default. Find out who changed it, then delete it.
+The kernel refuses a directory that others can write to, that belongs to someone else or that is a link. Every request is then a 500 with a short text that says so. The PHP error log names the directory and the reason; the response does not. Find out who changed it, then delete it.
 
 The same happens with an open directory that the kernel cannot repair:
 
