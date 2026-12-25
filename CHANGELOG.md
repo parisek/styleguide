@@ -8,6 +8,10 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+### Fixed
+
+- **The debug toolbar stays out of component previews on Symfony 8.1 and later** (#315). In debug, `StyleguideKernel` removes the profiler token from a preview between Symfony's profiler listener and its toolbar listener. Symfony 8.1 moved both, so the fixed position between them was wrong and the toolbar rendered across the bottom of every preview. The position now follows the installed profiler listener. The profile stays at `/_profiler`. Production was not affected.
+
 ## [1.42.1] - 2026-12-25
 
 ### Fixed
