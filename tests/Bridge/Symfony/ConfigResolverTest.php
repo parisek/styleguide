@@ -64,7 +64,9 @@ final class ConfigResolverTest extends TestCase
      */
     private function kernel(array $styleguide, bool $debug = true): Kernel
     {
-        $dir = sys_get_temp_dir() . '/sg-resolver-' . md5(serialize([$styleguide, $debug]));
+        // Its own directory for each kernel: two test runs at the same time
+        // would delete each other's container.
+        $dir = sys_get_temp_dir() . '/sg-resolver-' . bin2hex(random_bytes(8));
         $this->dirs[] = $dir;
         self::removeDirectory($dir);
 
