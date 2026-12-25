@@ -476,6 +476,14 @@ The cache lives in a directory private to the PHP user under the system temp dir
 
 Only the PHP user may open that directory. When something on the host lets others read it, such as a monitoring agent that adds an ACL entry, the kernel throws the content away, closes the directory and writes a line to the PHP error log. When that line comes back, keep the agent out of the directory.
 
+**Another place for the cache.** Set `STYLEGUIDE_CACHE_DIR` when the host cleans its temp directory by age or opens it to other users:
+
+```bash
+STYLEGUIDE_CACHE_DIR=/home/example/private
+```
+
+The value is the absolute path of a directory that exists and that the PHP user can write to. It must be outside the static directory, because the web server usually serves that one, and it should be outside every other directory that the web server serves. The kernel creates its private directory in it, with the same checks as in the temp directory. PHP must see the variable (`$_SERVER`, `$_ENV` or `getenv()`): set it in the PHP-FPM pool, with `SetEnv` in Apache or with `fastcgi_param` in Nginx. A wrong value is a 500 with the reason in the log, not a silent return to the temp directory. After a change, delete the old `styleguide-kernel-<uid>` directory when no other project uses it.
+
 The repair closes the directory by its mode. On Linux that also neutralizes a POSIX ACL, because the ACL mask follows the group bits. On macOS an extended ACL is separate from the mode: the repair does not remove it, so a directory an ACL opened can stay readable there. Production on Linux closes; a macOS development host does not.
 
 All projects of that user keep their cache and their logs (`%kernel.logs_dir%`) there. So each of them builds a new cache, and a request that runs at that moment can fail once. Update all of them: when this happens while a project on 1.42.0 or older builds its cache, that project can stay on a 500 until someone deletes the directory.

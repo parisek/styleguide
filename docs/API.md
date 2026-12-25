@@ -202,7 +202,7 @@ True only under PHP's built-in server, for an existing file inside `$staticDir`.
 
 A fourth hook, `cacheVersion(): string` (default `''`), goes into the cache key. The key already follows the kernel's own file and Composer's `installed.php`; a hook that imports other project files returns a fingerprint of them, or production keeps the container compiled from their previous version.
 
-Overriding any other method works and is outside the contract. The kernel reads the catalogue's mount path from the container parameter `styleguide.base_url` (set by the bundle's extension, `/styleguide` until the mount becomes configurable); the parameter name is internal. `getStaticDir()` and `getProjectDir()` (the parent of the static directory) are public. The cache directory is under `sys_get_temp_dir()`; its path is not part of the contract.
+Overriding any other method works and is outside the contract. The kernel reads the catalogue's mount path from the container parameter `styleguide.base_url` (set by the bundle's extension, `/styleguide` until the mount becomes configurable); the parameter name is internal. `getStaticDir()` and `getProjectDir()` (the parent of the static directory) are public. The cache directory is under `sys_get_temp_dir()`, or under the directory that the environment variable `STYLEGUIDE_CACHE_DIR` names (since 1.43.0): an absolute path of an existing directory outside the static directory. Any other value is a `RuntimeException`, which `FrontController::run()` answers with a plain 500. The path below that directory is not part of the contract.
 
 ### Bundle key `styleguide.config_resolver` and `StyleguideConfigResolverInterface` (`@api`, since 1.31.0)
 

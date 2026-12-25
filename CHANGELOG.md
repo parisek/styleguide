@@ -8,6 +8,10 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+### Added
+
+- **The Symfony micro-kernel can keep its cache outside the temp directory** (#311). Some hosts clean `/tmp` by age or open it to a monitoring agent, and both broke the cache of `StyleguideKernel`. The environment variable `STYLEGUIDE_CACHE_DIR` names another directory: an absolute path of an existing directory outside the static directory. The kernel creates its private directory there, with the same owner and mode checks. A wrong value is a 500 with the reason in the PHP error log. Without the variable nothing changes.
+
 ### Fixed
 
 - **The debug toolbar stays out of component previews on Symfony 8.1 and later** (#315). In debug, `StyleguideKernel` removes the profiler token from a preview between Symfony's profiler listener and its toolbar listener. Symfony 8.1 moved both, so the fixed position between them was wrong and the toolbar rendered across the bottom of every preview. The position now follows the installed profiler listener. The profile stays at `/_profiler`. Production was not affected.

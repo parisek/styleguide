@@ -46,6 +46,12 @@ class StyleguideKernel extends Kernel
      */
     private const EMPTYING = 0o740;
 
+    /**
+     * The environment variable that moves the cache out of the system temp
+     * directory. Read from `$_SERVER`, `$_ENV` and `getenv()`, as `APP_ENV` is.
+     */
+    private const CACHE_DIR_VARIABLE = 'STYLEGUIDE_CACHE_DIR';
+
     private readonly string $staticDir;
 
     private ?string $cacheDir = null;
@@ -112,7 +118,8 @@ class StyleguideKernel extends Kernel
      * inside the project can end up on the public web — the compiled container
      * and, with the profiler on, stored request data. And a writable `var/`
      * is one more thing every deployment has to provision; the system temp
-     * directory already exists and is writable.
+     * directory already exists and is writable. A host that cleans or opens
+     * its temp directory names another one in `STYLEGUIDE_CACHE_DIR`.
      *
      * The key covers the static directory, the kernel class, the contents of
      * the kernel's own file, of styleguide.yaml (it decides the mount the
@@ -599,13 +606,53 @@ class StyleguideKernel extends Kernel
     }
 
     /**
-     * The shared temp directory the private one is created in.
+     * The directory the private one is created in: `STYLEGUIDE_CACHE_DIR`, or
+     * the system temp directory.
      *
      * @internal a seam for tests
      */
     protected function tempDir(): string
     {
-        return sys_get_temp_dir();
+        $configured = $_SERVER[self::CACHE_DIR_VARIABLE]
+            ?? $_ENV[self::CACHE_DIR_VARIABLE]
+            ?? getenv(self::CACHE_DIR_VARIABLE);
+
+        return \is_string($configured) && $configured !== ''
+            ? $this->configuredCacheRoot($configured)
+            : sys_get_temp_dir();
+    }
+
+    /**
+     * A wrong value stops the request. Falling back to the temp directory would
+     * bring back, without a word, the problem the variable is set to avoid.
+     */
+    private function configuredCacheRoot(string $configured): string
+    {
+        // A relative path would follow the working directory, which differs
+        // between servers. realpath() resolves it, so the check comes first.
+        $isAbsolute = preg_match('#^(?:/|\\\\\\\\|[A-Za-z]:[/\\\\])#', $configured) === 1;
+        $root = $isAbsolute ? realpath($configured) : false;
+        if ($root === false || !is_dir($root)) {
+            throw new CacheDirectoryException(sprintf(
+                'StyleguideKernel: %s must be the absolute path of a directory that exists, got "%s".',
+                self::CACHE_DIR_VARIABLE,
+                $configured,
+            ));
+        }
+
+        // The static directory is usually the document root. The cache holds
+        // the compiled container, the logs and, in debug, stored requests.
+        $static = realpath($this->staticDir);
+        if ($static !== false && str_starts_with($root . \DIRECTORY_SEPARATOR, rtrim($static, '/\\') . \DIRECTORY_SEPARATOR)) {
+            throw new CacheDirectoryException(sprintf(
+                'StyleguideKernel: %s must be outside the static directory %s, which the web server usually serves; got "%s".',
+                self::CACHE_DIR_VARIABLE,
+                $static,
+                $configured,
+            ));
+        }
+
+        return $root;
     }
 
     private function cacheKey(): string
