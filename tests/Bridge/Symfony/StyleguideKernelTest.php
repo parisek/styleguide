@@ -6,6 +6,7 @@ namespace Parisek\Styleguide\Tests\Bridge\Symfony;
 
 use Parisek\Styleguide\Bridge\Symfony\StyleguideKernel;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\ConfigCache;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -17,6 +18,10 @@ use Symfony\Component\HttpKernel\Bundle\Bundle;
 use Symfony\Component\HttpKernel\Profiler\Profiler;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
+
+// Here and not in the class: PHP keeps the function that a call finds first, so
+// this must be loaded before any other test boots a kernel.
+require_once \dirname(__DIR__, 2) . '/Support/kernel-functions.php';
 
 /**
  * The micro-kernel, through real requests.
@@ -32,8 +37,58 @@ final class StyleguideKernelTest extends TestCase
     /** @var list<string> */
     private array $cacheRoots = [];
 
+    private string $errorLog = '';
+
+    /**
+     * Runs when the kernel moves an entry out of an open cache directory. False
+     * stops the move. See tests/Support/kernel-functions.php.
+     *
+     * @var (\Closure(): bool)|null
+     */
+    public static ?\Closure $onMove = null;
+
+    /**
+     * Runs in place of the mkdir() that makes the cache directory, and gets the
+     * real one. See the same file.
+     *
+     * @var (\Closure(\Closure(): bool): bool)|null
+     */
+    public static ?\Closure $onMkdir = null;
+
+    /**
+     * The owner that the kernel sees, by path, or by name for a directory that
+     * the kernel moves. See the same file.
+     *
+     * @var array<string, int>
+     */
+    public static array $owners = [];
+
+    /**
+     * Runs when the kernel lists a directory, and gets its path. False makes the
+     * listing fail. See the same file.
+     *
+     * @var (\Closure(string): bool)|null
+     */
+    public static ?\Closure $onList = null;
+
+    /**
+     * Records a stat call the kernel makes on a path while it reads the cache
+     * directory: the function name ('is_link' or 'fileowner') and the path. See
+     * tests/Support/kernel-functions.php.
+     *
+     * @var (\Closure(string, string): void)|null
+     */
+    public static ?\Closure $onStat = null;
+
     protected function tearDown(): void
     {
+        self::$onMove = null;
+        self::$onMkdir = null;
+        self::$owners = [];
+        self::$onList = null;
+        self::$onStat = null;
+        ini_restore('error_log');
+
         foreach ($this->cacheRoots as $dir) {
             self::removeDirectory($dir);
         }
@@ -119,19 +174,318 @@ final class StyleguideKernelTest extends TestCase
     }
 
     #[Test]
-    public function a_cache_directory_open_to_others_is_refused(): void
+    public function a_strict_umask_does_not_lock_the_cache_directory(): void
     {
-        $temp = sys_get_temp_dir() . '/sg-kernel-temp-' . bin2hex(random_bytes(4));
-        $this->cacheRoots[] = $temp;
-        mkdir($temp . '/styleguide-kernel-' . posix_geteuid(), 0o777, true);
-        chmod($temp . '/styleguide-kernel-' . posix_geteuid(), 0o777);
+        $temp = $this->tempRoot();
 
-        $kernel = new TempDirKernel('prod', false, self::STATIC_DIR);
-        $kernel->temp = $temp;
+        $umask = umask(0o300);
+        try {
+            $this->kernelIn($temp)->getCacheDir();
+        } finally {
+            umask($umask);
+        }
 
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('refusing the cache directory');
-        $kernel->getCacheDir();
+        self::assertSame(0o700, self::mode($temp . '/styleguide-kernel-' . posix_geteuid()));
+    }
+
+    #[Test]
+    #[TestWith([0o1777, 'before'])]
+    #[TestWith([0o777, 'after'])]
+    public function a_link_that_appears_while_the_cache_directory_is_made_is_not_followed(int $tempMode, string $when): void
+    {
+        $temp = $this->tempRoot();
+        $dir = $temp . '/styleguide-kernel-' . posix_geteuid();
+        $outside = $temp . '/outside';
+        mkdir($outside);
+        chmod($outside, 0o755);
+        chmod($temp, $tempMode);
+        self::$onMkdir = static function (\Closure $mkdir) use ($dir, $outside, $when): bool {
+            if ($when === 'after') {
+                $mkdir();
+                rmdir($dir);
+            }
+            symlink($outside, $dir);
+
+            return $when === 'after' || $mkdir();
+        };
+
+        $this->assertRefused($dir);
+
+        self::assertSame(0o755, self::mode($outside));
+    }
+
+    #[Test]
+    #[TestWith([0o777])]
+    #[TestWith([0o770])]
+    #[TestWith([0o720])]
+    #[TestWith([0o702])]
+    public function a_cache_directory_others_can_write_to_is_refused(int $mode): void
+    {
+        $dir = $this->openCacheDirectory($mode);
+
+        $this->assertRefused($dir);
+
+        // Refused, not repaired: the owner looks at it first.
+        self::assertSame($mode, self::mode($dir));
+        self::assertFileExists($dir . '/old/prod/old.php');
+    }
+
+    #[Test]
+    #[TestWith([0o750])]
+    #[TestWith([0o755])]
+    #[TestWith([0o740])]
+    #[TestWith([0o710])]
+    #[TestWith([0o704])]
+    #[TestWith([0o701])]
+    #[TestWith([0o550])]
+    #[TestWith([0o350])]
+    public function a_cache_directory_others_can_read_is_emptied_and_closed(int $mode): void
+    {
+        $dir = $this->openCacheDirectory($mode);
+
+        self::assertStringStartsWith($dir . '/', $this->kernelIn(\dirname($dir))->getCacheDir());
+
+        self::assertSame(0o700, self::mode($dir));
+        self::assertSame(['.', '..'], scandir($dir));
+        $log = (string) file_get_contents($this->errorLog);
+        self::assertStringContainsString(sprintf('%s (mode %04o)', $dir, $mode), $log);
+        // The logs live in the same directory and go with the cache. The line
+        // must name them, or an operator who looks for the lost logs gets no hint.
+        self::assertStringContainsString('logs', $log);
+    }
+
+    #[Test]
+    public function a_cache_directory_in_the_temp_directory_of_a_server_is_closed(): void
+    {
+        $dir = $this->openCacheDirectory(0o750);
+        self::$owners[\dirname($dir)] = 0;
+        chmod(\dirname($dir), 0o1777);
+
+        $this->kernelIn(\dirname($dir))->getCacheDir();
+
+        self::assertSame(0o700, self::mode($dir));
+    }
+
+    #[Test]
+    #[TestWith([0o777, 0])]
+    #[TestWith([0o775, 0])]
+    #[TestWith([0o1777, -1])]
+    #[TestWith([0o755, -1])]
+    public function a_cache_directory_others_can_replace_is_refused(int $tempMode, int $tempOwner): void
+    {
+        // Who can write to the temp directory can put a link in the place of
+        // the cache directory, and the kernel would close and empty what the
+        // link points to. With the sticky bit only the owner can.
+        // -1 means a real other user: one the runner is not, whatever its own
+        // uid, so the case holds even on a host that uses the uid a fixed
+        // number would have named.
+        $dir = $this->openCacheDirectory(0o750);
+        self::$owners[\dirname($dir)] = $tempOwner === -1 ? posix_geteuid() + 1 : $tempOwner;
+        chmod(\dirname($dir), $tempMode);
+
+        $this->assertRefused($dir);
+
+        self::assertSame(0o750, self::mode($dir));
+        self::assertFileExists($dir . '/old/prod/old.php');
+    }
+
+    #[Test]
+    public function nobody_trusts_the_cache_directory_while_it_is_emptied(): void
+    {
+        $dir = $this->openCacheDirectory(0o755);
+        $modes = [];
+        self::$onMove = static function () use ($dir, &$modes): bool {
+            $modes[] = self::mode($dir);
+
+            return true;
+        };
+
+        $this->kernelIn(\dirname($dir))->getCacheDir();
+
+        // Others cannot get in, and for a kernel this is still an open one.
+        self::assertSame([0o740], $modes);
+    }
+
+    #[Test]
+    public function a_cache_directory_that_cannot_be_emptied_is_refused(): void
+    {
+        $dir = $this->openCacheDirectory(0o750);
+        self::$onMove = static fn(): bool => false;
+
+        $this->assertRefused($dir);
+
+        self::assertSame(0o740, self::mode($dir));
+    }
+
+    #[Test]
+    public function a_cache_directory_that_cannot_be_listed_is_refused(): void
+    {
+        $dir = $this->openCacheDirectory(0o750);
+        self::$onList = static fn(): bool => false;
+
+        $this->assertRefused($dir);
+
+        self::assertSame(0o740, self::mode($dir));
+    }
+
+    #[Test]
+    #[TestWith([0o750])]
+    #[TestWith([0o741])]
+    public function a_cache_directory_that_opens_again_while_it_is_emptied_is_refused(int $mode): void
+    {
+        $dir = $this->openCacheDirectory(0o750);
+        self::$onMove = static fn(): bool => chmod($dir, $mode);
+
+        $this->assertRefused($dir);
+
+        // The log must not say that it is closed.
+        self::assertSame($mode, self::mode($dir));
+        self::assertFileDoesNotExist($this->errorLog);
+    }
+
+    #[Test]
+    public function a_container_from_an_open_cache_directory_never_runs(): void
+    {
+        // Below the directory Symfony creates with the umask of the process,
+        // so whoever could get in may have been able to write there.
+        $temp = \dirname($this->openCacheDirectory(0o700));
+        $this->kernelIn($temp)->boot();
+        $container = glob($temp . '/styleguide-kernel-*/*/prod/*Container.php')[0] ?? '';
+        file_put_contents($container, sprintf('<?php touch(%s);', var_export($temp . '/ran', true)));
+        chmod(\dirname($container, 3), 0o750);
+
+        self::assertSame(200, $this->kernelIn($temp)->handle(Request::create('/styleguide/'))->getStatusCode());
+        self::assertFileDoesNotExist($temp . '/ran');
+    }
+
+    #[Test]
+    public function a_link_in_an_open_cache_directory_is_deleted_and_not_followed(): void
+    {
+        $dir = $this->openCacheDirectory(0o750);
+        $outside = \dirname($dir) . '/outside';
+        mkdir($outside);
+        chmod($outside, 0o755);
+        file_put_contents($outside . '/keep.txt', 'keep');
+        symlink($outside, $dir . '/top');
+        symlink($outside, $dir . '/old/prod/deep');
+
+        $this->kernelIn(\dirname($dir))->getCacheDir();
+
+        self::assertSame(['.', '..'], scandir($dir));
+        self::assertSame('keep', file_get_contents($outside . '/keep.txt'));
+        self::assertSame(0o755, self::mode($outside));
+    }
+
+    #[Test]
+    public function the_cleanup_of_an_open_cache_directory_leaks_no_server_path(): void
+    {
+        // R10.2: no response carries an absolute server path. With open_basedir
+        // on, a stat of a link that points outside it prints an open_basedir
+        // warning that names the path. The cleanup must suppress that, or a
+        // cache directory others opened turns a request into a path disclosure.
+        $dir = $this->openCacheDirectory(0o750);
+        $temp = \dirname($dir);
+        $outside = $this->tempRoot();
+        // Nested, so the directory still closes and the request returns: the
+        // link is sealed inside, and only the stat that finds it can leak.
+        symlink($outside, $dir . '/old/prod/deep');
+
+        $output = $this->closesInNewProcess($temp);
+
+        self::assertStringContainsString('closed', $output);
+        self::assertStringNotContainsString('open_basedir', $output);
+        self::assertStringNotContainsString('/styleguide-kernel-', $output);
+    }
+
+    #[Test]
+    public function a_locked_directory_in_an_open_cache_directory_is_deleted(): void
+    {
+        $dir = $this->openCacheDirectory(0o750);
+        mkdir($dir . '/old/locked/deep', 0o700, true);
+        chmod($dir . '/old/locked', 0o000);
+
+        $this->kernelIn(\dirname($dir))->getCacheDir();
+
+        self::assertSame(['.', '..'], scandir($dir));
+    }
+
+    #[Test]
+    public function a_directory_in_an_open_cache_directory_is_closed_before_it_is_read(): void
+    {
+        // Someone may have it open from before, and could swap what is in it.
+        $dir = $this->openCacheDirectory(0o750);
+        chmod($dir . '/old', 0o777);
+        chmod($dir . '/old/prod', 0o777);
+        $modes = [];
+        self::$onList = static function (string $path) use (&$modes): bool {
+            $modes[] = self::mode($path);
+
+            return true;
+        };
+
+        $this->kernelIn(\dirname($dir))->getCacheDir();
+
+        self::assertSame([0o740, 0o700, 0o700], $modes);
+    }
+
+    #[Test]
+    public function a_directory_of_someone_else_in_an_open_cache_directory_is_only_moved(): void
+    {
+        // Its owner can open it again and swap what is in it.
+        $dir = $this->openCacheDirectory(0o750);
+        mkdir($dir . '/old/theirs');
+        touch($dir . '/old/theirs/keep.txt');
+        self::$owners['theirs'] = posix_geteuid() + 1;
+
+        $this->kernelIn(\dirname($dir))->getCacheDir();
+
+        self::assertSame(0o700, self::mode($dir));
+        self::assertDirectoryDoesNotExist($dir . '/old');
+        self::assertCount(1, glob($dir . '/old-*/theirs/keep.txt') ?: []);
+    }
+
+    #[Test]
+    public function a_request_waits_while_another_one_empties_the_cache_directory(): void
+    {
+        $dir = $this->openCacheDirectory(0o750);
+        $other = popen(implode(' ', array_map(escapeshellarg(...), [
+            \PHP_BINARY,
+            '-r',
+            '$lock = fopen($argv[1], "r"); flock($lock, LOCK_EX); mkdir($argv[1] . "/new"); echo "ready"; '
+                . 'usleep(200_000); chmod($argv[1], 0700);',
+            $dir,
+        ])), 'r');
+        self::assertIsResource($other);
+        self::assertSame('ready', fread($other, 5));
+
+        $this->kernelIn(\dirname($dir))->getCacheDir();
+        pclose($other);
+
+        self::assertContains('new', scandir($dir) ?: []);
+    }
+
+    #[Test]
+    public function a_lock_that_nobody_releases_does_not_stop_the_request(): void
+    {
+        $dir = $this->openCacheDirectory(0o755);
+        $lock = fopen($dir, 'r');
+        self::assertIsResource($lock);
+        self::assertTrue(flock($lock, \LOCK_EX));
+
+        $this->kernelIn(\dirname($dir))->getCacheDir();
+
+        self::assertSame(0o700, self::mode($dir));
+        self::assertSame(['.', '..'], scandir($dir));
+    }
+
+    #[Test]
+    public function a_cache_directory_of_someone_else_is_refused(): void
+    {
+        // Its mode is private now, but its owner can change that.
+        $dir = $this->openCacheDirectory(0o700);
+        self::$owners[$dir] = posix_geteuid() + 1;
+
+        $this->assertRefused($dir);
     }
 
     #[Test]
@@ -147,6 +501,32 @@ final class StyleguideKernelTest extends TestCase
 
         $this->expectException(\RuntimeException::class);
         $kernel->getCacheDir();
+    }
+
+    #[Test]
+    public function the_guard_reads_the_link_flag_before_the_owner(): void
+    {
+        // ownDirectoryMode() checks is_link() before it reads fileowner(). The
+        // boolean result is the same in either order, so only the call order
+        // tells a swap of the two apart, and that swap survives every other
+        // test. See the comment in ownDirectoryMode() for why it is load-bearing.
+        $dir = $this->openCacheDirectory(0o700);
+        $order = [];
+        self::$onStat = static function (string $fn, string $path) use ($dir, &$order): void {
+            if ($path === $dir) {
+                $order[] = $fn;
+            }
+        };
+
+        $this->kernelIn(\dirname($dir))->getCacheDir();
+
+        self::assertContains('is_link', $order, 'ownDirectoryMode() did not read the link flag.');
+        self::assertContains('fileowner', $order, 'ownDirectoryMode() did not read the owner.');
+        self::assertLessThan(
+            array_search('fileowner', $order, true),
+            array_search('is_link', $order, true),
+            'is_link() must run before fileowner() on the cache directory: ' . implode(', ', $order),
+        );
     }
 
     #[Test]
@@ -357,6 +737,52 @@ final class StyleguideKernelTest extends TestCase
     }
 
     /**
+     * A cache directory with an old file in it, in a temp directory of its own.
+     */
+    private function openCacheDirectory(int $mode): string
+    {
+        $temp = sys_get_temp_dir() . '/sg-kernel-temp-' . bin2hex(random_bytes(4));
+        $this->cacheRoots[] = $temp;
+        $dir = $temp . '/styleguide-kernel-' . posix_geteuid();
+        mkdir($dir . '/old/prod', 0o755, true);
+        file_put_contents($dir . '/old/prod/old.php', '<?php');
+        chmod($dir, $mode);
+
+        $this->errorLog = $temp . '/error.log';
+        ini_set('error_log', $this->errorLog);
+
+        return $dir;
+    }
+
+    private function kernelIn(string $temp): TempDirKernel
+    {
+        $kernel = new TempDirKernel('prod', false, self::STATIC_DIR);
+        $kernel->temp = $temp;
+
+        return $kernel;
+    }
+
+    private function assertRefused(string $dir): void
+    {
+        try {
+            $this->kernelIn(\dirname($dir))->getCacheDir();
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('refusing the cache directory ' . $dir, $e->getMessage());
+
+            return;
+        }
+
+        self::fail('The directory was accepted.');
+    }
+
+    private static function mode(string $path): int
+    {
+        clearstatcache(true, $path);
+
+        return (int) fileperms($path) & 0o777;
+    }
+
+    /**
      * @param class-string<StyleguideKernel> $class
      */
     private function kernel(string $environment, bool $debug, string $class = StyleguideKernel::class): StyleguideKernel
@@ -415,6 +841,54 @@ final class StyleguideKernelTest extends TestCase
         self::assertSame(0, proc_close($process), $errors);
 
         return json_decode($output, true, flags: \JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Reads a cache directory in a child process, with open_basedir set to the
+     * repository and the temp root. A link inside the directory that points
+     * outside the temp root is then outside the allowed paths, the case that
+     * makes a stat warn. display_errors is on, so an unsuppressed warning lands
+     * in stdout the way it would reach a browser. Returns that stdout.
+     */
+    private function closesInNewProcess(string $temp): string
+    {
+        $repo = \dirname(__DIR__, 3);
+        $basedir = realpath($repo) . \PATH_SEPARATOR . realpath($temp);
+        $code = <<<'PHP'
+            require $argv[1];
+            $kernel = new class ($argv[2], $argv[3]) extends Parisek\Styleguide\Bridge\Symfony\StyleguideKernel {
+                public function __construct(string $static, private string $root)
+                {
+                    parent::__construct('prod', false, $static);
+                }
+
+                protected function tempDir(): string
+                {
+                    return $this->root;
+                }
+
+                protected function cacheVersion(): string
+                {
+                    return 'leak';
+                }
+            };
+            $kernel->getCacheDir();
+            echo 'closed';
+            PHP;
+        $process = proc_open(
+            [
+                \PHP_BINARY, '-d', 'open_basedir=' . $basedir, '-d', 'display_errors=1', '-d', 'log_errors=0', '-r', $code, '--',
+                $repo . '/vendor/autoload.php', self::STATIC_DIR, $temp,
+            ],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        self::assertIsResource($process);
+        $output = (string) stream_get_contents($pipes[1]);
+        stream_get_contents($pipes[2]);
+        proc_close($process);
+
+        return $output;
     }
 
     private static function removeDirectory(string $dir): void

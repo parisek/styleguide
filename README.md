@@ -474,6 +474,19 @@ FrontController::run(__DIR__, ProjectKernel::class);
 
 The cache lives in a directory private to the PHP user under the system temp directory, not in the project: the static directory is usually the document root. Nothing needs to be writable in the project. The cache key follows the front controller's contents and the Composer install, so a deploy of either rebuilds the container. A subclass that imports other files returns a fingerprint of them from `cacheVersion()`.
 
+Only the PHP user may open that directory. When something on the host lets others read it, such as a monitoring agent that adds an ACL entry, the kernel throws the content away, closes the directory and writes a line to the PHP error log. When that line comes back, keep the agent out of the directory.
+
+The repair closes the directory by its mode. On Linux that also neutralizes a POSIX ACL, because the ACL mask follows the group bits. On macOS an extended ACL is separate from the mode: the repair does not remove it, so a directory an ACL opened can stay readable there. Production on Linux closes; a macOS development host does not.
+
+All projects of that user keep their cache and their logs (`%kernel.logs_dir%`) there. So each of them builds a new cache, and a request that runs at that moment can fail once. Update all of them: when this happens while a project on 1.42.0 or older builds its cache, that project can stay on a 500 until someone deletes the directory.
+
+The kernel refuses a directory that others can write to, that belongs to someone else or that is a link. Every request is then a 500. The error that stops the request names the directory, and PHP writes it to the error log when error logging is on, the production default. Find out who changed it, then delete it.
+
+The same happens with an open directory that the kernel cannot repair:
+
+- Others could put something else in its place. That is so when the temp directory belongs to neither root nor the PHP user, or when others can write to it and it has no sticky bit. `/tmp` normally belongs to root and has that bit. The kernel checks the temp directory itself, not the path above it: a directory higher up that others can write to without the sticky bit is outside this check.
+- It is part of a container image, so the kernel cannot move its content away. Delete it at the end of the image build.
+
 ### Apache / Nginx rewrite
 
 The package handles routing in PHP, but the entry script needs to receive `/styleguide/*` requests. Apache:
