@@ -7,6 +7,7 @@ namespace Parisek\Styleguide\Tests\Bridge\Symfony;
 use Parisek\Styleguide\Bridge\Symfony\StyleguideBundle;
 use Parisek\Styleguide\Bridge\Symfony\StyleguideConfigResolverInterface;
 use Parisek\Styleguide\Bridge\Symfony\StyleguideFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
@@ -61,19 +62,19 @@ final class ConfigResolverTest extends TestCase
     /**
      * @param array<string, mixed> $styleguide the `styleguide:` bundle configuration
      */
-    private function kernel(array $styleguide): Kernel
+    private function kernel(array $styleguide, bool $debug = true): Kernel
     {
-        $dir = sys_get_temp_dir() . '/sg-resolver-' . md5(serialize($styleguide));
+        $dir = sys_get_temp_dir() . '/sg-resolver-' . md5(serialize([$styleguide, $debug]));
         $this->dirs[] = $dir;
         self::removeDirectory($dir);
 
-        return new class ($styleguide, $dir) extends Kernel {
+        return new class ($styleguide, $dir, $debug) extends Kernel {
             use MicroKernelTrait;
 
             /** @param array<string, mixed> $styleguide */
-            public function __construct(private readonly array $styleguide, private readonly string $dir)
+            public function __construct(private readonly array $styleguide, private readonly string $dir, bool $debug)
             {
-                parent::__construct('test', true);
+                parent::__construct('test', $debug);
             }
 
             public function registerBundles(): iterable
@@ -161,21 +162,57 @@ final class ConfigResolverTest extends TestCase
         self::assertNotSame(200, $foreign->getStatusCode(), 'a component of another host is not served');
     }
 
+    /**
+     * Without debug: the debug page of Symfony shows a stack trace with paths
+     * and source lines for every exception, and is not the package's to change.
+     * With debug this test would depend on the version. Symfony 7 answers the
+     * command line with a short text, Symfony 6.4 with the full page.
+     */
     #[Test]
-    public function an_unknown_host_is_a_404_without_the_host_or_a_path_in_the_body(): void
+    #[DataProvider('unknownHosts')]
+    public function an_unknown_host_is_a_404_without_the_host_or_a_path_in_the_body(string $host): void
+    {
+        $kernel = $this->kernel(['config_resolver' => 'test.resolver'], debug: false);
+        $response = $kernel->handle($this->requestFrom($host), catch: true);
+
+        self::assertSame(404, $response->getStatusCode());
+        self::assertStringNotContainsString($host, (string) $response->getContent());
+        self::assertStringNotContainsString(self::FIXTURES, (string) $response->getContent());
+    }
+
+    /**
+     * The message is the part the package writes. The debug page and the log
+     * show it.
+     */
+    #[Test]
+    #[DataProvider('unknownHosts')]
+    public function the_exception_for_an_unknown_host_has_a_fixed_message(string $host): void
     {
         $kernel = $this->kernel(['config_resolver' => 'test.resolver']);
 
-        // Valid host names that the allowlist does not know.
-        foreach (['unknown.ux.test', 'a.ux.test.evil', 'alpha.ux.test.evil', 'ux.test'] as $host) {
-            $request = Request::create('/styleguide/api/components');
-            $request->headers->set('Host', $host);
-            $response = $kernel->handle($request, catch: true);
+        $this->expectException(NotFoundHttpException::class);
+        $this->expectExceptionMessageMatches('/^No catalogue answers this request\.$/');
+        $kernel->handle($this->requestFrom($host), catch: false);
+    }
 
-            self::assertSame(404, $response->getStatusCode(), $host);
-            self::assertStringNotContainsString($host, (string) $response->getContent(), $host);
-            self::assertStringNotContainsString(self::FIXTURES, (string) $response->getContent(), $host);
+    /**
+     * Valid host names that the allowlist does not know.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function unknownHosts(): iterable
+    {
+        foreach (['unknown.ux.test', 'a.ux.test.evil', 'alpha.ux.test.evil', 'ux.test'] as $host) {
+            yield $host => [$host];
         }
+    }
+
+    private function requestFrom(string $host): Request
+    {
+        $request = Request::create('/styleguide/api/components');
+        $request->headers->set('Host', $host);
+
+        return $request;
     }
 
     #[Test]
