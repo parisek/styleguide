@@ -7,8 +7,11 @@ namespace Parisek\Styleguide\Tests\Bridge\Symfony;
 use Parisek\Styleguide\Bridge\Symfony\FrontController;
 use Parisek\Styleguide\Bridge\Symfony\StyleguideKernel;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Filesystem\Filesystem;
 
 final class FrontControllerTest extends TestCase
 {
@@ -163,46 +166,78 @@ final class FrontControllerTest extends TestCase
         self::assertStringContainsString(sys_get_temp_dir(), $logged);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function unusableCacheDirectories(): iterable
+    {
+        yield 'refused' => ['link', 'refusing the cache directory'];
+        yield 'not writable' => ['blocked directory', 'cannot write to the cache directory'];
+        yield 'the container cannot be written' => ['blocked container', 'cannot write the container to'];
+    }
+
+    /**
+     * In its own process: the status can be read only before output is sent.
+     *
+     * Every obstacle stops root too, which ignores a mode such as 0500: a link,
+     * a file where a directory must be, a directory where a file must be.
+     *
+     * Symfony turns its own warnings off while it tries the cache. PHPUnit's
+     * error handler would count them.
+     */
     #[Test]
-    public function a_refused_cache_directory_gets_a_plain_answer_without_the_path(): void
+    #[WithoutErrorHandler]
+    #[RunInSeparateProcess]
+    #[DataProvider('unusableCacheDirectories')]
+    public function an_unusable_cache_directory_gets_a_plain_answer_without_the_path(string $obstacle, string $reason): void
     {
         $temp = sys_get_temp_dir() . '/sg-refused-' . bin2hex(random_bytes(4));
         mkdir($temp, 0o700);
-        $uid = fileowner($temp);
-        // A link is refused whatever it points to, also as root.
-        mkdir($temp . '/target', 0o700);
-        symlink($temp . '/target', $temp . '/styleguide-kernel-' . $uid);
-        RefusedCacheKernel::$temp = $temp;
+        $private = $temp . '/styleguide-kernel-' . fileowner($temp);
+        UnusableCacheKernel::$temp = $temp;
+        if ($obstacle === 'link') {
+            mkdir($temp . '/target', 0o700);
+            symlink($temp . '/target', $private);
+        } else {
+            $cache = (new UnusableCacheKernel('prod', false, self::STATIC_DIR))->getCacheDir();
+            $obstacle === 'blocked directory'
+                ? touch(\dirname($cache))
+                : mkdir($cache . '/UnusableCacheContainer.php/in-the-way', 0o700, true);
+        }
 
         $logFile = $temp . '/log';
         $log = ini_set('error_log', $logFile);
         ob_start();
         try {
-            FrontController::run(self::STATIC_DIR, RefusedCacheKernel::class);
+            FrontController::run(self::STATIC_DIR, UnusableCacheKernel::class);
         } finally {
             $body = (string) ob_get_clean();
             ini_set('error_log', (string) $log);
             $logged = (string) @file_get_contents($logFile);
-            @unlink($logFile);
-            unlink($temp . '/styleguide-kernel-' . $uid);
-            rmdir($temp . '/target');
-            rmdir($temp);
+            (new Filesystem())->remove($temp);
         }
 
+        self::assertSame(500, http_response_code());
         self::assertSame(
             'The styleguide cannot use its cache directory. The server log names the directory and the reason.',
             $body,
         );
-        self::assertStringContainsString($temp . '/styleguide-kernel-' . $uid, $logged);
+        self::assertStringContainsString($reason, $logged);
+        self::assertStringContainsString($private, $logged);
     }
 }
 
-final class RefusedCacheKernel extends StyleguideKernel
+final class UnusableCacheKernel extends StyleguideKernel
 {
     public static string $temp = '';
 
     protected function tempDir(): string
     {
         return self::$temp;
+    }
+
+    protected function getContainerClass(): string
+    {
+        return 'UnusableCacheContainer';
     }
 }

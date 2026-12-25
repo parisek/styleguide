@@ -11,7 +11,7 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 ### Fixed
 
 - **The debug toolbar stays out of component previews on Symfony 8.1 and later** (#315). In debug, `StyleguideKernel` removes the profiler token from a preview between Symfony's profiler listener and its toolbar listener. Symfony 8.1 moved both, so the fixed position between them was wrong and the toolbar rendered across the bottom of every preview. The position now follows the installed profiler listener. The profile stays at `/_profiler`. Production was not affected.
-- **A refused cache directory answers with a message, not an empty 500** (#311, #317). When `StyleguideKernel` could not use its cache directory, the visitor got an empty page. With `display_errors` on, the page named the directory and the user id. `FrontController::run()` now answers with status 500 and a short plain text, and writes the directory and the reason to the PHP error log. A host that handles the kernel itself still gets a `RuntimeException`.
+- **An unusable cache directory answers with a message, not an empty 500** (#311, #317). When `StyleguideKernel` refused its cache directory or could not write to it, the visitor got an empty page. With `display_errors` on, the page named the directory and the user id. `FrontController::run()` now answers with status 500 and a short plain text, and writes the directory and the reason to the PHP error log. A host that handles the kernel itself still gets a `RuntimeException`.
 
 ## [1.42.1] - 2026-12-25
 

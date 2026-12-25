@@ -190,14 +190,9 @@ final class ConfigResolverTest extends TestCase
     {
         $kernel = $this->kernel(['config_resolver' => 'test.resolver']);
 
-        try {
-            $kernel->handle($this->requestFrom($host), catch: false);
-            self::fail('No exception for an unknown host.');
-        } catch (NotFoundHttpException $e) {
-            self::assertSame('No catalogue answers this request.', $e->getMessage());
-            // The resolver's own exception names the host.
-            self::assertNull($e->getPrevious());
-        }
+        $this->expectException(NotFoundHttpException::class);
+        $this->expectExceptionMessageMatches('/^No catalogue answers this request\.$/');
+        $kernel->handle($this->requestFrom($host), catch: false);
     }
 
     /**

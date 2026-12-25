@@ -171,7 +171,7 @@ Serves the catalogue from a project's front controller through `StyleguideKernel
 
 #### `run(string $staticDir, string $kernelClass = StyleguideKernel::class): void`
 
-Resolves the environment, boots the kernel, handles the current request, sends the response and terminates the kernel. `$staticDir` holds `styleguide.yaml`; the project directory is its parent. `$kernelClass` must extend `StyleguideKernel`, else `InvalidArgumentException`. Without `symfony/framework-bundle`, or without `styleguide.yaml` in `$staticDir`, it answers a plain-text 500 that names the fix without disclosing server paths, and logs the details.
+Resolves the environment, boots the kernel, handles the current request, sends the response and terminates the kernel. `$staticDir` holds `styleguide.yaml`; the project directory is its parent. `$kernelClass` must extend `StyleguideKernel`, else `InvalidArgumentException`. Without `symfony/framework-bundle`, or without `styleguide.yaml` in `$staticDir`, it answers a plain-text 500 that names the fix without disclosing server paths, and logs the details. It does the same when `StyleguideKernel` cannot use its cache directory (since 1.43.0): the kernel refuses it, or cannot write to it. Any other exception of the kernel boot is not caught.
 
 Environment, read from `$_SERVER`, then `$_ENV`, then `getenv()`:
 

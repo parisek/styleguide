@@ -15,6 +15,7 @@ use Symfony\Bundle\WebProfilerBundle\WebProfilerBundle;
 use Symfony\Component\Config\ConfigCache;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 use Symfony\Component\HttpKernel\Kernel;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
@@ -242,6 +243,22 @@ class StyleguideKernel extends Kernel
     }
 
     /**
+     * Symfony checks the same, and throws a plain RuntimeException that nothing
+     * can tell from an error in the project's own configuration.
+     *
+     * @internal
+     */
+    protected function buildContainer(): ContainerBuilder
+    {
+        $dir = $this->getCacheDir();
+        if ((!is_dir($dir) && !@mkdir($dir, 0o777, true) && !is_dir($dir)) || !is_writable($dir)) {
+            throw new CacheDirectoryException(sprintf('StyleguideKernel: cannot write to the cache directory %s.', $dir));
+        }
+
+        return parent::buildContainer();
+    }
+
+    /**
      * Makes a container that lost a file count as no container.
      *
      * Many hosts clean the temp directory by age, file by file: what a request
@@ -266,6 +283,19 @@ class StyleguideKernel extends Kernel
      * @internal
      */
     protected function dumpContainer(ConfigCache $cache, ContainerBuilder $container, string $class, string $baseClass): void
+    {
+        try {
+            $this->dumpGuardedContainer($cache, $container, $class, $baseClass);
+        } catch (IOException $e) {
+            // A full disk, for example.
+            throw new CacheDirectoryException(
+                sprintf('StyleguideKernel: cannot write the container to %s: %s', \dirname($cache->getPath()), $e->getMessage()),
+                previous: $e,
+            );
+        }
+    }
+
+    private function dumpGuardedContainer(ConfigCache $cache, ContainerBuilder $container, string $class, string $baseClass): void
     {
         parent::dumpContainer($cache, $container, $class, $baseClass);
 
