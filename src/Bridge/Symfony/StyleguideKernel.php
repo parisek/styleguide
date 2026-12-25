@@ -212,7 +212,7 @@ class StyleguideKernel extends Kernel
                 ->args(['%' . StyleguideExtension::BASE_URL_PARAMETER . '%'])
                 ->tag('kernel.event_listener', [
                     'event' => 'kernel.response',
-                    'priority' => ToolbarOutOfPreviewsListener::PRIORITY,
+                    'priority' => ToolbarOutOfPreviewsListener::priority(),
                 ]);
         }
 
