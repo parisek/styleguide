@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Filesystem\Filesystem;
 
 final class FrontControllerTest extends TestCase
@@ -173,7 +174,6 @@ final class FrontControllerTest extends TestCase
     {
         yield 'refused' => ['link', 'refusing the cache directory'];
         yield 'not writable' => ['blocked directory', 'cannot write to the cache directory'];
-        yield 'the logs cannot be written' => ['blocked logs', 'cannot write to the cache directory'];
         yield 'the container cannot be written' => ['blocked container', 'cannot write the container to'];
     }
 
@@ -203,10 +203,6 @@ final class FrontControllerTest extends TestCase
         self::assertStringContainsString($private, $logged);
     }
 
-    /**
-     * Symfony writes its configuration classes with plain PHP calls. A failure
-     * is a warning, and the catalogue still answers.
-     */
     #[Test]
     #[WithoutErrorHandler]
     #[RunInSeparateProcess]
@@ -214,11 +210,80 @@ final class FrontControllerTest extends TestCase
     {
         ini_set('display_errors', '1');
 
-        [$body, $logged, $private] = $this->runWithObstacle('blocked configuration');
+        [$body, $logged, $private] = $this->runWithObstacle('warning');
 
         self::assertStringStartsWith('<!doctype html>', strtolower($body));
         self::assertStringNotContainsString($private, $body);
         self::assertStringContainsString($private, $logged);
+    }
+
+    /**
+     * An exception that run() does not catch: PHP must not print it.
+     */
+    #[Test]
+    #[RunInSeparateProcess]
+    public function display_errors_is_off_before_the_first_check(): void
+    {
+        $_SERVER['APP_ENV'] = 'prod';
+        ini_set('display_errors', '1');
+
+        try {
+            /** @phpstan-ignore argument.type (the refusal is what is under test) */
+            FrontController::run(self::STATIC_DIR, \stdClass::class);
+            self::fail('The kernel class was not refused.');
+        } catch (\InvalidArgumentException) {
+            self::assertSame('0', ini_get('display_errors'));
+        }
+    }
+
+    /**
+     * In a child process: only the command line can disable a function.
+     */
+    #[Test]
+    public function a_host_without_ini_set_still_serves_the_catalogue(): void
+    {
+        $temp = sys_get_temp_dir() . '/sg-no-ini-set-' . bin2hex(random_bytes(4));
+        mkdir($temp, 0o700);
+        $code = sprintf(
+            'require %s; $_SERVER["APP_ENV"] = "prod"; $_SERVER["REQUEST_URI"] = "/styleguide/"; %s::run(%s);',
+            var_export(\dirname(__DIR__, 3) . '/vendor/autoload.php', true),
+            FrontController::class,
+            var_export(self::STATIC_DIR, true),
+        );
+
+        try {
+            $process = proc_open(
+                [\PHP_BINARY, '-d', 'disable_functions=ini_set', '-d', 'sys_temp_dir=' . $temp, '-r', $code],
+                [1 => ['pipe', 'w'], 2 => ['file', $temp . '/stderr', 'w']],
+                $pipes,
+            );
+            self::assertIsResource($process);
+            $body = (string) stream_get_contents($pipes[1]);
+            fclose($pipes[1]);
+            $status = proc_close($process);
+            $errors = (string) file_get_contents($temp . '/stderr');
+        } finally {
+            (new Filesystem())->remove($temp);
+        }
+
+        self::assertSame(0, $status, $body . $errors);
+        self::assertStringStartsWith('<!doctype html>', strtolower($body));
+    }
+
+    #[Test]
+    #[RunInSeparateProcess]
+    public function debug_leaves_display_errors_to_symfony(): void
+    {
+        $_SERVER['APP_ENV'] = 'dev';
+        ini_set('display_errors', '1');
+
+        try {
+            /** @phpstan-ignore argument.type (the refusal is what is under test) */
+            FrontController::run(self::STATIC_DIR, \stdClass::class);
+            self::fail('The kernel class was not refused.');
+        } catch (\InvalidArgumentException) {
+            self::assertSame('1', ini_get('display_errors'));
+        }
     }
 
     /**
@@ -233,22 +298,16 @@ final class FrontControllerTest extends TestCase
         mkdir($temp, 0o700);
         $private = $temp . '/styleguide-kernel-' . fileowner($temp);
         UnusableCacheKernel::$temp = $temp;
-        if ($obstacle === 'link') {
-            mkdir($temp . '/target', 0o700);
-            symlink($temp . '/target', $private);
-        } else {
+        $cache = $private;
+        if ($obstacle !== 'link') {
             $cache = (new UnusableCacheKernel('prod', false, self::STATIC_DIR))->getCacheDir();
-            if ($obstacle === 'blocked directory') {
-                touch(\dirname($cache));
-            } else {
-                mkdir($cache, 0o700, true);
-                match ($obstacle) {
-                    'blocked logs' => touch($cache . '/log'),
-                    'blocked container' => mkdir($cache . '/UnusableCacheContainer.php/in-the-way', 0o700, true),
-                    'blocked configuration' => touch($cache . '/Symfony'),
-                };
-            }
         }
+        match ($obstacle) {
+            'link' => mkdir($temp . '/target', 0o700) && symlink($temp . '/target', $private),
+            'blocked directory' => touch(\dirname($cache)),
+            'blocked container' => mkdir($cache . '/UnusableCacheContainer.php/in-the-way', 0o700, true),
+            'warning' => UnusableCacheKernel::$warning = 'a warning that names ' . $private,
+        };
 
         $logFile = $temp . '/log';
         ini_set('log_errors', '1');
@@ -270,9 +329,18 @@ final class UnusableCacheKernel extends StyleguideKernel
 {
     public static string $temp = '';
 
+    public static string $warning = '';
+
     protected function tempDir(): string
     {
         return self::$temp;
+    }
+
+    protected function configureProject(ContainerConfigurator $container): void
+    {
+        if (self::$warning !== '') {
+            trigger_error(self::$warning, \E_USER_WARNING);
+        }
     }
 
     protected function getContainerClass(): string

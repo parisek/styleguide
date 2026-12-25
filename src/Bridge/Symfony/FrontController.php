@@ -44,6 +44,16 @@ final class FrontController
      */
     public static function run(string $staticDir, string $kernelClass = StyleguideKernel::class): void
     {
+        [$environment, $debug] = self::resolveEnvironment($_SERVER, $_ENV, static fn(string $name): string|false => getenv($name));
+
+        if (!$debug && \function_exists('ini_set')) {
+            // First, before anything can fail. A PHP warning or an uncaught
+            // exception names absolute paths, and display_errors prints it into
+            // the page. Both still go to the log. Some hosts disable ini_set();
+            // PHP then throws on the call, and the catalogue must keep working.
+            ini_set('display_errors', '0');
+        }
+
         if (!class_exists(FrameworkBundle::class)) {
             // A clear answer instead of a class-not-found fatal. The library
             // path needs no Symfony, so the package cannot require it.
@@ -79,14 +89,8 @@ final class FrontController
             ));
         }
 
-        [$environment, $debug] = self::resolveEnvironment($_SERVER, $_ENV, static fn(string $name): string|false => getenv($name));
-
         if ($debug) {
             Debug::enable();
-        } else {
-            // A PHP warning or an uncaught exception names absolute paths, and
-            // display_errors prints it into the page. Both still go to the log.
-            ini_set('display_errors', '0');
         }
 
         $kernel = new $kernelClass($environment, $debug, $staticDir);
