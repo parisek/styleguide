@@ -173,6 +173,7 @@ final class FrontControllerTest extends TestCase
     {
         yield 'refused' => ['link', 'refusing the cache directory'];
         yield 'not writable' => ['blocked directory', 'cannot write to the cache directory'];
+        yield 'the logs cannot be written' => ['blocked logs', 'cannot write to the cache directory'];
         yield 'the container cannot be written' => ['blocked container', 'cannot write the container to'];
     }
 
@@ -191,6 +192,43 @@ final class FrontControllerTest extends TestCase
     #[DataProvider('unusableCacheDirectories')]
     public function an_unusable_cache_directory_gets_a_plain_answer_without_the_path(string $obstacle, string $reason): void
     {
+        [$body, $logged, $private] = $this->runWithObstacle($obstacle);
+
+        self::assertSame(500, http_response_code());
+        self::assertSame(
+            'The styleguide cannot use its cache directory. The server log names the directory and the reason.',
+            $body,
+        );
+        self::assertStringContainsString($reason, $logged);
+        self::assertStringContainsString($private, $logged);
+    }
+
+    /**
+     * Symfony writes its configuration classes with plain PHP calls. A failure
+     * is a warning, and the catalogue still answers.
+     */
+    #[Test]
+    #[WithoutErrorHandler]
+    #[RunInSeparateProcess]
+    public function a_warning_reaches_the_log_and_not_the_page(): void
+    {
+        ini_set('display_errors', '1');
+
+        [$body, $logged, $private] = $this->runWithObstacle('blocked configuration');
+
+        self::assertStringStartsWith('<!doctype html>', strtolower($body));
+        self::assertStringNotContainsString($private, $body);
+        self::assertStringContainsString($private, $logged);
+    }
+
+    /**
+     * @return array{string, string, string} the body, the log and the private cache directory
+     */
+    private function runWithObstacle(string $obstacle): array
+    {
+        $_SERVER['APP_ENV'] = 'prod';
+        $_SERVER['REQUEST_URI'] = '/styleguide/';
+
         $temp = sys_get_temp_dir() . '/sg-refused-' . bin2hex(random_bytes(4));
         mkdir($temp, 0o700);
         $private = $temp . '/styleguide-kernel-' . fileowner($temp);
@@ -200,30 +238,31 @@ final class FrontControllerTest extends TestCase
             symlink($temp . '/target', $private);
         } else {
             $cache = (new UnusableCacheKernel('prod', false, self::STATIC_DIR))->getCacheDir();
-            $obstacle === 'blocked directory'
-                ? touch(\dirname($cache))
-                : mkdir($cache . '/UnusableCacheContainer.php/in-the-way', 0o700, true);
+            if ($obstacle === 'blocked directory') {
+                touch(\dirname($cache));
+            } else {
+                mkdir($cache, 0o700, true);
+                match ($obstacle) {
+                    'blocked logs' => touch($cache . '/log'),
+                    'blocked container' => mkdir($cache . '/UnusableCacheContainer.php/in-the-way', 0o700, true),
+                    'blocked configuration' => touch($cache . '/Symfony'),
+                };
+            }
         }
 
         $logFile = $temp . '/log';
-        $log = ini_set('error_log', $logFile);
+        ini_set('log_errors', '1');
+        ini_set('error_log', $logFile);
         ob_start();
         try {
             FrontController::run(self::STATIC_DIR, UnusableCacheKernel::class);
         } finally {
             $body = (string) ob_get_clean();
-            ini_set('error_log', (string) $log);
             $logged = (string) @file_get_contents($logFile);
             (new Filesystem())->remove($temp);
         }
 
-        self::assertSame(500, http_response_code());
-        self::assertSame(
-            'The styleguide cannot use its cache directory. The server log names the directory and the reason.',
-            $body,
-        );
-        self::assertStringContainsString($reason, $logged);
-        self::assertStringContainsString($private, $logged);
+        return [$body, $logged, $private];
     }
 }
 

@@ -250,9 +250,16 @@ class StyleguideKernel extends Kernel
      */
     protected function buildContainer(): ContainerBuilder
     {
-        $dir = $this->getCacheDir();
-        if ((!is_dir($dir) && !@mkdir($dir, 0o777, true) && !is_dir($dir)) || !is_writable($dir)) {
-            throw new CacheDirectoryException(sprintf('StyleguideKernel: cannot write to the cache directory %s.', $dir));
+        $cacheDir = $this->getCacheDir();
+        $logDir = $this->getLogDir();
+        // Symfony 6.4 creates the log directory here too. One that a project
+        // moved out of the cache is the project's.
+        $dirs = str_starts_with($logDir, $cacheDir . '/') ? [$cacheDir, $logDir] : [$cacheDir];
+
+        foreach ($dirs as $dir) {
+            if ((!is_dir($dir) && !@mkdir($dir, 0o777, true) && !is_dir($dir)) || !is_writable($dir)) {
+                throw new CacheDirectoryException(sprintf('StyleguideKernel: cannot write to the cache directory %s.', $dir));
+            }
         }
 
         return parent::buildContainer();
