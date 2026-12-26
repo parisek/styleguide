@@ -7,6 +7,7 @@ namespace Parisek\Styleguide\Tests;
 use Parisek\Styleguide\Styleguide;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
@@ -130,13 +131,15 @@ final class AutoescapeConfigTest extends TestCase
     }
 
     #[Test]
-    public function a_config_value_that_is_not_a_boolean_is_refused(): void
+    #[TestWith(['html', 'string'])]
+    #[TestWith([null, 'null'])]
+    public function a_config_value_that_is_not_a_boolean_is_refused(?string $value, string $type): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage("'autoescape' must be a boolean, got string");
+        $this->expectExceptionMessage("'autoescape' must be a boolean, got $type");
 
         // @phpstan-ignore argument.type (the wrong type is the subject)
-        new Styleguide(['autoescape' => 'html'] + self::base());
+        new Styleguide(['autoescape' => $value] + self::base());
     }
 
     #[Test]

@@ -374,7 +374,7 @@ final class Styleguide
             );
         }
 
-        if (!is_bool($config['autoescape'] ?? false)) {
+        if (array_key_exists('autoescape', $config) && !is_bool($config['autoescape'])) {
             throw new \InvalidArgumentException(sprintf(
                 "Styleguide: config key 'autoescape' must be a boolean, got %s",
                 get_debug_type($config['autoescape']),
