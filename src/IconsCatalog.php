@@ -367,8 +367,9 @@ final class IconsCatalog
         if (str_contains($value, '\\') || preg_match('/url\((?!\s*+["\']?#)/i', $value) !== 0) {
             return true;
         }
-        // The id in `url("#Grad(1)")` is a string, not a function.
-        $value = preg_replace('/url\(\s*+(["\'])#[^"\'\x00-\x1f]*+\1\s*+\)/i', 'none', $value);
+        // The id in `url("#Grad(1)")` is a string, not a function. Only a plain
+        // word with closed brackets counts: `values` splits a string at `;`.
+        $value = preg_replace('/url\(\s*+(["\'])#(?:[\w.-]|\([\w.-]*+\))*+\1\s*+\)/i', 'none', $value);
         if ($value === null || preg_match_all('/(?<![a-z0-9_-])([a-z0-9_-]++)\(/i', $value, $functions) === false) {
             return true;
         }

@@ -188,6 +188,8 @@ final class IconsCatalogTest extends TestCase
         yield 'framework directive' => ['<g x-data="{}" x-init="location = 1" hx-get="/a" data-hx-get="/a"/>', '<g/>'];
         yield 'framework shorthand' => ['<g :fill="alert(1)" x-bind:fill="alert(1)"/>', '<g/>'];
         yield 'function after a quoted id' => ['<path fill="url(&quot;#a&quot;) image-set(&quot;https://evil.example/a&quot; 1x)"/>', '<path/>'];
+        yield 'function inside a split string' => ['<rect><animate attributeName="mask" values="url(\'#;image-set(\') \' 1x, \'https://evil.example/a\' 1x)"/></rect>', '<rect><animate attributeName="mask"/></rect>'];
+        yield 'function inside a displaced string' => ['<path mask="\'url(\'#a(image-set(\') \' 1x)"/>', '<path/>'];
         yield 'mixed quotes' => ['<path fill="url(&quot;\'#a&quot;)"/>', '<path/>'];
         yield 'escaped function' => ['<path mask="image-se\\74 (\'https://evil.example/a\' 1x)"/>', '<path/>'];
         yield 'base' => ['<g xml:base="https://evil.example/"/>', '<g/>'];
