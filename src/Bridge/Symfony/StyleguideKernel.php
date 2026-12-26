@@ -144,6 +144,27 @@ class StyleguideKernel extends Kernel
             . '/' . $this->environment . ($this->debug ? '-debug' : '');
     }
 
+    /**
+     * The compiled container goes here. Symfony's kernel trait takes the
+     * directory from `APP_BUILD_DIR`, past the checks and the key of
+     * getCacheDir(). A host sets that variable for its own application: this
+     * kernel would share one container between catalogues, and include PHP from
+     * a directory that nobody checked.
+     */
+    public function getBuildDir(): string
+    {
+        return $this->getCacheDir();
+    }
+
+    /**
+     * The same for `APP_SHARE_DIR`, which Symfony reads since 7.4. The
+     * application cache pool lives here.
+     */
+    public function getShareDir(): ?string
+    {
+        return $this->getCacheDir();
+    }
+
     public function getLogDir(): string
     {
         return $this->getCacheDir() . '/log';
