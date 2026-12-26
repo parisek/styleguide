@@ -10,6 +10,7 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ### Added
 
+- **A project can turn on escaping in `styleguide.yaml`** (#327). `bootstrap.autoescape: true` sets Twig's `html` strategy on the environment the package builds and escapes the input of `|typography`. Until now only `twig_options` could set the strategy, which `bootstrap:` refuses and a project on `FrontController` cannot pass, and `|typography` printed the markup of a plain-text value in both modes. A template marks HTML with `|raw`. The default is `false`, so nothing changes without the key. Needs `parisek/twig-typography` 1.6.
 - **The Symfony micro-kernel can keep its cache outside the temp directory** (#311). Some hosts clean `/tmp` by age or open it to a monitoring agent, and both broke the cache of `StyleguideKernel`. The environment variable `STYLEGUIDE_CACHE_DIR` names another directory: an absolute path of an existing directory outside the static directory and the document root. It must belong to the PHP user or root, and nobody else may write to it without the sticky bit. The kernel creates its private directory there. A wrong or empty value is a 500 with the reason in the PHP error log. Without the variable nothing changes.
 
 ### Fixed
