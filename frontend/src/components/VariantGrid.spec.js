@@ -147,9 +147,7 @@ describe('VariantGrid', () => {
         // No synthetic default tile ahead of it -- the FIRST tile here is
         // itself a real, clickable/isolatable variant (unlike the Default
         // tile's own header, which is never clickable).
-        const firstHeader = tiles[0].find('[data-testid="variant-tile-header"]');
-        expect(firstHeader.attributes('role')).toBe('button');
-        expect(firstHeader.attributes('tabindex')).toBe('0');
+        expect(tiles[0].find('[data-testid="variant-tile-label"]').element.tagName).toBe('BUTTON');
     });
 
     it('keeps rendering the Default tile first when has_default_variant is explicitly true', () => {
@@ -310,8 +308,7 @@ describe('VariantGrid — click-to-isolate', () => {
     it('does not make the Default tile header clickable/keyboard-focusable', () => {
         const wrapper = mountGrid();
         const header = wrapper.findAll('[data-testid="variant-tile-header"]')[0];
-        expect(header.attributes('role')).toBeUndefined();
-        expect(header.attributes('tabindex')).toBeUndefined();
+        expect(header.find('button').exists()).toBe(false);
         expect(header.classes()).not.toContain('cursor-pointer');
     });
 
@@ -319,8 +316,6 @@ describe('VariantGrid — click-to-isolate', () => {
         let capturedId = 'not-called';
         const wrapper = mountGrid('component', 'multi', { setVariant: (id) => { capturedId = id; } });
         const header = wrapper.findAll('[data-testid="variant-tile-header"]')[1]; // dark-bg
-        expect(header.attributes('role')).toBe('button');
-        expect(header.attributes('tabindex')).toBe('0');
         await header.trigger('click');
         expect(capturedId).toBe('dark-bg');
     });
@@ -377,11 +372,17 @@ describe('VariantGrid — click-to-isolate', () => {
         });
     });
 
-    it('isolates a variant tile header via the Enter key', async () => {
+    // Enter and Space on a native button arrive as a click, which bubbles to
+    // the header. The header itself is no control: its description may hold
+    // links, and a control inside a control has no reliable name or focus.
+    it('isolates a variant through its label button', async () => {
         let capturedId = 'not-called';
         const wrapper = mountGrid('component', 'multi', { setVariant: (id) => { capturedId = id; } });
         const header = wrapper.findAll('[data-testid="variant-tile-header"]')[2]; // secondary
-        await header.trigger('keydown.enter');
+        expect(header.attributes('role')).toBeUndefined();
+        const button = header.find('button[data-testid="variant-tile-label"]');
+        expect(button.attributes('aria-label')).toContain(button.text());
+        await button.trigger('click');
         expect(capturedId).toBe('secondary');
     });
 
@@ -403,7 +404,7 @@ describe('VariantGrid — click-to-isolate', () => {
         const icon = wrapper.findAll('[data-testid="variant-tile-header"]')[1].find('[data-testid="variant-tile-expand-icon"]');
         expect(icon.classes()).toContain('opacity-0');
         expect(icon.classes()).toContain('group-hover:opacity-100');
-        expect(icon.classes()).toContain('group-focus-visible:opacity-100');
+        expect(icon.classes()).toContain('group-has-focus-visible:opacity-100');
     });
 });
 

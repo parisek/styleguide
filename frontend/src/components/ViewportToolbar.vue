@@ -322,8 +322,8 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                          non-interactive label in that case). -->
                     <nav class="flex items-center gap-1.5 min-w-0 text-sm" aria-label="Breadcrumb">
                         <template v-if="viewport.currentSectionKey.value">
-                            <span class="text-zinc-500 shrink-0">{{ catalog.sectionLabel(viewport.currentSectionKey.value) }}</span>
-                            <span class="text-zinc-400 dark:text-zinc-600 shrink-0">/</span>
+                            <span class="text-ui-muted shrink-0">{{ catalog.sectionLabel(viewport.currentSectionKey.value) }}</span>
+                            <span class="text-ui-muted shrink-0">/</span>
                         </template>
                         <button v-if="viewport.variant.value" type="button"
                                 data-testid="breadcrumb-item-name"
@@ -332,16 +332,16 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                                 :aria-label="`${i18n.t('toolbar.breadcrumb_back_to_grid')}: ${viewport.currentItemName.value}`"
                                 class="font-semibold text-zinc-900 dark:text-zinc-100 truncate rounded-sm transition-colors hover:text-red-600 hover:underline dark:hover:text-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">{{ viewport.currentItemName.value }}</button>
                         <span v-else data-testid="breadcrumb-item-name" class="font-semibold text-zinc-900 dark:text-zinc-100 truncate">{{ viewport.currentItemName.value }}</span>
-                        <span class="text-zinc-500 font-mono text-xs shrink-0">({{ viewport.slug.value }})</span>
+                        <span class="text-ui-muted font-mono text-xs shrink-0">({{ viewport.slug.value }})</span>
                         <template v-if="viewport.variant.value">
-                            <span class="text-zinc-400 dark:text-zinc-600 shrink-0">/</span>
-                            <span data-testid="breadcrumb-variant" class="text-zinc-500 dark:text-zinc-400 truncate">{{ viewport.currentVariantLabel.value }}</span>
+                            <span class="text-ui-muted shrink-0">/</span>
+                            <span data-testid="breadcrumb-variant" class="text-ui-muted truncate">{{ viewport.currentVariantLabel.value }}</span>
                         </template>
                     </nav>
                 </div>
             </template>
             <template v-if="!viewport.slug.value && !['foundations', 'overview', 'grid'].includes(viewport.type.value)">
-                <span class="text-zinc-500 text-sm">{{ i18n.t('toolbar.select_prompt') }}</span>
+                <span class="text-ui-muted text-sm">{{ i18n.t('toolbar.select_prompt') }}</span>
             </template>
         </div>
 
@@ -381,7 +381,7 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                                 @click="columnsOpen = !columnsOpen"
                                 :aria-expanded="columnsOpen"
                                 :title="i18n.t('toolbar.variant_columns_label')"
-                                :aria-label="i18n.t('toolbar.variant_columns_label')"
+                                :aria-label="`${i18n.t('toolbar.variant_columns_label')}: ${columnsLabel()}`"
                                 class="flex items-center gap-2 h-9 pl-3 pr-2.5 rounded-full border text-xs font-medium tabular-nums transition-colors"
                                 :class="columnsOpen ? 'bg-zinc-200 border-zinc-300 text-zinc-900 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-100' : 'bg-zinc-100 border-zinc-200 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-700'">
                             <svg aria-hidden="true" focusable="false" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -390,7 +390,7 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                                 <rect x="16" y="4" width="5" height="16" rx="1"/>
                             </svg>
                             <span class="font-semibold">{{ columnsLabel() }}</span>
-                            <svg aria-hidden="true" focusable="false" class="w-3 h-3 shrink-0 transition-transform text-zinc-400 dark:text-zinc-500" :class="columnsOpen && 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg aria-hidden="true" focusable="false" class="w-3 h-3 shrink-0 transition-transform text-ui-muted" :class="columnsOpen && 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="6 9 12 15 18 9"/>
                             </svg>
                         </button>
@@ -408,7 +408,7 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                                     @click="ui.setVariantColumns('auto'); columnsOpen = false"
                                     :title="i18n.t('toolbar.variant_columns_auto')"
                                     class="w-full px-3 py-2 flex items-center gap-2.5 text-xs tabular-nums rounded-lg transition-colors"
-                                    :class="ui.variantColumns === 'auto' ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'">
+                                    :class="ui.variantColumns === 'auto' ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-300' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'">
                                 <span class="font-medium">{{ i18n.t('toolbar.variant_columns_auto_label') }}</span>
                             </button>
                             <button v-for="n in [1, 2, 3, 4]" :key="n" type="button"
@@ -417,7 +417,7 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                                     :data-testid="`variant-columns-${n}`"
                                     @click="ui.setVariantColumns(n); columnsOpen = false"
                                     class="w-full px-3 py-2 flex items-center gap-2.5 text-xs tabular-nums rounded-lg transition-colors"
-                                    :class="ui.variantColumns === n ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'">
+                                    :class="ui.variantColumns === n ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-300' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'">
                                 <span class="font-medium">{{ i18n.t(`toolbar.variant_columns_${n}`) }}</span>
                             </button>
                         </div>
@@ -452,8 +452,8 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                             :class="dropdownOpen ? 'bg-zinc-200 border-zinc-300 text-zinc-900 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-100' : 'bg-zinc-100 border-zinc-200 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-700'">
                         <svg aria-hidden="true" focusable="false" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" v-html="viewport.compareActive.value ? COMPARE_ICON_PATHS : (CATEGORY_ICON_PATHS[viewport.activePresetCategory.value] ?? CATEGORY_ICON_PATHS.desktop)"></svg>
                         <span class="font-semibold" data-testid="viewport-trigger-word">{{ activeWordLabel() }}</span>
-                        <span class="hidden sm:inline text-zinc-500 dark:text-zinc-400" data-testid="viewport-trigger-dims">{{ triggerDims() }}</span>
-                        <svg aria-hidden="true" focusable="false" class="w-3 h-3 shrink-0 transition-transform text-zinc-400 dark:text-zinc-500" :class="dropdownOpen && 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <span class="hidden sm:inline text-ui-muted" data-testid="viewport-trigger-dims">{{ triggerDims() }}</span>
+                        <svg aria-hidden="true" focusable="false" class="w-3 h-3 shrink-0 transition-transform text-ui-muted" :class="dropdownOpen && 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="6 9 12 15 18 9"/>
                         </svg>
                     </button>
@@ -465,7 +465,7 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                          data-testid="viewport-menu"
                          class="absolute right-0 top-full mt-2 z-50 w-[280px] max-h-[calc(100vh-6rem)] overflow-y-auto rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 p-1.5">
 
-                        <p id="sg-widths-hint" class="px-3 pt-1.5 pb-1 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">{{ i18n.t('toolbar.widths_hint') }}</p>
+                        <p id="sg-widths-hint" class="px-3 pt-1.5 pb-1 text-[11px] leading-snug text-ui-muted">{{ i18n.t('toolbar.widths_hint') }}</p>
 
                         <div ref="menuRef"
                              role="menu"
@@ -476,7 +476,7 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                              role="group"
                              :aria-label="group.label ?? (group.key === 'custom' ? i18n.t('toolbar.custom_width_label') : i18n.t('toolbar.viewport_preset'))">
                             <div v-if="group.label" :data-menu-line="group.compareAll ? '' : undefined" class="flex items-center justify-between gap-2 px-3 pt-2.5 pb-1">
-                                <span aria-hidden="true" class="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-semibold">{{ group.label }}</span>
+                                <span aria-hidden="true" class="text-[10px] uppercase tracking-wider text-ui-muted font-semibold">{{ group.label }}</span>
                                 <!-- One click back to the project's standard
                                      check: every `viewports.compare` width. -->
                                 <button v-if="group.compareAll" type="button"
@@ -491,7 +491,7 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                             <div v-for="row in group.rows" :key="row.key"
                                  data-menu-line
                                  class="flex items-center rounded-lg transition-colors"
-                                 :class="isChecked(row) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'">
+                                 :class="isChecked(row) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-300' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'">
                                 <!-- The box: its own control, so "add" is a
                                      name a screen reader can say. Full has no
                                      pixel width and gets a spacer instead. -->
@@ -518,28 +518,29 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                                 <button type="button"
                                         role="menuitem"
                                         tabindex="-1"
-                                        :aria-label="row.width === null ? row.label : `${i18n.t('toolbar.show_only')} ${row.label} ${row.width}`"
+                                        :aria-label="`${i18n.t('toolbar.show_only')} ${row.label} ${row.width ?? '100 %'}`"
                                         :data-testid="row.preset ? `viewport-preset-${row.key}` : `viewport-width-${row.width}`"
                                         data-menu-col="pick"
                                         :data-selected="isChecked(row) ? '' : undefined"
                                         @click="onWidthPick(row, $event)"
                                         class="flex-1 min-w-0 pl-1 pr-3 py-2 flex items-center gap-2.5 text-xs tabular-nums text-left rounded-r-lg focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-red-600">
                                     <svg aria-hidden="true" focusable="false" class="w-3.5 h-3.5 shrink-0 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" v-html="CATEGORY_ICON_PATHS[row.category] ?? CATEGORY_ICON_PATHS.full"></svg>
-                                    <span class="font-medium">{{ row.label }}</span>
-                                    <span class="ml-auto opacity-70">{{ row.width ?? '100 %' }}</span>
+                                    <!-- The space keeps the visible text two words, as in the accessible name (WCAG 2.5.3). -->
+                                    <span class="font-medium">{{ row.label }}</span>{{ ' ' }}
+                                    <span class="ml-auto">{{ row.width ?? '100 %' }}</span>
                                 </button>
                             </div>
                         </div>
                         </div>
 
-                        <p v-if="atCompareMax" role="status" data-testid="compare-max" class="px-3 pt-1 text-[11px] text-zinc-500 dark:text-zinc-400">{{ i18n.t('toolbar.compare_max') }}</p>
+                        <p v-if="atCompareMax" role="status" data-testid="compare-max" class="px-3 pt-1 text-[11px] text-ui-muted">{{ i18n.t('toolbar.compare_max') }}</p>
 
                         <!-- Custom width: Enter shows it alone, "+" (or
                              Shift+Enter) adds it side by side -- the rows'
                              own contract. The field stays neutral: every
                              chosen width already has a checked row. -->
                         <div class="px-3 py-2 mt-1 border-t border-zinc-200 dark:border-zinc-700 flex items-center gap-2">
-                            <span class="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-semibold">{{ i18n.t('toolbar.custom_width_label') }}</span>
+                            <span class="text-[10px] uppercase tracking-wider text-ui-muted font-semibold">{{ i18n.t('toolbar.custom_width_label') }}</span>
                             <input type="number"
                                    data-testid="custom-width-input"
                                    v-model.number="viewport.customWidthInput.value"
@@ -548,8 +549,8 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                                    :placeholder="i18n.t('toolbar.custom_width_placeholder')"
                                    :aria-label="i18n.t('toolbar.custom_width')"
                                    :title="i18n.t('toolbar.custom_width')"
-                                   class="ml-auto w-20 px-2 h-7 text-xs font-mono tabular-nums rounded-lg focus:outline-none focus:ring-1 focus:ring-zinc-500 dark:focus:ring-zinc-400 transition-colors bg-zinc-100 text-zinc-700 placeholder-zinc-500 hover:bg-zinc-200 dark:bg-zinc-700 dark:text-zinc-200 dark:placeholder-zinc-500 dark:hover:bg-zinc-600">
-                            <span class="text-xs text-zinc-400 dark:text-zinc-500">px</span>
+                                   class="ml-auto w-20 px-2 h-7 text-xs font-mono tabular-nums rounded-lg focus:outline-none focus:ring-1 focus:ring-zinc-500 dark:focus:ring-zinc-400 transition-colors bg-zinc-100 text-zinc-700 placeholder-ui-muted hover:bg-zinc-200 dark:bg-zinc-700 dark:text-zinc-200 dark:placeholder-ui-muted dark:hover:bg-zinc-600">
+                            <span class="text-xs text-ui-muted">px</span>
                             <button type="button"
                                     data-testid="custom-width-add"
                                     @click="viewport.addCustomWidth()"
@@ -565,7 +566,7 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                              a comparison shows each width at its content's
                              own height, so there is nothing to turn. -->
                         <div class="px-3 py-2 border-t border-zinc-200 dark:border-zinc-700 flex items-center gap-2">
-                            <span class="text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-semibold">{{ i18n.t('toolbar.orientation_label') }}</span>
+                            <span class="text-[10px] uppercase tracking-wider text-ui-muted font-semibold">{{ i18n.t('toolbar.orientation_label') }}</span>
                             <div role="group" :aria-label="i18n.t('toolbar.rotate')"
                                  class="ml-auto inline-flex gap-px rounded-lg overflow-hidden bg-zinc-100 dark:bg-zinc-700"
                                  :class="orientationDisabled && 'opacity-30 pointer-events-none'">

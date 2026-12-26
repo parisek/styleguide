@@ -278,6 +278,7 @@ const iframeStyle = computed(() => {
                          height in lockstep. -->
                     <iframe :key="viewport.iframeSrc.value" :src="viewport.iframeSrc.value" @load="onIframeLoad"
                             data-sg-tile="single"
+                            :title="viewport.currentVariantLabel.value ? `${viewport.currentItemName.value}: ${viewport.currentVariantLabel.value}` : viewport.currentItemName.value"
                             :data-sg-label="viewport.currentVariantLabel.value ?? viewport.currentItemName.value"
                             :data-sg-width="viewport.effective.value.width ?? ''"
                             class="border-0 block"
@@ -327,16 +328,16 @@ const iframeStyle = computed(() => {
                      the ring's outer edge; an extra mt-2 gives a touch of
                      breathing room from the home-indicator pill on mobile. -->
                 <template v-if="viewport.dimensionsLabel.value && viewport.activePreset.value !== 'custom' && viewport.activePreset.value !== 'full'">
-                    <div class="absolute left-1/2 -translate-x-1/2 mt-4 font-mono text-xs text-zinc-500 dark:text-zinc-400 whitespace-nowrap pointer-events-none"
+                    <div class="absolute left-1/2 -translate-x-1/2 mt-4 font-mono text-xs text-ui-muted whitespace-nowrap pointer-events-none"
                          style="top: 100%">{{ viewport.dimensionsLabel.value }}</div>
                 </template>
             </div>
         </template>
         <template v-if="!viewport.iframeSrc.value && !catalog.loading">
-            <p class="text-zinc-500 mt-20">{{ i18n.t('empty_state') }}</p>
+            <p class="text-ui-muted mt-20">{{ i18n.t('empty_state') }}</p>
         </template>
         <template v-if="catalog.loading">
-            <p class="text-zinc-500 mt-20">{{ i18n.t('loading') }}</p>
+            <p class="text-ui-muted mt-20">{{ i18n.t('loading') }}</p>
         </template>
     </div>
 </template>

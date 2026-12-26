@@ -133,7 +133,7 @@ onBeforeUnmount(() => {
                  and a caption running into the next one reads as nonsense.
                  The full caption stays in the title. -->
             <div class="mb-1.5 flex items-center gap-1.5 min-w-0">
-                <figcaption data-testid="compare-caption" :title="column.caption" class="min-w-0 font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400 truncate">{{ column.caption }}</figcaption>
+                <figcaption data-testid="compare-caption" :title="column.caption" class="min-w-0 font-mono text-xs tabular-nums text-ui-muted truncate">{{ column.caption }}</figcaption>
                 <ViewportHeightMark :pin="pins[column.width]" form="chip" />
                 <ErrorMark :count="errors.countFor(tile, column.width)" />
             </div>

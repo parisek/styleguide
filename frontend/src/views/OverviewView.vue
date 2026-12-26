@@ -105,7 +105,7 @@ function reverseUsage(id) {
             <header class="mb-10 pb-6 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-end gap-4 justify-between">
                 <div class="min-w-0">
                     <h1 :class="PAGE_TITLE">{{ i18n.t('overview.title') }}</h1>
-                    <p class="mt-2 max-w-2xl text-sm text-zinc-500 leading-relaxed">{{ i18n.t('overview.subtitle') }}</p>
+                    <p class="mt-2 max-w-2xl text-sm text-ui-muted leading-relaxed">{{ i18n.t('overview.subtitle') }}</p>
                 </div>
                 <label class="inline-flex items-center gap-3 cursor-pointer select-none group shrink-0">
                     <span class="text-sm font-medium text-zinc-700 dark:text-zinc-300 group-hover:text-zinc-900 dark:group-hover:text-zinc-100 transition-colors">{{ i18n.t('overview.show_usage') }}</span>
@@ -144,7 +144,7 @@ function reverseUsage(id) {
                                 <div class="flex flex-col items-start min-w-0">
                                     <a href="#" @click.prevent="select({ id: page.id, type: 'page' })"
                                        class="font-semibold text-zinc-900 hover:text-zinc-500 dark:text-zinc-100 dark:hover:text-zinc-400 transition-colors">{{ page.name ?? page.id }}</a>
-                                    <code class="text-xs font-mono text-zinc-400 max-w-full break-all">{{ page.id }}</code>
+                                    <code class="text-xs font-mono text-ui-muted max-w-full break-all">{{ page.id }}</code>
                                 </div>
                                 <div v-if="linksFor(page).length > 0" class="flex items-center gap-1 shrink-0">
                                     <a v-for="link in linksFor(page)" :key="link.key"
@@ -159,11 +159,11 @@ function reverseUsage(id) {
                                 </div>
                             </div>
                             <div v-if="showUsage && forwardUsage(page).length > 0" class="mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-700">
-                                <p class="text-[10px] uppercase tracking-[0.12em] font-medium text-zinc-400 mb-2">{{ i18n.t('overview.components') }}</p>
+                                <p class="text-[10px] uppercase tracking-[0.12em] font-medium text-ui-muted mb-2">{{ i18n.t('overview.components') }}</p>
                                 <ul class="space-y-1">
                                     <li v-for="chip in forwardUsage(page)" :key="chip.id" class="flex items-center justify-between gap-2">
                                         <button type="button" @click="select(chip)"
-                                                :class="chip.type ? 'text-zinc-700 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-zinc-50 cursor-pointer' : 'text-zinc-400 cursor-default'"
+                                                :class="chip.type ? 'text-zinc-700 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-zinc-50 cursor-pointer' : 'text-ui-muted cursor-default'"
                                                 class="text-sm text-left transition-colors min-w-0 truncate">{{ chip.name }}</button>
                                         <div v-if="linksFor(chip).length > 0" class="flex items-center gap-1 shrink-0">
                                             <a v-for="link in linksFor(chip)" :key="link.key"
@@ -230,7 +230,7 @@ function reverseUsage(id) {
                                 <div class="flex flex-col items-start min-w-0">
                                     <a href="#" @click.prevent="select({ id: item.id, type: 'component' })"
                                        class="font-semibold text-zinc-900 hover:text-zinc-500 dark:text-zinc-100 dark:hover:text-zinc-400 transition-colors">{{ item.name ?? item.id }}</a>
-                                    <code class="text-xs font-mono text-zinc-400 max-w-full break-all">{{ item.id }}</code>
+                                    <code class="text-xs font-mono text-ui-muted max-w-full break-all">{{ item.id }}</code>
                                 </div>
                                 <div v-if="linksFor(item).length > 0" class="flex items-center gap-1 shrink-0">
                                     <a v-for="link in linksFor(item)" :key="link.key"
@@ -245,7 +245,7 @@ function reverseUsage(id) {
                                 </div>
                             </div>
                             <div v-if="showUsage && reverseUsage(item.id).length > 0" class="mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-700">
-                                <p class="text-[10px] uppercase tracking-[0.12em] font-medium text-zinc-400 mb-2">{{ i18n.t('overview.used_in') }}</p>
+                                <p class="text-[10px] uppercase tracking-[0.12em] font-medium text-ui-muted mb-2">{{ i18n.t('overview.used_in') }}</p>
                                 <ul class="space-y-1">
                                     <li v-for="chip in reverseUsage(item.id)" :key="chip.id" class="flex items-center justify-between gap-2">
                                         <button type="button" @click="select(chip)"
