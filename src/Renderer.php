@@ -484,6 +484,14 @@ final class Renderer
 
     private function renderInner(string $kind, string $slug, ?string $variant = null): ?string
     {
+        // Twig turns a backslash into a slash, so a slug could name another
+        // entry. `renderObserved()` reaches this without the HTTP check.
+        foreach (explode('/', $slug) as $segment) {
+            if (!PathGuard::isPlainName($segment)) {
+                return null;
+            }
+        }
+
         $loader = $this->twig->getLoader();
         $namespace = '@project/' . $kind . '/' . $slug;
         $ownerRoot = null;

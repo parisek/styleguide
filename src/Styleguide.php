@@ -3572,7 +3572,12 @@ final class Styleguide
             return Http\Result::text('403 Forbidden', 403, ['Content-Type' => 'text/plain; charset=utf-8']);
         }
 
-        if ($this->isHiddenEntryRoute($route)) {
+        // `auth` and the include filters judge the slug as it was sent, and Twig
+        // reads `..\component\x` as another entry. Their yes does not count for
+        // it. The API endpoints check the slug themselves.
+        $isAmbiguous = $route['type'] !== 'api' && isset($route['slug']) && !PathGuard::isPlainName((string) $route['slug']);
+
+        if ($isAmbiguous || $this->isHiddenEntryRoute($route)) {
             // `components.include` and `pages.include`: an entry outside the list
             // is not in this catalogue. The check is on the request only; a
             // listed component that calls a hidden one still renders it.

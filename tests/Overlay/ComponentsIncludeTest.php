@@ -6,6 +6,7 @@ namespace Parisek\Styleguide\Tests\Overlay;
 
 use Parisek\Styleguide\Cli\Command;
 use Parisek\Styleguide\ComponentFilter;
+use Parisek\Styleguide\Http\Request;
 use Parisek\Styleguide\Styleguide;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -110,6 +111,53 @@ final class ComponentsIncludeTest extends OverlayTestCase
         ] as $uri) {
             self::assertSame(200, self::get($styleguide, $uri)->status, $uri);
         }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function slugsThatNameAnotherEntry(): iterable
+    {
+        yield 'another kind' => ['/styleguide/render/doc/..\\component\\other'];
+        yield 'same kind' => ['/styleguide/render/component/..\\component\\other'];
+        yield 'deep link' => ['/styleguide/page/..\\component\\other'];
+        yield 'variant' => ['/styleguide/render/doc/..\\component\\other?variant=x'];
+        yield 'api' => ['/styleguide/api/markup/doc/..\\component\\other'];
+        yield 'parent' => ['/styleguide/render/component/..'];
+        yield 'dot' => ['/styleguide/render/component/.'];
+    }
+
+    #[Test]
+    #[DataProvider('slugsThatNameAnotherEntry')]
+    public function a_slug_cannot_name_another_entry(string $uri): void
+    {
+        self::put($this->kit . '/doc/intro/intro.twig', "{# name: Intro #}\nINTRO");
+        $auth = static fn(array $route): bool => ($route['slug'] ?? '') !== 'other';
+        $styleguide = $this->styleguide($this->kit, $this->static, ['auth' => $auth], "show_source: true\n" . self::include('[page]'));
+
+        foreach (['', 'iframe'] as $destination) {
+            $result = $styleguide->handle(new Request($uri, secFetchDest: $destination));
+            self::assertSame(404, $result?->status);
+            self::assertStringNotContainsString('OTHER', (string) $result->body);
+        }
+    }
+
+    #[Test]
+    public function an_unusual_folder_name_still_renders(): void
+    {
+        foreach (['a:b', 'a b', 'v1.2', '.hidden'] as $id) {
+            self::put($this->kit . "/doc/{$id}/{$id}.twig", "{# name: Odd #}\nODD");
+            self::assertStringContainsString('ODD', (string) self::get($this->catalogue(''), "/styleguide/render/doc/{$id}")->body, $id);
+        }
+    }
+
+    #[Test]
+    public function a_direct_render_refuses_such_a_slug_too(): void
+    {
+        self::put($this->kit . '/doc/intro/intro.twig', "{# name: Intro #}\nINTRO");
+
+        $result = $this->catalogue('')->renderObserved('doc', '..\\component\\other');
+
+        self::assertSame(404, $result['status']);
+        self::assertStringNotContainsString('OTHER', $result['html']);
     }
 
     #[Test]
