@@ -8,6 +8,14 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Symfony micro-kernel refuses a temp directory in which any local user could replace its cache.** The cache holds PHP that the kernel runs. The kernel checked its own directory, but not whether everybody can write to the one above it without the sticky bit. A normal `/tmp` has that bit and needs no change. **On a host whose temp directory has mode 0777 the catalogue now answers 500, with the reason in the PHP error log.** Set the sticky bit with `chmod +t`, or name a private directory in `STYLEGUIDE_CACHE_DIR`. Windows is not affected.
+
+### Documentation
+
+- `README.md` recommends `STYLEGUIDE_CACHE_DIR` on hosts where several users share the temp directory (#331).
+
 ## [1.44.1] - 2026-12-26
 
 ### Security

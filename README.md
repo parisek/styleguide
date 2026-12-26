@@ -481,7 +481,7 @@ The repair closes the directory by its mode. On Linux that also neutralizes a PO
 
 All projects of that user keep their cache and their logs (`%kernel.logs_dir%`) there. So each of them builds a new cache, and a request that runs at that moment can fail once. Update all of them: when this happens while a project on 1.42.0 or older builds its cache, that project can stay on a 500 until someone deletes the directory.
 
-**Another place for the cache.** Set `STYLEGUIDE_CACHE_DIR` when the host cleans its temp directory by age or opens it to other users:
+**Another place for the cache.** Set `STYLEGUIDE_CACHE_DIR` when the host cleans its temp directory by age, opens it to other users or shares it between the accounts of several customers. On a shared temp directory any local user can create `styleguide-kernel-<uid>` first; the kernel refuses that directory, and the catalogue is a 500 until someone deletes it.
 
 ```bash
 STYLEGUIDE_CACHE_DIR=/home/example/private
@@ -489,9 +489,11 @@ STYLEGUIDE_CACHE_DIR=/home/example/private
 
 The value is the absolute path of a directory that exists and that `open_basedir` allows. The PHP user must be able to write to it when the kernel creates its private directory there. It must be outside the static directory and the document root. The kernel cannot know other directories that the web server serves, an alias for example, or a document root behind a link that `open_basedir` hides from PHP; keep it out of those too. The directory must belong to the PHP user or to root, and nobody else may write to it unless it has the sticky bit: use mode 0700 or 0755, not 0775. The kernel checks this directory itself, not the path above it: a directory higher up that others can write to without the sticky bit lets them swap the whole branch, so choose a path where nobody else can write. Windows has no such mode, so there you make sure of it yourself. The kernel creates its private directory in it, with the same checks as in the temp directory. PHP must see the variable (`$_SERVER`, `$_ENV` or `getenv()`): set it in the PHP-FPM pool, with `SetEnv` in Apache or with `fastcgi_param` in Nginx. A wrong value, also an empty one, is a 500 with the reason in the log, not a silent return to the temp directory. After a change, delete the old `styleguide-kernel-<uid>` directory when no other project uses it.
 
-The kernel refuses a directory that others can write to, that belongs to someone else or that is a link. Every request is then a 500 with a short text that says so. The PHP error log names the directory and the reason; the response does not. Find out who changed it, then delete it.
+The kernel refuses a directory that others can write to, that belongs to someone else or that is a link. Every request is then a 500 with a short text that says so. The PHP error log names the directory and the reason; the response does not. Find out who changed `styleguide-kernel-<uid>`, then delete it.
 
-The same happens with an open directory that the kernel cannot repair:
+Since 1.44.2 the kernel also refuses a system temp directory that everybody can write to without the sticky bit (mode 0777, not 1777): any local user could put another directory in the place of the cache. Set the bit with `chmod +t`. A container with a volume of mode 0777 as its temp directory can name a private directory of mode 0700 on that volume in `STYLEGUIDE_CACHE_DIR`. That is safe only when no other user can write to the volume, because whoever can is able to swap the private directory too. The kernel cannot see the mode of a temp directory that `open_basedir` hides from PHP. The kernel accepts a temp directory of mode 0770 or of another owner. The members of that group and that owner can replace the cache, and with it the PHP that the kernel runs, so use such a directory only when you trust them.
+
+The kernel also answers with a 500 when others can read its directory and it cannot repair that:
 
 - Others could put something else in its place. That is so when the temp directory belongs to neither root nor the PHP user, or when others can write to it and it has no sticky bit. `/tmp` normally belongs to root and has that bit. The kernel checks the temp directory itself, not the path above it: a directory higher up that others can write to without the sticky bit is outside this check.
 - It is part of a container image, so the kernel cannot move its content away. Delete it at the end of the image build.

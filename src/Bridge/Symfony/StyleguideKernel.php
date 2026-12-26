@@ -400,11 +400,31 @@ class StyleguideKernel extends Kernel
      * it: a monitoring agent that gives itself read access, for example. It is
      * emptied and closed, unless others can replace it. On Linux an ACL entry
      * counts too, because its mask is what the group bits of the mode show.
+     *
+     * The checks run once and the container is included by its path later. So a
+     * right directory is refused too when everybody can write to the one above
+     * it without the sticky bit: anyone could put another one in its place.
+     * Group members or another owner of the directory above could do that as
+     * well. They are not refused here, because pools with a temp directory of
+     * mode 0770 or of a deploy user are common and worked before. The README
+     * names the limit.
      */
     private static function privateTempDir(string $tempDir): string
     {
         $uid = self::effectiveUid($tempDir);
         $dir = self::privateDirectory($tempDir, $uid);
+
+        // Windows shows 0777 for every writable directory.
+        $mode = \PHP_OS_FAMILY === 'Windows' ? false : @fileperms($tempDir);
+        if ($mode !== false && ($mode & 0o1002) === 0o002) {
+            throw new CacheDirectoryException(sprintf(
+                'StyleguideKernel: refusing the cache directory %s: everybody can write to the directory above it, '
+                . 'which has no sticky bit, so another local user could replace the cache. Set the sticky bit there '
+                . '(chmod +t), or name another directory in %s.',
+                $dir,
+                self::CACHE_DIR_VARIABLE,
+            ));
+        }
 
         if (!is_dir($dir)) {
             if (!@mkdir($dir, 0o700)) {
