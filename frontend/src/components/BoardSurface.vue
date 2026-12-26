@@ -428,7 +428,7 @@ const buttonClass = PILL_BUTTON;
                         :style="{ left: `${head.x}px`, top: `${head.y}px`, width: `${layout.width}px`, fontSize: `${headSize(head.level)}px`, lineHeight: 1.2 }"
                     >
                         <span class="truncate">{{ head.label }}</span>
-                        <span v-if="head.count > 0" class="shrink-0 font-normal tabular-nums text-zinc-500" style="font-size: 0.8em">{{ head.count }}</span>
+                        <span v-if="head.count > 0" class="shrink-0 font-normal tabular-nums text-ui-muted" style="font-size: 0.8em">{{ head.count }}</span>
                     </h2>
                     <BoardFrame
                         v-for="frame in layout.frames"
@@ -472,7 +472,7 @@ const buttonClass = PILL_BUTTON;
                         <span
                             v-if="dimensionsOf(frame)"
                             data-testid="board-frame-dimensions"
-                            class="min-w-0 shrink-[100] truncate tabular-nums text-zinc-500"
+                            class="min-w-0 shrink-[100] truncate tabular-nums text-ui-muted"
                             :class="pins[frame.key] ? '@max-[14em]:hidden' : '@max-[11em]:hidden'"
                             style="font-size: 0.85em"
                         >{{ dimensionsOf(frame) }}</span>

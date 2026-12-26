@@ -187,7 +187,7 @@ test.describe('named-only variants (no bare styleguide.twig)', () => {
         // The FIRST tile is itself clickable/isolatable -- there is no
         // Default tile ahead of it to be the one non-clickable exception.
         const firstHeader = tiles.nth(0).getByTestId('variant-tile-header');
-        await expect(firstHeader).toHaveAttribute('role', 'button');
+        await expect(firstHeader.getByTestId('variant-tile-label')).toHaveJSProperty('tagName', 'BUTTON');
         await firstHeader.click();
         await expect(page).toHaveURL(/variant=first/);
         await expect(page.getByTestId('variant-grid')).toHaveCount(0);
@@ -456,10 +456,9 @@ test.describe('variant grid v2 — device presets, layout toggle, click-to-isola
         await page.goto('/styleguide/component/multi');
         const tiles = page.getByTestId('variant-tile');
 
-        // Default tile (index 0): no role="button", not focusable.
+        // Default tile (index 0): no button.
         const defaultHeader = tiles.nth(0).getByTestId('variant-tile-header');
-        await expect(defaultHeader).not.toHaveAttribute('role', 'button');
-        await expect(defaultHeader).not.toHaveAttribute('tabindex', '0');
+        await expect(defaultHeader.getByTestId('variant-tile-label')).toHaveJSProperty('tagName', 'DIV');
 
         // dark-bg tile (index 1): clicking its header isolates it.
         const crumb = page.getByTestId('breadcrumb-item-name');

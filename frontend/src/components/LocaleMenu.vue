@@ -177,7 +177,7 @@ onBeforeUnmount(() => {
             aria-haspopup="listbox"
             :aria-expanded="open ? 'true' : 'false'"
             :aria-controls="open ? LISTBOX_ID : undefined"
-            :aria-label="i18n.t('locale.switch')"
+            :aria-label="`${i18n.t('locale.switch')}: ${label}`"
             :title="i18n.t('locale.switch')"
             class="flex items-center gap-1 font-mono text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-500"
             @click="open ? closeMenu() : openMenu()"
@@ -232,7 +232,7 @@ onBeforeUnmount(() => {
                 <!-- The raw catalogue code stays visible: it is what the
                      project's `.mo` filename and any `?locale=` deep link
                      actually use, so a developer can still map a row to a file. -->
-                <span class="font-mono text-[10px] text-zinc-400 dark:text-zinc-500">{{ loc }}</span>
+                <span class="font-mono text-[10px] text-ui-muted">{{ loc }}</span>
             </li>
         </ul>
     </div>

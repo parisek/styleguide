@@ -151,8 +151,8 @@ function categoryGroupKey(group) {
          overrides keep the desktop persistent-column behavior (no
          transition, no fixed positioning) exactly as before. -->
     <aside
-        class="w-72 bg-zinc-50 border-r border-zinc-200 dark:bg-zinc-900 dark:border-zinc-800 flex flex-col fixed inset-y-0 left-0 z-50 motion-safe:transition-transform motion-safe:duration-[240ms] motion-safe:ease-[cubic-bezier(0.32,0.72,0,1)] lg:static lg:z-auto lg:transition-none"
-        :class="ui.sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:hidden'"
+        class="w-72 bg-zinc-50 border-r border-zinc-200 dark:bg-zinc-900 dark:border-zinc-800 flex flex-col fixed inset-y-0 left-0 z-50 motion-safe:transition-[transform,translate,visibility] motion-safe:duration-[240ms] motion-safe:ease-[cubic-bezier(0.32,0.72,0,1)] lg:static lg:z-auto lg:transition-none"
+        :class="ui.sidebarOpen ? 'translate-x-0' : 'invisible -translate-x-full lg:hidden'"
     >
         <!-- Header. Logo + project name link to the project's real
              homepage at `/` (the consumer's WordPress / Drupal / static
@@ -174,7 +174,7 @@ function categoryGroupKey(group) {
                 </span>
                 <div class="min-w-0 flex-1">
                     <div class="font-bold text-sm text-zinc-900 dark:text-zinc-50 truncate" id="sg-project-name">{{ config.projectName }}</div>
-                    <div class="text-xs text-zinc-500 truncate">{{ i18n.t('nav.styleguide') }}</div>
+                    <div class="text-xs text-ui-muted truncate">{{ i18n.t('nav.styleguide') }}</div>
                 </div>
             </a>
             <!-- Parser-warnings badge — hidden by default, appears only when
@@ -216,17 +216,17 @@ function categoryGroupKey(group) {
              focusing this input; Esc-to-clear survives but is scoped to this
              input via @keydown.escape (see onFilterEscape). -->
         <div class="px-4 pt-4 pb-1">
-            <div class="px-1 pb-2 text-[10px] uppercase tracking-wider font-bold text-zinc-500">{{ i18n.t('search.label') }}</div>
+            <div class="px-1 pb-2 text-[10px] uppercase tracking-wider font-bold text-ui-muted">{{ i18n.t('search.label') }}</div>
             <div class="relative">
                 <input
                     ref="searchInputRef"
                     v-model="ui.searchQuery"
                     type="text"
-                    class="w-full px-5 py-2.5 pr-14 bg-white border border-zinc-300 dark:bg-zinc-800 dark:border-zinc-700 rounded-full text-sm placeholder-zinc-500"
+                    class="w-full px-5 py-2.5 pr-14 bg-white border border-zinc-300 dark:bg-zinc-800 dark:border-zinc-700 rounded-full text-sm placeholder-ui-muted"
                     :placeholder="i18n.t('search.placeholder')"
                     @keydown.escape="onFilterEscape"
                 >
-                <kbd class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center text-[11px] font-medium text-zinc-400 dark:text-zinc-500 border border-zinc-200 dark:border-zinc-700 rounded px-1.5 py-0.5 leading-none">{{ i18n.t('search.shortcut_hint') }}</kbd>
+                <kbd class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center text-[11px] font-medium text-ui-muted border border-zinc-200 dark:border-zinc-700 rounded px-1.5 py-0.5 leading-none">{{ i18n.t('search.shortcut_hint') }}</kbd>
             </div>
         </div>
 
@@ -235,7 +235,7 @@ function categoryGroupKey(group) {
             <!-- DOKUMENTACE — package meta-views (foundations, overview) pinned
                  first, then consumer doc entries (server-sorted by weight). -->
             <div>
-                <button @click="toggleSection('docs')" :aria-expanded="(sections.docs || !!ui.searchQuery) ? 'true' : 'false'" class="w-full flex items-center px-3 py-1.5 text-[10px] uppercase tracking-wider font-bold text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">
+                <button @click="toggleSection('docs')" :aria-expanded="(sections.docs || !!ui.searchQuery) ? 'true' : 'false'" class="w-full flex items-center px-3 py-1.5 text-[10px] uppercase tracking-wider font-bold text-ui-muted hover:text-zinc-700 dark:hover:text-zinc-300">
                     <span>{{ i18n.t('nav.docs') }}</span>
                 </button>
                 <!-- Collapse animation: CSS grid-template-rows 0fr<->1fr technique
@@ -285,7 +285,7 @@ function categoryGroupKey(group) {
                     <li v-for="item in docItems" :key="item.id">
                         <a href="#" @click.prevent="select('doc', item.id, searchAlias(item)?.variant)" class="block px-3.5 py-2 text-sm rounded-lg transition-colors" :class="isActive('doc', item.id) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'">
                             <span>{{ item.name }}</span>
-                            <span v-if="searchAlias(item)" data-testid="sidebar-search-alias" class="block text-xs font-normal text-zinc-500 dark:text-zinc-400">{{ searchAlias(item).name }}</span>
+                            <span v-if="searchAlias(item)" data-testid="sidebar-search-alias" class="block text-xs font-normal text-ui-muted">{{ searchAlias(item).name }}</span>
                         </a>
                     </li>
                 </ul>
@@ -311,9 +311,9 @@ function categoryGroupKey(group) {
                  wrapper. -->
             <template v-for="section in catalog.componentSectionKeys" :key="section">
             <div v-show="items(section).length > 0">
-                <button @click="toggleSection(section)" :aria-expanded="(isOpen(section) || !!ui.searchQuery) ? 'true' : 'false'" class="w-full flex justify-between items-center px-3 py-1.5 text-[10px] uppercase tracking-wider font-bold text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">
+                <button @click="toggleSection(section)" :aria-expanded="(isOpen(section) || !!ui.searchQuery) ? 'true' : 'false'" class="w-full flex justify-between items-center px-3 py-1.5 text-[10px] uppercase tracking-wider font-bold text-ui-muted hover:text-zinc-700 dark:hover:text-zinc-300">
                     <span>{{ catalog.sectionLabel(section) }}<span v-if="catalog.isSectionHidden(section)" data-testid="sidebar-hidden-badge" class="ml-1.5 px-1 rounded bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400 normal-case tracking-normal font-semibold">{{ i18n.t('sections.hidden_badge') }}</span></span>
-                    <span class="text-zinc-400 dark:text-zinc-600 font-semibold">{{ items(section).length }}</span>
+                    <span class="text-ui-muted">{{ items(section).length }}</span>
                 </button>
                 <!-- Force-open the section when a search is active so the
                      match is visible without an extra click; otherwise
@@ -336,10 +336,10 @@ function categoryGroupKey(group) {
                         >
                             <span class="min-w-0">
                                 <span>{{ item.name ?? item.id }}</span>
-                                <span v-if="searchAlias(item)" data-testid="sidebar-search-alias" class="block text-xs font-normal text-zinc-500 dark:text-zinc-400">{{ searchAlias(item).name }}</span>
+                                <span v-if="searchAlias(item)" data-testid="sidebar-search-alias" class="block text-xs font-normal text-ui-muted">{{ searchAlias(item).name }}</span>
                             </span>
                             <template v-if="variantCountOf(item) > 0">
-                                <span data-testid="sidebar-variant-count" aria-hidden="true" class="ml-auto pl-2 text-xs text-zinc-400 dark:text-zinc-600 font-semibold tabular-nums">{{ variantCountOf(item) }}</span>
+                                <span data-testid="sidebar-variant-count" aria-hidden="true" class="ml-auto pl-2 text-xs text-ui-muted tabular-nums">{{ variantCountOf(item) }}</span>
                                 <span class="sr-only">, {{ i18n.t('grid.variants') }}: {{ variantCountOf(item) }}</span>
                             </template>
                         </a>
@@ -353,16 +353,16 @@ function categoryGroupKey(group) {
                  badge. Behind the same gate as the Code panel: it names
                  components a catalogue keeps internal. -->
             <div v-if="catalog.hiddenCount > 0 && config.showSource" class="px-3 py-1.5">
-                <button type="button" data-testid="sidebar-hidden-toggle" @click="catalog.showHidden = !catalog.showHidden" :aria-pressed="catalog.showHidden ? 'true' : 'false'" class="text-[10px] uppercase tracking-wider font-bold text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">
+                <button type="button" data-testid="sidebar-hidden-toggle" @click="catalog.showHidden = !catalog.showHidden" :aria-pressed="catalog.showHidden ? 'true' : 'false'" class="text-[10px] uppercase tracking-wider font-bold text-ui-muted hover:text-zinc-700 dark:hover:text-zinc-300">
                     {{ i18n.t(catalog.showHidden ? 'sections.hidden_hide' : 'sections.hidden_show').replace('{n}', String(catalog.hiddenCount)) }}
                 </button>
             </div>
 
             <!-- Pages -->
             <div v-show="pageItems.length > 0">
-                <button @click="toggleSection('pages')" :aria-expanded="(sections.pages || !!ui.searchQuery) ? 'true' : 'false'" class="w-full flex justify-between items-center px-3 py-1.5 text-[10px] uppercase tracking-wider font-bold text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">
+                <button @click="toggleSection('pages')" :aria-expanded="(sections.pages || !!ui.searchQuery) ? 'true' : 'false'" class="w-full flex justify-between items-center px-3 py-1.5 text-[10px] uppercase tracking-wider font-bold text-ui-muted hover:text-zinc-700 dark:hover:text-zinc-300">
                     <span>{{ i18n.t('sections.pages') }}</span>
-                    <span class="text-zinc-400 dark:text-zinc-600 font-semibold">{{ pageItems.length }}</span>
+                    <span class="text-ui-muted">{{ pageItems.length }}</span>
                 </button>
                 <div class="grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 motion-safe:ease-out" :style="{ gridTemplateRows: (sections.pages || ui.searchQuery) ? '1fr' : '0fr' }" :inert="!(sections.pages || ui.searchQuery)">
                 <ul class="mt-1 space-y-0.5 overflow-hidden">
@@ -375,7 +375,7 @@ function categoryGroupKey(group) {
                             :class="isActive('page', page.id) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'"
                         >
                             <span>{{ page.name ?? page.id }}</span>
-                            <span v-if="searchAlias(page)" data-testid="sidebar-search-alias" class="block text-xs font-normal text-zinc-500 dark:text-zinc-400">{{ searchAlias(page).name }}</span>
+                            <span v-if="searchAlias(page)" data-testid="sidebar-search-alias" class="block text-xs font-normal text-ui-muted">{{ searchAlias(page).name }}</span>
                         </a>
                     </li>
                     <!-- `pages.group_by: category`: one collapsible group per
@@ -383,7 +383,7 @@ function categoryGroupKey(group) {
                     <li v-for="group in (ui.searchQuery ? [] : pageGroups)" :key="'c:' + group.key" data-testid="sidebar-page-group">
                         <button @click="toggleGroup('pages', categoryGroupKey(group))" :aria-expanded="isGroupOpen('pages', categoryGroupKey(group), group.items) ? 'true' : 'false'" class="w-full flex items-center px-3.5 py-2 text-sm rounded-lg text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors">
                             <span class="font-medium">{{ group.label }}</span>
-                            <span class="ml-auto text-xs text-zinc-400 dark:text-zinc-600 font-semibold">{{ group.items.length }}</span>
+                            <span class="ml-auto text-xs text-ui-muted">{{ group.items.length }}</span>
                         </button>
                         <div class="grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 motion-safe:ease-out" :style="{ gridTemplateRows: isGroupOpen('pages', categoryGroupKey(group), group.items) ? '1fr' : '0fr' }" :inert="!isGroupOpen('pages', categoryGroupKey(group), group.items)">
                         <ul class="mt-0.5 ml-4 pl-3 border-l border-zinc-200 dark:border-zinc-800 space-y-0.5 overflow-hidden">
@@ -417,7 +417,7 @@ function categoryGroupKey(group) {
                         <div v-else>
                             <button @click="toggleGroup('pages', node.label)" :aria-expanded="isGroupOpen('pages', node.label, node.children) ? 'true' : 'false'" class="w-full flex items-center px-3.5 py-2 text-sm rounded-lg text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors">
                                 <span class="font-medium">{{ node.label }}</span>
-                                <span class="ml-auto text-xs text-zinc-400 dark:text-zinc-600 font-semibold">{{ node.children.length }}</span>
+                                <span class="ml-auto text-xs text-ui-muted">{{ node.children.length }}</span>
                             </button>
                             <div class="grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 motion-safe:ease-out" :style="{ gridTemplateRows: isGroupOpen('pages', node.label, node.children) ? '1fr' : '0fr' }" :inert="!isGroupOpen('pages', node.label, node.children)">
                             <ul class="mt-0.5 ml-4 pl-3 border-l border-zinc-200 dark:border-zinc-800 space-y-0.5 overflow-hidden">

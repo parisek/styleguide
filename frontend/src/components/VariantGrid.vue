@@ -350,17 +350,20 @@ onBeforeUnmount(() => {
                 <div data-testid="variant-tile-header"
                      class="px-3 py-2 flex-1 min-w-0 flex items-start gap-2"
                      :class="tile.clickable ? 'cursor-pointer group' : ''"
-                     :role="tile.clickable ? 'button' : undefined"
-                     :tabindex="tile.clickable ? 0 : undefined"
-                     :aria-label="tile.clickable ? headerLabel(tile) : undefined"
-                     @click="isolateTile(tile)"
-                     @keydown.enter="isolateTile(tile)"
-                     @keydown.space.prevent="isolateTile(tile)">
+                     @click="isolateTile(tile)">
+                    <!-- The whole header reacts to the mouse, but only the
+                         label is the button: the description may hold links
+                         and the error mark is a button, and a control inside
+                         a control has no reliable name or focus. Its click
+                         (Enter and Space too) bubbles to the header. -->
                     <div class="min-w-0 flex-1">
-                        <div data-testid="variant-tile-label"
-                             class="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400"
-                             :class="tile.clickable ? 'group-hover:text-zinc-900 dark:group-hover:text-zinc-100 group-hover:underline' : ''">{{ tile.label }}</div>
-                        <div v-if="tile.description" data-testid="variant-tile-description" class="mt-0.5 text-xs text-zinc-400 dark:text-zinc-500 leading-relaxed" v-html="tile.description"></div>
+                        <component :is="tile.clickable ? 'button' : 'div'"
+                             data-testid="variant-tile-label"
+                             :type="tile.clickable ? 'button' : undefined"
+                             :aria-label="tile.clickable ? headerLabel(tile) : undefined"
+                             class="block text-left text-xs font-semibold uppercase tracking-wide text-ui-muted"
+                             :class="tile.clickable ? 'rounded-sm group-hover:text-zinc-900 dark:group-hover:text-zinc-100 group-hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus' : ''">{{ tile.label }}</component>
+                        <div v-if="tile.description" data-testid="variant-tile-description" class="mt-0.5 text-xs text-ui-muted leading-relaxed" v-html="tile.description"></div>
                     </div>
                     <!-- JavaScript errors in this tile, at any width. -->
                     <ErrorMark :count="errors.countFor(tile.key)" />
@@ -376,7 +379,7 @@ onBeforeUnmount(() => {
                          rendered for the Default tile, which isn't
                          clickable in the first place. -->
                     <svg v-if="tile.clickable" data-testid="variant-tile-expand-icon" aria-hidden="true" focusable="false"
-                         class="w-3.5 h-3.5 mt-0.5 shrink-0 text-zinc-400 dark:text-zinc-500 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                         class="w-3.5 h-3.5 mt-0.5 shrink-0 text-ui-muted opacity-0 transition-opacity group-hover:opacity-100 group-has-focus-visible:opacity-100"
                          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M9 3H5a2 2 0 0 0-2 2v4M15 3h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4M15 21h4a2 2 0 0 0 2-2v-4"/>
                     </svg>
@@ -421,6 +424,7 @@ onBeforeUnmount(() => {
                             :src="tile.src"
                             :data-sg-tile="tile.key"
                             :data-sg-label="tile.label"
+                            :title="tile.label"
                             class="w-full border-0 block bg-white"
                             :style="{ height: tile.geometry.iframeHeight + 'px' }"
                             @load="onTileLoad(tile, $event)"></iframe>
@@ -436,6 +440,7 @@ onBeforeUnmount(() => {
                                 :src="tile.src"
                                 :data-sg-tile="tile.key"
                                 :data-sg-label="tile.label"
+                                :title="tile.label"
                                 :data-sg-width="tile.geometry.iframeWidth"
                                 class="border-0 block"
                                 :style="{ width: tile.geometry.iframeWidth + 'px', height: tile.geometry.iframeHeight + 'px', transform: `scale(${tile.geometry.zoom})`, transformOrigin: '0 0' }"

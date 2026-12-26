@@ -20,6 +20,7 @@ const isOpen = ref(false);
 const query = ref('');
 const activeIndex = ref(0);
 const inputRef = ref(null);
+let returnFocusTo = null;
 
 // Field-level filtering mirrors Sidebar.vue's own rules exactly, so the
 // palette never surfaces something the sidebar itself would hide: pages and
@@ -65,6 +66,7 @@ function isActiveRow(row) {
 }
 
 function open() {
+    returnFocusTo = document.activeElement;
     isOpen.value = true;
     query.value = '';
     activeIndex.value = 0;
@@ -73,6 +75,9 @@ function open() {
 
 function close() {
     isOpen.value = false;
+    // Back to where the visitor was, not to the top of the page.
+    if (returnFocusTo?.isConnected) returnFocusTo.focus?.();
+    returnFocusTo = null;
 }
 
 function move(delta) {
@@ -104,6 +109,9 @@ function onGlobalKeydown(e) {
     }
     if (!isOpen.value) return;
     if (e.key === 'Escape') { close(); return; }
+    // The input is the dialog's only stop, so Tab stays in it instead of
+    // walking the covered page.
+    if (e.key === 'Tab') { e.preventDefault(); inputRef.value?.focus(); return; }
     if (e.key === 'ArrowDown') { e.preventDefault(); move(1); return; }
     if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); return; }
     if (e.key === 'Enter') { e.preventDefault(); commit(); }
@@ -174,23 +182,30 @@ function highlightSegments(text, q) {
                 ref="inputRef"
                 v-model="query"
                 type="text"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-controls="sg-palette-results"
+                :aria-expanded="flatRows.length > 0 ? 'true' : 'false'"
+                :aria-activedescendant="flatRows.length > 0 ? `sg-palette-row-${activeIndex}` : undefined"
+                :aria-label="i18n.t('search.label')"
                 :placeholder="i18n.t('search.placeholder')"
-                class="w-full px-4 py-3 text-sm bg-transparent border-b border-zinc-200 dark:border-zinc-700 outline-none text-zinc-900 dark:text-zinc-100 placeholder-zinc-500"
+                class="w-full px-4 py-3 text-sm bg-transparent border-b border-zinc-200 dark:border-zinc-700 outline-none text-zinc-900 dark:text-zinc-100 placeholder-ui-muted"
             >
-            <div v-if="query.trim() && flatRows.length === 0" class="px-4 py-6 text-center text-sm text-zinc-500">
+            <div v-if="query.trim() && flatRows.length === 0" role="status" class="px-4 py-6 text-center text-sm text-ui-muted">
                 {{ i18n.t('search.no_results') }}
             </div>
-            <ul v-else-if="flatRows.length > 0" role="listbox" :aria-label="i18n.t('search.label')" class="max-h-96 overflow-y-auto py-1.5">
+            <ul v-else-if="flatRows.length > 0" id="sg-palette-results" role="listbox" :aria-label="i18n.t('search.label')" class="max-h-96 overflow-y-auto py-1.5">
                 <template v-for="group in groups" :key="group.key">
-                    <li role="presentation" class="px-4 pt-2 pb-1 text-[10px] uppercase tracking-wider font-bold text-zinc-500">{{ i18n.t(group.labelKey) }}</li>
+                    <li role="presentation" class="px-4 pt-2 pb-1 text-[10px] uppercase tracking-wider font-bold text-ui-muted">{{ i18n.t(group.labelKey) }}</li>
                     <li
                         v-for="row in group.rows"
                         :key="rowKey(row)"
+                        :id="`sg-palette-row-${flatRows.indexOf(row)}`"
                         role="option"
                         :aria-selected="isActiveRow(row)"
                         :data-active="isActiveRow(row)"
                         class="mx-1.5 cursor-pointer rounded-lg px-3 py-2 text-sm transition-colors"
-                        :class="isActiveRow(row) ? 'bg-red-600/10 text-red-700 dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'"
+                        :class="isActiveRow(row) ? 'bg-red-600/10 text-red-700 dark:bg-red-400/15 dark:text-red-300' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'"
                         @mouseenter="activeIndex = flatRows.indexOf(row)"
                         @click="commit(row)"
                     >
@@ -198,20 +213,20 @@ function highlightSegments(text, q) {
                             v-for="(segment, idx) in highlightSegments(row.entry.name ?? row.entry.id, query)"
                             :key="idx"
                             :data-matched="segment.matched"
-                            :class="segment.matched && 'font-semibold text-red-600 dark:text-red-400'"
+                            :class="segment.matched && 'font-semibold text-red-700 dark:text-red-300'"
                         >{{ segment.value }}</span></span>
                         <!-- The alias that found this row: without it, a hit
                              for "Layout 238" would show only "Hero" and read
                              as a wrong result. -->
-                        <span v-if="row.alias" data-testid="search-row-alias" class="block text-xs text-zinc-500 dark:text-zinc-400"><span
+                        <span v-if="row.alias" data-testid="search-row-alias" class="block text-xs text-ui-muted"><span
                             v-for="(segment, idx) in highlightSegments(row.alias.name, query)"
                             :key="idx"
-                            :class="segment.matched && 'font-semibold text-red-600 dark:text-red-400'"
+                            :class="segment.matched && 'font-semibold text-red-700 dark:text-red-300'"
                         >{{ segment.value }}</span></span>
                     </li>
                 </template>
             </ul>
-            <div class="flex justify-end gap-3 border-t border-zinc-200 dark:border-zinc-700 px-4 py-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <div class="flex justify-end gap-3 border-t border-zinc-200 dark:border-zinc-700 px-4 py-2 text-[11px] text-ui-muted">
                 <span>{{ i18n.t('search.hint_navigate') }}</span>
                 <span>{{ i18n.t('search.hint_close') }}</span>
             </div>

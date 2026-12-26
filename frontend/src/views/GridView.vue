@@ -168,7 +168,7 @@ const chipClass = pillState;
             <header class="mb-6 flex flex-wrap items-end gap-4 justify-between" :class="view === 'board' && 'shrink-0'">
                 <div class="min-w-0">
                     <h1 :class="PAGE_TITLE">{{ i18n.t('grid.title') }}</h1>
-                    <p class="mt-2 max-w-2xl text-sm text-zinc-500 leading-relaxed">{{ i18n.t('grid.subtitle') }}</p>
+                    <p class="mt-2 max-w-2xl text-sm text-ui-muted leading-relaxed">{{ i18n.t('grid.subtitle') }}</p>
                 </div>
             </header>
 
@@ -182,7 +182,7 @@ const chipClass = pillState;
                     class="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors"
                     :class="chipClass(section === null)"
                     @click="section = null"
-                >{{ i18n.t('grid.filter_all') }} <span class="opacity-60">{{ entries.length }}</span></button>
+                >{{ i18n.t('grid.filter_all') }} <span class="font-normal">{{ entries.length }}</span></button>
                 <button
                     v-for="chip in chips"
                     :key="chip.section"
@@ -192,7 +192,7 @@ const chipClass = pillState;
                     class="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors"
                     :class="chipClass(section === chip.section)"
                     @click="section = chip.section"
-                >{{ catalog.sectionLabel(chip.section) }} <span class="opacity-60">{{ chip.count }}</span></button>
+                >{{ catalog.sectionLabel(chip.section) }} <span class="font-normal">{{ chip.count }}</span></button>
                 <div class="ml-auto flex items-center gap-2" role="group" :aria-label="i18n.t('grid.width_label')">
                     <button
                         v-for="width in widthOptions"
@@ -212,7 +212,7 @@ const chipClass = pillState;
                     data-testid="grid-filter-query"
                     :placeholder="i18n.t('grid.filter_placeholder')"
                     :aria-label="i18n.t('grid.filter_placeholder')"
-                    class="h-8 w-full sm:w-64 rounded-full border border-zinc-300 bg-white px-4 text-sm placeholder-zinc-500 dark:border-zinc-700 dark:bg-zinc-800"
+                    class="h-8 w-full sm:w-64 rounded-full border border-zinc-300 bg-white px-4 text-sm placeholder-ui-muted dark:border-zinc-700 dark:bg-zinc-800"
                 >
                 <!-- Tiles or the board, as in a file manager: two joined icon
                      buttons, the same entries and the same filter. -->
@@ -275,7 +275,7 @@ const chipClass = pillState;
                     />
                 </template>
             </div>
-            <p v-if="!catalog.loading && visible.length === 0" data-testid="grid-empty" class="mt-6 text-sm text-zinc-500">{{ i18n.t('grid.empty') }}</p>
+            <p v-if="!catalog.loading && visible.length === 0" data-testid="grid-empty" class="mt-6 text-sm text-ui-muted">{{ i18n.t('grid.empty') }}</p>
         </div>
     </div>
 </template>
