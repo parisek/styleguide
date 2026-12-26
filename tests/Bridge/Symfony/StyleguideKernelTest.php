@@ -82,6 +82,16 @@ final class StyleguideKernelTest extends TestCase
      */
     public static ?\Closure $onStat = null;
 
+    /** @var array{array<mixed>, array<mixed>, string|false} */
+    private array $environment = [[], [], false];
+
+    protected function setUp(): void
+    {
+        $this->environment = [$_SERVER, $_ENV, getenv('STYLEGUIDE_CACHE_DIR')];
+        unset($_SERVER['STYLEGUIDE_CACHE_DIR'], $_ENV['STYLEGUIDE_CACHE_DIR'], $_SERVER['DOCUMENT_ROOT']);
+        putenv('STYLEGUIDE_CACHE_DIR');
+    }
+
     protected function tearDown(): void
     {
         self::$onMove = null;
@@ -91,8 +101,8 @@ final class StyleguideKernelTest extends TestCase
         self::$onStat = null;
         ini_restore('error_log');
 
-        unset($_SERVER['STYLEGUIDE_CACHE_DIR'], $_ENV['STYLEGUIDE_CACHE_DIR'], $_SERVER['DOCUMENT_ROOT']);
-        putenv('STYLEGUIDE_CACHE_DIR');
+        [$_SERVER, $_ENV, $variable] = $this->environment;
+        putenv('STYLEGUIDE_CACHE_DIR' . ($variable === false ? '' : '=' . $variable));
 
         foreach ($this->cacheRoots as $dir) {
             self::removeDirectory($dir);
@@ -331,9 +341,10 @@ final class StyleguideKernelTest extends TestCase
      * that lives in a directory of that name must not go with it.
      */
     #[Test]
-    #[TestWith([''])]
-    #[TestWith(['/theme/static'])]
-    public function a_project_in_the_place_of_the_private_directory_survives(string $below): void
+    #[TestWith(['', false])]
+    #[TestWith(['/theme/static', false])]
+    #[TestWith(['/theme/static', true])]
+    public function a_project_in_the_place_of_the_private_directory_survives(string $below, bool $linked): void
     {
         $root = $this->cacheRoot();
         $static = $root . '/styleguide-kernel-' . fileowner($root) . $below;
@@ -341,9 +352,12 @@ final class StyleguideKernelTest extends TestCase
         chmod($root . '/styleguide-kernel-' . fileowner($root), 0o755);
         copy(self::STATIC_DIR . '/styleguide.yaml', $static . '/styleguide.yaml');
         $_SERVER['STYLEGUIDE_CACHE_DIR'] = $root;
+        if ($linked) {
+            symlink($static, $root . '/link');
+        }
 
         try {
-            (new StyleguideKernel('prod', false, $static))->getCacheDir();
+            (new StyleguideKernel('prod', false, $linked ? $root . '/link' : $static))->getCacheDir();
             self::fail('The directory was not refused.');
         } catch (CacheDirectoryException $e) {
             self::assertStringContainsString('must not hold it', $e->getMessage());

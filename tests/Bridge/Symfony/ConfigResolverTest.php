@@ -64,7 +64,9 @@ final class ConfigResolverTest extends TestCase
      */
     private function kernel(array $styleguide, bool $debug = true): Kernel
     {
-        $dir = sys_get_temp_dir() . '/sg-resolver-' . md5(serialize([$styleguide, $debug]));
+        // Its own directory for each kernel: two test runs at the same time
+        // would delete each other's container.
+        $dir = sys_get_temp_dir() . '/sg-resolver-' . bin2hex(random_bytes(8));
         $this->dirs[] = $dir;
         self::removeDirectory($dir);
 
@@ -190,9 +192,14 @@ final class ConfigResolverTest extends TestCase
     {
         $kernel = $this->kernel(['config_resolver' => 'test.resolver']);
 
-        $this->expectException(NotFoundHttpException::class);
-        $this->expectExceptionMessageMatches('/^No catalogue answers this request\.$/');
-        $kernel->handle($this->requestFrom($host), catch: false);
+        try {
+            $kernel->handle($this->requestFrom($host), catch: false);
+            self::fail('No exception for an unknown host.');
+        } catch (NotFoundHttpException $e) {
+            self::assertSame('No catalogue answers this request.', $e->getMessage());
+            // The resolver's own exception names the host.
+            self::assertNull($e->getPrevious());
+        }
     }
 
     /**
