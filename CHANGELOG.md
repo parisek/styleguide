@@ -8,6 +8,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+## [1.44.1] - 2026-12-26
+
 ### Security
 
 - **A request could render an entry that `components.include`, `pages.include` or a per-entry `auth` rule hides.** Twig reads a backslash as a slash, and the checks did not. A slug that is not one plain folder name now answers `404` on the catalogue, iframe and render addresses. Only a catalogue whose `templates_path` is one string was affected, not a list, and a request could not leave `templates_path`. Update when a catalogue on a public address uses one of the three.
@@ -2120,7 +2122,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 - **DOKUMENTACE sidebar group** — collapsible sidebar section grouping Foundations, Overview, and doc entries. Controlled by a new `nav.docs` i18n key (cs: `Dokumentace`, en: `Documentation`). The group is always present in the sidebar; doc entries appear below foundations + overview when `templates/doc/` is populated.
 - **General `responsive` front-comment flag** — new optional boolean YAML metadata key applicable to component, page, and doc templates (default `true`). When set to `false`, the SPA hides the responsive-width toolbar for that entry, useful for docs or fixed-layout demos where viewport resizing has no meaning.
 
-[Unreleased]: https://github.com/parisek/styleguide/compare/v1.44.0...HEAD
+[Unreleased]: https://github.com/parisek/styleguide/compare/v1.44.1...HEAD
+[1.44.1]: https://github.com/parisek/styleguide/compare/v1.44.0...v1.44.1
 [1.44.0]: https://github.com/parisek/styleguide/compare/v1.43.0...v1.44.0
 [1.43.0]: https://github.com/parisek/styleguide/compare/v1.42.1...v1.43.0
 [1.42.1]: https://github.com/parisek/styleguide/compare/v1.42.0...v1.42.1
