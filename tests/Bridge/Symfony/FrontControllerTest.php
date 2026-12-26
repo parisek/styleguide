@@ -21,7 +21,7 @@ final class FrontControllerTest extends TestCase
     private const ASSET_DIR = __DIR__ . '/../../fixtures/front-controller/static';
 
     /**
-     * @return iterable<string, array{array<string, string>, array<string, string>, array<string, string>, string, bool}>
+     * @return iterable<string, array{array<string, string|bool>, array<string, string>, array<string, string>, string, bool}>
      */
     public static function environments(): iterable
     {

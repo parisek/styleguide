@@ -185,6 +185,8 @@ Environment, read from `$_SERVER`, then `$_ENV`, then `getenv()`:
 | `APP_DEBUG` is `1`, `true`, `on` or `yes` | unchanged | on, except in `prod` and `production` |
 | `APP_DEBUG` has any other value, also an empty one | unchanged | off |
 
+The names match in any case, so `DEV` is `dev` here. `APP_DEBUG` is read with PHP's `FILTER_VALIDATE_BOOL`, which ignores case and space around the value.
+
 Until 1.42.1 only `APP_DEBUG=0` turned debug off, and every environment except `prod` had it on by default.
 
 #### `stubPath(): string`
