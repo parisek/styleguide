@@ -805,7 +805,7 @@ rendered the tile.
 
 Patterns below use the default mount, `/styleguide`. With `base_url` set, every one of them moves under that mount instead, cookie path included; nothing is served at `/styleguide` then.
 
-A `<slug>` is one plain folder name. A component, page, doc or render address with another slug answers `404`.
+A `<slug>` is one path segment and a plain folder name; the router ignores further segments. A component, page, doc or render address with another slug answers `404`.
 
 | Pattern | Purpose |
 |---|---|

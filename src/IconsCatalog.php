@@ -70,9 +70,44 @@ final class IconsCatalog
         'feturbulence',
     ];
 
+    /** Lower case. `xlink:` and `xml:` are the only prefixes: Alpine.js runs `:fill` as an expression. */
+    private const ALLOWED_ATTRIBUTES = [
+        'id', 'class', 'role', 'lang', 'tabindex', 'transform', 'viewbox', 'preserveaspectratio', 'version', 'xmlns',
+        'width', 'height', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'fx', 'fy', 'fr', 'd',
+        'points', 'pathlength', 'href',
+        'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin',
+        'stroke-miterlimit', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-opacity', 'vector-effect',
+        'paint-order',
+        'opacity', 'color', 'display', 'visibility', 'overflow', 'clip', 'clip-path', 'clip-rule', 'mask',
+        'mask-type', 'filter', 'cursor', 'pointer-events', 'mix-blend-mode', 'isolation', 'enable-background',
+        'transform-origin', 'transform-box',
+        'color-interpolation', 'color-interpolation-filters', 'color-rendering', 'shape-rendering', 'text-rendering',
+        'image-rendering', 'stop-color', 'stop-opacity', 'flood-color', 'flood-opacity', 'lighting-color',
+        'font', 'font-family', 'font-size', 'font-size-adjust', 'font-stretch', 'font-style', 'font-variant',
+        'font-weight', 'letter-spacing', 'word-spacing', 'text-anchor', 'text-decoration', 'text-transform',
+        'dominant-baseline', 'alignment-baseline', 'baseline-shift', 'direction', 'unicode-bidi', 'writing-mode',
+        'white-space',
+        'dx', 'dy', 'rotate', 'textlength', 'lengthadjust', 'startoffset', 'method', 'spacing', 'side',
+        'marker', 'marker-start', 'marker-mid', 'marker-end', 'markerwidth', 'markerheight', 'markerunits', 'refx',
+        'refy', 'orient',
+        'clippathunits', 'maskunits', 'maskcontentunits', 'patternunits', 'patterncontentunits', 'patterntransform',
+        'gradientunits', 'gradienttransform', 'spreadmethod', 'offset',
+        'filterunits', 'primitiveunits', 'in', 'in2', 'result', 'mode', 'type', 'values', 'stddeviation', 'edgemode',
+        'operator', 'k1', 'k2', 'k3', 'k4', 'order', 'kernelmatrix', 'divisor', 'bias', 'targetx', 'targety',
+        'preservealpha', 'kernelunitlength', 'surfacescale', 'diffuseconstant', 'specularconstant',
+        'specularexponent', 'scale', 'xchannelselector', 'ychannelselector', 'azimuth', 'elevation', 'z',
+        'pointsatx', 'pointsaty', 'pointsatz', 'limitingconeangle', 'radius', 'basefrequency', 'numoctaves', 'seed',
+        'stitchtiles', 'slope', 'intercept', 'amplitude', 'exponent', 'tablevalues',
+        'attributename', 'attributetype', 'begin', 'dur', 'end', 'min', 'max', 'restart', 'repeatcount', 'repeatdur',
+        'calcmode', 'keytimes', 'keysplines', 'keypoints', 'from', 'to', 'by', 'additive', 'accumulate', 'path',
+        'requiredfeatures', 'requiredextensions', 'systemlanguage', 'target',
+        'xlink:href', 'xml:space', 'xml:lang',
+    ];
+
     private const ALLOWED_CSS_FUNCTIONS = [
         'url', 'var', 'calc', 'rgb', 'rgba', 'hsl', 'hsla', 'color', 'color-mix', 'light-dark', 'lab', 'lch', 'oklab', 'oklch',
-        'hwb', 'min', 'max', 'clamp', 'circle', 'ellipse', 'inset', 'polygon', 'path', 'rect', 'xywh',
+        'hwb', 'linear-gradient', 'radial-gradient', 'conic-gradient', 'round', 'min', 'max', 'clamp', 'shape',
+        'circle', 'ellipse', 'inset', 'polygon', 'path', 'rect', 'xywh',
         'blur', 'brightness', 'contrast', 'drop-shadow', 'grayscale', 'hue-rotate', 'invert', 'opacity', 'saturate', 'sepia',
         'matrix', 'translate', 'translatex', 'translatey', 'scale', 'scalex', 'scaley', 'rotate', 'skewx', 'skewy',
     ];
@@ -269,14 +304,12 @@ final class IconsCatalog
     /**
      * Depth-first removal of executable/exfiltration vectors: every element
      * outside {@see self::ALLOWED_ELEMENTS}, an animation that targets a link,
-     * a handler or a style, comments and processing instructions, `on*` event-handler attributes (any
-     * casing/quoting — the parser already normalized both), `style`
-     * attributes (CSS can carry external `url(…)` fetches; the project-side
-     * icon contract bans embedded styling anyway — presentation attributes
-     * are the sanctioned channel), and URL-bearing attributes
-     * (`href`/`xlink:href`/`src`) whose value isn't a same-document fragment
-     * reference (`#…`) — entity decoding has already happened at parse time,
-     * so an encoded `javascript:` can't masquerade past the check. A
+     * a handler or a style, comments and processing instructions, every attribute
+     * outside {@see self::ALLOWED_ATTRIBUTES} and `aria-*` (a handler, `style`,
+     * and the directives of a framework in the project bundle), and a link
+     * whose value isn't a same-document fragment reference (`#…`) — entity
+     * decoding has already happened at parse time, so an encoded
+     * `javascript:` can't masquerade past the check. A
      * presentation attribute is CSS, see {@see self::hasUnsafeCss()}. A CDATA section
      * becomes escaped text, because an HTML parser can read it as markup.
      */
@@ -298,16 +331,15 @@ final class IconsCatalog
         }
 
         foreach (self::attributes($element) as $attribute) {
-            // From nodeName: localName keeps a prefix that the file does not
-            // declare, and HTML reads `xlink:href` as a link either way.
+            // nodeName, not localName: PHP keeps an undeclared prefix in either
+            // one, and HTML reads the full name.
             $name = strtolower($attribute->nodeName);
-            $name = substr($name, (int) strrpos(':' . $name, ':'));
-            if (str_starts_with($name, 'on') || in_array($name, ['style', 'base', 'ping'], true)
-                || (!self::isPlainText($name) && self::hasUnsafeCss($attribute->value))) {
+            $isKnown = in_array($name, self::ALLOWED_ATTRIBUTES, true) || str_starts_with($name, 'aria-');
+            if (!$isKnown || (!self::isPlainText($name) && self::hasUnsafeCss($attribute->value))) {
                 $element->removeAttributeNode($attribute);
                 continue;
             }
-            if (in_array($name, ['href', 'src'], true)) {
+            if (in_array($name, ['href', 'xlink:href'], true)) {
                 // Browsers trim/collapse control characters and whitespace
                 // before resolving a URL — mirror that before the check.
                 $value = (string) preg_replace('/[\x00-\x20]+/', '', $attribute->value);
@@ -321,9 +353,8 @@ final class IconsCatalog
     /** True for an attribute that a browser never reads as CSS. */
     private static function isPlainText(string $name): bool
     {
-        return in_array($name, ['id', 'class', 'href', 'role', 'begin', 'end'], true)
-            || str_starts_with($name, 'aria-')
-            || str_starts_with($name, 'data-');
+        return in_array($name, ['id', 'class', 'href', 'xlink:href', 'role', 'begin', 'end'], true)
+            || str_starts_with($name, 'aria-');
     }
 
     /**
@@ -333,10 +364,14 @@ final class IconsCatalog
      */
     private static function hasUnsafeCss(string $value): bool
     {
-        if (str_contains($value, '\\') || preg_match('/url\((?!\s*["\']?#)/i', $value) === 1) {
+        if (str_contains($value, '\\') || preg_match('/url\((?!\s*+["\']?#)/i', $value) !== 0) {
             return true;
         }
-        preg_match_all('/([a-z0-9_-]+)\(/i', $value, $functions);
+        // The id in `url("#Grad(1)")` is a string, not a function.
+        $value = preg_replace('/url\(\s*+(["\'])#[^"\'\x00-\x1f]*+\1\s*+\)/i', 'none', $value);
+        if ($value === null || preg_match_all('/(?<![a-z0-9_-])([a-z0-9_-]++)\(/i', $value, $functions) === false) {
+            return true;
+        }
 
         return array_diff(array_map(strtolower(...), $functions[1]), self::ALLOWED_CSS_FUNCTIONS) !== [];
     }

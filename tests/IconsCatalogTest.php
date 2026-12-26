@@ -183,8 +183,11 @@ final class IconsCatalogTest extends TestCase
         yield 'handler hidden by a twin' => ['<g xmlns:x="urn:x" onclick="alert(1)" x:onclick="1"/>', '<g xmlns:x="urn:x"/>'];
         yield 'link hidden by a twin' => ['<a href="javascript:alert(1)" xlink:href="#a"/>', '<a xlink:href="#a"/>'];
         yield 'style hidden by a twin' => ['<g xmlns:x="urn:x" style="fill:red" x:style="1"/>', '<g xmlns:x="urn:x"/>'];
-        yield 'css hidden by a twin' => ['<g xmlns:x="urn:x" mask="url(https://evil.example/a)" x:mask="none"/>', '<g xmlns:x="urn:x" x:mask="none"/>'];
+        yield 'css hidden by a twin' => ['<g xmlns:x="urn:x" mask="url(https://evil.example/a)" x:mask="none"/>', '<g xmlns:x="urn:x"/>'];
         yield 'animation hidden by a twin' => ['<a xmlns:x="urn:x"><set attributeName="href" x:attributeName="x" to="javascript:alert(1)"/></a>', '<a xmlns:x="urn:x"/>'];
+        yield 'framework directive' => ['<g x-data="{}" x-init="location = 1" hx-get="/a" data-hx-get="/a"/>', '<g/>'];
+        yield 'framework shorthand' => ['<g :fill="alert(1)" x-bind:fill="alert(1)"/>', '<g/>'];
+        yield 'function after a quoted id' => ['<path fill="url(&quot;#a&quot;) image-set(&quot;https://evil.example/a&quot; 1x)"/>', '<path/>'];
         yield 'mixed quotes' => ['<path fill="url(&quot;\'#a&quot;)"/>', '<path/>'];
         yield 'escaped function' => ['<path mask="image-se\\74 (\'https://evil.example/a\' 1x)"/>', '<path/>'];
         yield 'base' => ['<g xml:base="https://evil.example/"/>', '<g/>'];
@@ -224,7 +227,7 @@ final class IconsCatalogTest extends TestCase
     {
         $markup = '<defs><linearGradient id="a"><stop offset="0"/></linearGradient><clipPath id="b"><rect width="1" height="1"/></clipPath></defs>'
             . '<g clip-path="url(#b)"><path fill="url(#a)" stroke="rgba(0, 0, 0, .5)" transform="translate(1 2) rotate(45)" d="M0 0h1"/><use xlink:href="#a"/></g>'
-            . '<g id="Grad(1)" class="w-(--x)" aria-label="f(x)" data-a="g(x)" clip-path="circle(50%)" filter="blur(1px)" fill="hwb(0 0% 0%)" stroke="light-dark(white, black)"/><set attributeName="opacity" to="1" begin="pulse.repeat(2)" end="a.end"/><use href="#Grad(1)"/>'
+            . '<g id="Grad(1)" class="w-(--x)" aria-label="f(x)" clip-path="circle(50%)" filter="blur(1px)" fill="hwb(0 0% 0%)" stroke="light-dark(white, black)"/><set attributeName="opacity" to="1" begin="pulse.repeat(2)" end="a.end"/><use href="#Grad(1)" fill="url(&quot;#Grad(1)&quot;)"/>'
             . '<circle r="1"><animate attributeName="opacity" values="0;1" dur="1s"/></circle>';
 
         self::assertSame($markup, $this->sanitized($markup));
