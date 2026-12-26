@@ -287,6 +287,7 @@ final class Styleguide
      *   auth?: callable(array<string,mixed>):bool,
      *   translations_path?: string|null,
      *   source_locale?: string|null,
+     *   autoescape?: bool,
      * } $config
      *
      * `dist_path` is @internal for tests only (points `dispatchSpa()` at a
@@ -326,6 +327,14 @@ final class Styleguide
      * a fully-built Environment is provided, since the package never
      * mutates options on a consumer-owned env.
      *
+     * `autoescape: true` turns escaping on for the whole project: Twig's `html`
+     * strategy on the package's own environment, and the `|typography` input,
+     * which Twig's strategy does not reach. A template then marks HTML with
+     * `|raw`. It is project-truth, so `bootstrap:` accepts it: a template is
+     * written for one mode, whoever renders it. Cannot be combined with
+     * `twig`, because the host owns that environment. An explicit
+     * `twig_options.autoescape` still wins for Twig's strategy.
+     *
      * Conventional namespaces are auto-registered when the matching directory
      * exists. Under `templates_path`: `@component` (`/component`), `@macro`
      * (`/macro`), `@page` (`/page`), `@static` (root). Under `static_path`:
@@ -362,6 +371,21 @@ final class Styleguide
         if (($config['twig'] ?? null) !== null && ($config['twig_extensions'] ?? []) !== []) {
             throw new \InvalidArgumentException(
                 "Styleguide: config key 'twig_extensions' cannot be combined with 'twig'. Register the extensions on your own environment.",
+            );
+        }
+
+        if (array_key_exists('autoescape', $config) && !is_bool($config['autoescape'])) {
+            throw new \InvalidArgumentException(sprintf(
+                "Styleguide: config key 'autoescape' must be a boolean, got %s",
+                get_debug_type($config['autoescape']),
+            ));
+        }
+
+        // Refused, not ignored: a project that asks for escaping must not
+        // believe it has it while its own environment runs without.
+        if (($config['twig'] ?? null) !== null && ($config['autoescape'] ?? false)) {
+            throw new \InvalidArgumentException(
+                "Styleguide: config key 'autoescape' cannot be combined with 'twig'. Set the option on your own environment, and register its TypographyExtension with escape_input: true.",
             );
         }
 
@@ -414,6 +438,7 @@ final class Styleguide
             // unchanged. Only read when `translations_path` is set; null
             // opts out.
             'source_locale' => 'en_US',
+            'autoescape' => false,
         ];
 
         // Load styleguide.yaml content config (favicon, iframe.css/js/fonts, etc.)
@@ -627,7 +652,7 @@ final class Styleguide
      *         `bootstrap.templates_path` / `bootstrap.static_path` string, contains a forbidden
      *         run-truth key (see {@see self::RUN_TRUTH_KEYS} for the exhaustive list, top-level and
      *         nested alike), or has a present-but-optional key (`default_locale`, `base_url`, `typography_config`,
-     *         `translations_path`, `source_locale`, `namespaces`, `namespaces.*`, `twig_context`) of the wrong type. Each message names the
+     *         `translations_path`, `source_locale`, `autoescape`, `namespaces`, `namespaces.*`, `twig_context`) of the wrong type. Each message names the
      *         file and the specific problem — this method never falls back to a guessed default for
      *         a required key and never coerces or silently drops a malformed optional one, because a
      *         guessed `templates_path` that's wrong, or a forbidden key that's quietly ignored, is a
@@ -821,6 +846,16 @@ final class Styleguide
                 ? null
                 : $bootstrap['source_locale'];
         }
+        if (array_key_exists('autoescape', $bootstrap)) {
+            if (!is_bool($bootstrap['autoescape'])) {
+                throw new \InvalidArgumentException(sprintf(
+                    "Styleguide::fromYaml(): '%s' key 'bootstrap.autoescape' must be a boolean, got %s",
+                    $path,
+                    get_debug_type($bootstrap['autoescape']),
+                ));
+            }
+            $config['autoescape'] = $bootstrap['autoescape'];
+        }
         if (array_key_exists('namespaces', $bootstrap)) {
             if (!is_array($bootstrap['namespaces']) || array_is_list($bootstrap['namespaces'])) {
                 throw new \InvalidArgumentException(sprintf(
@@ -974,10 +1009,13 @@ final class Styleguide
         $options = array_merge([
             'cache' => false,
             'debug' => true,
-            'autoescape' => false,
+            'autoescape' => $this->config['autoescape'] ? 'html' : false,
         ], $overrides);
 
         $twig = new Environment($loader, $options);
+        if ($this->config['autoescape']) {
+            $twig->addExtension(new Twig\AutoescapeExtension());
+        }
 
         // Run-truth hook: the host adds its own functions (`url()`) to the
         // package's own environment without handing the environment over.
@@ -1176,6 +1214,7 @@ final class Styleguide
             $twig->addExtension(new \Parisek\Twig\TypographyExtension(
                 $arg,
                 fn(): string => (string) $this->config['default_locale'],
+                escape_input: $this->config['autoescape'],
             ));
         }
 
@@ -3388,6 +3427,15 @@ final class Styleguide
         }
 
         return $rows;
+    }
+
+    /**
+     * @internal Read by {@see MaintenanceRenderer}: the mode decides what a
+     *           committed outage screen says.
+     */
+    public function escapesOutput(): bool
+    {
+        return $this->config['autoescape'];
     }
 
     /**

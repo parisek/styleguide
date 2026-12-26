@@ -252,3 +252,37 @@ extending the `styleguide-render-tagger` Claude skill, a separate piece of
 tooling outside this repo (tracked as item 5 under *Phase 3 — Cross-project
 adoption* in
 [`docs/superpowers/specs/2026-07-04-storybook-lite-2.0-design.md`](superpowers/specs/2026-07-04-storybook-lite-2.0-design.md)).
+
+## Turn on escaping
+
+Without `autoescape` a template prints fixture and CMS values as they come: a
+quote in a value closes the attribute, a tag in a title runs in the browser.
+
+1. Add `|raw` where a value is meant to hold HTML: `{{ body|raw }}`,
+   `{{ body|raw|typography }}`. Put `|raw` directly before `|typography`; a
+   filter between them, such as `|default` or `|format`, drops the mark. The
+   output does not change while the key is off, so this step can ship alone.
+2. Change `_x()` and `__()` to `_xt()` and `__t()` where the source string holds
+   HTML or an entity such as `&copy;`.
+3. Add `|raw` where a component is stored in a variable first:
+   `{% set card = component_card({...}) %}{{ card|raw }}`.
+4. Turn the key on in `styleguide.yaml`:
+
+   ```yaml
+   bootstrap:
+     autoescape: true
+   ```
+
+   `new Styleguide([...])` does not read `bootstrap:`. Pass `'autoescape' => true`
+   there. A project that passes its own `twig` environment sets
+   `autoescape: 'html'` there and registers its own
+   `new TypographyExtension(..., escape_input: true)`. Without that the package
+   adds one that does not escape.
+5. Remove `|typography` from attributes. It can turn an escaped quote back into
+   a plain one, with the key on too.
+6. Run `vendor/bin/styleguide maintenance:render` again if the project commits
+   an outage screen. `--check` reports it as stale after the change.
+7. Compare the catalogue before and after. A tag that shows as text marks a
+   missing `|raw`.
+
+Use the same mode in the CMS that renders the templates in production.
