@@ -385,7 +385,7 @@ final class Styleguide
         // believe it has it while its own environment runs without.
         if (($config['twig'] ?? null) !== null && ($config['autoescape'] ?? false)) {
             throw new \InvalidArgumentException(
-                "Styleguide: config key 'autoescape' cannot be combined with 'twig'. Set the option on your own environment.",
+                "Styleguide: config key 'autoescape' cannot be combined with 'twig'. Set the option on your own environment, and register its TypographyExtension with escape_input: true.",
             );
         }
 
@@ -652,7 +652,7 @@ final class Styleguide
      *         `bootstrap.templates_path` / `bootstrap.static_path` string, contains a forbidden
      *         run-truth key (see {@see self::RUN_TRUTH_KEYS} for the exhaustive list, top-level and
      *         nested alike), or has a present-but-optional key (`default_locale`, `base_url`, `typography_config`,
-     *         `translations_path`, `source_locale`, `namespaces`, `namespaces.*`, `twig_context`) of the wrong type. Each message names the
+     *         `translations_path`, `source_locale`, `autoescape`, `namespaces`, `namespaces.*`, `twig_context`) of the wrong type. Each message names the
      *         file and the specific problem — this method never falls back to a guessed default for
      *         a required key and never coerces or silently drops a malformed optional one, because a
      *         guessed `templates_path` that's wrong, or a forbidden key that's quietly ignored, is a

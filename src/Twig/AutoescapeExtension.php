@@ -15,5 +15,9 @@ use Twig\Extension\AbstractExtension;
  * follow the escaping strategy either. Without this class two catalogues in
  * one PHP process, or in one cache directory, share a compiled template, and
  * the first one decides if the second one escapes.
+ *
+ * It separates key on from key off only. Two catalogues that both have the key
+ * on, and set the escaping back in `twig_options` or in their own
+ * `TypographyExtension`, need their own process and cache directory.
  */
 final class AutoescapeExtension extends AbstractExtension {}

@@ -274,10 +274,15 @@ quote in a value closes the attribute, a tag in a title runs in the browser.
    ```
 
    `new Styleguide([...])` does not read `bootstrap:`. Pass `'autoescape' => true`
-   there. A project that passes its own `twig` environment sets the option there.
-5. Run `vendor/bin/styleguide maintenance:render` again if the project commits
+   there. A project that passes its own `twig` environment sets
+   `autoescape: 'html'` there and registers its own
+   `new TypographyExtension(..., escape_input: true)`. Without that the package
+   adds one that does not escape.
+5. Remove `|typography` from attributes. It can turn an escaped quote back into
+   a plain one, with the key on too.
+6. Run `vendor/bin/styleguide maintenance:render` again if the project commits
    an outage screen. `--check` reports it as stale after the change.
-6. Compare the catalogue before and after. A tag that shows as text marks a
+7. Compare the catalogue before and after. A tag that shows as text marks a
    missing `|raw`.
 
 Use the same mode in the CMS that renders the templates in production.
