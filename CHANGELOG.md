@@ -8,6 +8,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+## [1.44.2] - 2026-12-26
+
 ### Fixed
 
 - **The Symfony micro-kernel refuses a temp directory in which any local user could replace its cache.** The cache holds PHP that the kernel runs. The kernel checked its own directory, but not whether everybody can write to the one above it without the sticky bit. A normal `/tmp` has that bit and needs no change. **On a host whose temp directory has mode 0777 the catalogue now answers 500, with the reason in the PHP error log.** Set the sticky bit with `chmod +t`, or name a private directory in `STYLEGUIDE_CACHE_DIR`. Windows is not affected.
@@ -2130,7 +2132,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 - **DOKUMENTACE sidebar group** — collapsible sidebar section grouping Foundations, Overview, and doc entries. Controlled by a new `nav.docs` i18n key (cs: `Dokumentace`, en: `Documentation`). The group is always present in the sidebar; doc entries appear below foundations + overview when `templates/doc/` is populated.
 - **General `responsive` front-comment flag** — new optional boolean YAML metadata key applicable to component, page, and doc templates (default `true`). When set to `false`, the SPA hides the responsive-width toolbar for that entry, useful for docs or fixed-layout demos where viewport resizing has no meaning.
 
-[Unreleased]: https://github.com/parisek/styleguide/compare/v1.44.1...HEAD
+[Unreleased]: https://github.com/parisek/styleguide/compare/v1.44.2...HEAD
+[1.44.2]: https://github.com/parisek/styleguide/compare/v1.44.1...v1.44.2
 [1.44.1]: https://github.com/parisek/styleguide/compare/v1.44.0...v1.44.1
 [1.44.0]: https://github.com/parisek/styleguide/compare/v1.43.0...v1.44.0
 [1.43.0]: https://github.com/parisek/styleguide/compare/v1.42.1...v1.43.0
