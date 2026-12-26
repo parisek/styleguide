@@ -70,6 +70,11 @@ final class IconsCatalog
         'feturbulence',
     ];
 
+    private const ALLOWED_CSS_FUNCTIONS = [
+        'url', 'var', 'calc', 'rgb', 'rgba', 'hsl', 'hsla', 'color', 'color-mix', 'lab', 'lch', 'oklab', 'oklch',
+        'matrix', 'translate', 'translatex', 'translatey', 'scale', 'scalex', 'scaley', 'rotate', 'skewx', 'skewy',
+    ];
+
     /**
      * Builds the normalized catalog, or null when the yaml block is absent
      * or carries no renderable group — the template gates the whole section
@@ -266,8 +271,7 @@ final class IconsCatalog
      * (`href`/`xlink:href`/`src`) whose value isn't a same-document fragment
      * reference (`#…`) — entity decoding has already happened at parse time,
      * so an encoded `javascript:` can't masquerade past the check. A
-     * presentation attribute is CSS: it keeps `url(#…)` and loses any other
-     * `url(…)` and any backslash, which can spell `url` in CSS. A CDATA section
+     * presentation attribute is CSS, see {@see self::hasUnsafeCss()}. A CDATA section
      * becomes escaped text, because an HTML parser can read it as markup.
      */
     private static function sanitizeNode(\DOMElement $element): void
@@ -291,10 +295,12 @@ final class IconsCatalog
             if (!$attribute instanceof \DOMAttr) {
                 continue;
             }
-            $name = strtolower($attribute->localName ?? $attribute->name);
-            $loadsOutside = preg_match('/url\(\s*["\']?\s*(?!["\'\s#])/i', $attribute->value) === 1;
-            if (str_starts_with($name, 'on') || $name === 'style' || $name === 'base'
-                || $loadsOutside || str_contains($attribute->value, '\\')) {
+            // From nodeName: localName keeps a prefix that the file does not
+            // declare, and HTML reads `xlink:href` as a link either way.
+            $name = strtolower($attribute->nodeName);
+            $name = substr($name, (int) strrpos(':' . $name, ':'));
+            if (str_starts_with($name, 'on') || in_array($name, ['style', 'base', 'ping'], true)
+                || self::hasUnsafeCss($attribute->value)) {
                 $element->removeAttributeNode($attribute);
                 continue;
             }
@@ -307,6 +313,21 @@ final class IconsCatalog
                 }
             }
         }
+    }
+
+    /**
+     * True when a CSS value can load an outside address: a function that is
+     * not on the list (`image-set()` takes a plain string), a `url(…)` that is
+     * no fragment, or a backslash, which can spell either one.
+     */
+    private static function hasUnsafeCss(string $value): bool
+    {
+        if (str_contains($value, '\\') || preg_match('/url\(\s*["\']?\s*(?!["\'\s#])/i', $value) === 1) {
+            return true;
+        }
+        preg_match_all('/([a-z0-9_-]+)\(/i', $value, $functions);
+
+        return array_diff(array_map(strtolower(...), $functions[1]), self::ALLOWED_CSS_FUNCTIONS) !== [];
     }
 
     private static function animatesUnsafely(\DOMElement $element): bool

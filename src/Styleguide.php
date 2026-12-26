@@ -3568,21 +3568,26 @@ final class Styleguide
      */
     private function dispatch(array $route, Http\Request $request): Http\Result
     {
-        // Before `auth` and the include filters: both judge the slug as it was
-        // sent, and Twig reads `..\component\x` as another entry.
-        if (isset($route['slug']) && PathGuard::isLexicallyUnsafe((string) $route['slug'])) {
-            return $this->notInCatalogue($route);
-        }
-
         if (!$this->isAuthorized($route)) {
             return Http\Result::text('403 Forbidden', 403, ['Content-Type' => 'text/plain; charset=utf-8']);
         }
 
-        if ($this->isHiddenEntryRoute($route)) {
+        // `auth` and the include filters judge the slug as it was sent, and Twig
+        // reads `..\component\x` as another entry. Their yes does not count for
+        // it. The API endpoints check the slug themselves.
+        $isAmbiguous = $route['type'] !== 'api' && isset($route['slug']) && !PathGuard::isPlainName((string) $route['slug']);
+
+        if ($isAmbiguous || $this->isHiddenEntryRoute($route)) {
             // `components.include` and `pages.include`: an entry outside the list
             // is not in this catalogue. The check is on the request only; a
             // listed component that calls a hidden one still renders it.
-            return $this->notInCatalogue($route);
+            return $route['type'] === 'api'
+                ? Http\Result::text(
+                    (string) json_encode(['error' => 'Not in this catalogue']),
+                    404,
+                    ['Content-Type' => 'application/json; charset=utf-8'],
+                )
+                : Http\Result::text('Not in this catalogue', 404, ['Content-Type' => 'text/plain; charset=utf-8']);
         }
 
         return match ($route['type']) {
@@ -3591,18 +3596,6 @@ final class Styleguide
             'api' => $this->dispatchApi($route),
             default => $this->dispatchSpa($route),
         };
-    }
-
-    /** @param array<string, mixed> $route */
-    private function notInCatalogue(array $route): Http\Result
-    {
-        return $route['type'] === 'api'
-            ? Http\Result::text(
-                (string) json_encode(['error' => 'Not in this catalogue']),
-                404,
-                ['Content-Type' => 'application/json; charset=utf-8'],
-            )
-            : Http\Result::text('Not in this catalogue', 404, ['Content-Type' => 'text/plain; charset=utf-8']);
     }
 
     /**

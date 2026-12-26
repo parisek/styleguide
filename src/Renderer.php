@@ -486,8 +486,10 @@ final class Renderer
     {
         // Twig turns a backslash into a slash, so a slug could name another
         // entry. `renderObserved()` reaches this without the HTTP check.
-        if (PathGuard::isLexicallyUnsafe($slug)) {
-            return null;
+        foreach (explode('/', $slug) as $segment) {
+            if (!PathGuard::isPlainName($segment)) {
+                return null;
+            }
         }
 
         $loader = $this->twig->getLoader();

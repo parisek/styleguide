@@ -159,7 +159,9 @@ final class IconsCatalogTest extends TestCase
         self::assertStringContainsString('<path d="M4 12h16"/>', $icon['svg']);
     }
 
-    /** @return iterable<string, array{string, string}> */
+    private const XLINK = ' xmlns:xlink="http://www.w3.org/1999/xlink"';
+
+    /** @return iterable<string, array{0: string, 1: string, 2?: string}> */
     public static function markupAnHtmlParserRunsOrLoads(): iterable
     {
         yield 'cdata in desc' => ['<desc><p><![CDATA[><img src=x onerror=alert(1)>]]></p></desc>', ''];
@@ -172,29 +174,35 @@ final class IconsCatalogTest extends TestCase
         yield 'set link' => ['<a><set attributeName="xlink:href" to="javascript:alert(1)"/></a>', '<a/>'];
         yield 'animated handler' => ['<set attributeName="onclick" to="alert(1)"/>', ''];
         yield 'outside url' => ['<path fill="url( \'https://evil.example/a\')"/>', '<path/>'];
+        yield 'undeclared prefix' => ['<a xlink:href="javascript:alert(1)"/>', '<a/>', ''];
+        yield 'uppercase undeclared prefix' => ['<a XLINK:HREF="javascript:alert(1)"/>', '<a/>', ''];
+        yield 'image-set' => ['<path mask="image-set(\'https://evil.example/a\' 1x)"/>', '<path/>'];
+        yield 'prefixed image-set' => ['<path cursor="-webkit-image-set(\'https://evil.example/a\' 1x), auto"/>', '<path/>'];
+        yield 'animated image-set' => ['<path><set attributeName="mask" to="image-set(\'https://evil.example/a\' 1x)"/></path>', '<path><set attributeName="mask"/></path>'];
+        yield 'ping' => ['<a href="#a" ping="https://evil.example/a"/>', '<a href="#a"/>'];
         yield 'escaped outside url' => ['<path fill="u\\72l(https://evil.example/a)"/>', '<path/>'];
     }
 
     #[DataProvider('markupAnHtmlParserRunsOrLoads')]
-    public function testMarkupThatAnHtmlParserRunsOrLoadsIsRemoved(string $markup, string $expected): void
+    public function testMarkupThatAnHtmlParserRunsOrLoadsIsRemoved(string $markup, string $expected, string $xlink = self::XLINK): void
     {
-        self::assertSame($expected, $this->sanitized($markup));
+        self::assertSame($expected, $this->sanitized($markup, $xlink));
     }
 
     public function testDrawingMarkupStaysAsWritten(): void
     {
         $markup = '<defs><linearGradient id="a"><stop offset="0"/></linearGradient><clipPath id="b"><rect width="1" height="1"/></clipPath></defs>'
-            . '<g clip-path="url(#b)"><path fill="url(#a)" d="M0 0h1"/><use xlink:href="#a"/></g>'
+            . '<g clip-path="url(#b)"><path fill="url(#a)" stroke="rgba(0, 0, 0, .5)" transform="translate(1 2) rotate(45)" d="M0 0h1"/><use xlink:href="#a"/></g>'
             . '<circle r="1"><animate attributeName="opacity" values="0;1" dur="1s"/></circle>';
 
         self::assertSame($markup, $this->sanitized($markup));
     }
 
-    private function sanitized(string $markup): string
+    private function sanitized(string $markup, string $xlink = self::XLINK): string
     {
         $dir = sys_get_temp_dir() . '/sg-icon-' . bin2hex(random_bytes(6));
         mkdir($dir);
-        $open = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1 1">';
+        $open = '<svg xmlns="http://www.w3.org/2000/svg"' . $xlink . ' viewBox="0 0 1 1">';
         file_put_contents($dir . '/i.svg', $open . $markup . '</svg>');
         try {
             $result = IconsCatalog::build($dir, $this->config([['name' => 'i', 'file' => '/i.svg']]));
@@ -202,9 +210,15 @@ final class IconsCatalogTest extends TestCase
             unlink($dir . '/i.svg');
             rmdir($dir);
         }
-        $svg = (string) ($result['groups'][0]['items'][0]['svg'] ?? '');
+        $svg = $result['groups'][0]['items'][0]['svg'] ?? null;
+        self::assertIsString($svg, 'the icon did not parse');
+        // An empty root is written as `<svg …/>`.
+        if ($svg === substr($open, 0, -1) . '/>') {
+            return '';
+        }
+        self::assertStringStartsWith($open, $svg);
 
-        return str_ends_with($svg, '"/>') && !str_contains($svg, '</svg>') ? '' : substr($svg, strlen($open), -strlen('</svg>'));
+        return substr($svg, strlen($open), -strlen('</svg>'));
     }
 
     public function testNonPixelDimensionsAreDroppedWithoutViewBoxSynthesis(): void
