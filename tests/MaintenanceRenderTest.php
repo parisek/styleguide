@@ -412,4 +412,45 @@ final class MaintenanceRenderTest extends TestCase
         self::assertStringContainsString('has nothing to render', $stderr);
         self::assertFileDoesNotExist($this->tempDir . '/templates/' . MaintenanceRenderer::OUTPUT_RELATIVE);
     }
+
+    #[Test]
+    public function the_project_supplies_the_tab_title(): void
+    {
+        $title = $this->tempDir . '/templates/page/maintenance/title.twig';
+        $output = $this->tempDir . '/templates/' . MaintenanceRenderer::OUTPUT_RELATIVE;
+        $argv = ['maintenance:render', '--config=' . $this->tempDir . '/styleguide.yaml'];
+
+        self::assertSame(0, $this->runCli($argv)[0]);
+        self::assertStringContainsString('<title>The site is briefly unavailable</title>', (string) file_get_contents($output));
+
+        // The new file makes the committed screen stale, like any other template of the page.
+        file_put_contents($title, "{# tab #}\n<b>{{ __('Back soon') }}</b>\n");
+        self::assertSame(1, $this->runCli([...$argv, '--check'])[0]);
+
+        self::assertSame(0, $this->runCli($argv)[0]);
+        self::assertStringContainsString('<title>Back soon</title>', (string) file_get_contents($output));
+        self::assertSame(0, $this->runCli([...$argv, '--check'])[0]);
+    }
+
+    #[Test]
+    public function an_empty_title_file_keeps_the_default_title(): void
+    {
+        file_put_contents($this->tempDir . '/templates/page/maintenance/title.twig', "{# empty #}\n");
+
+        $html = (new MaintenanceRenderer(Styleguide::fromYaml($this->tempDir . '/styleguide.yaml')))->render('', 'en');
+
+        self::assertStringContainsString('<title>The site is briefly unavailable</title>', $html);
+    }
+
+    #[Test]
+    public function the_title_is_escaped_once_when_the_project_escapes_its_output(): void
+    {
+        file_put_contents($this->tempDir . '/templates/page/maintenance/title.twig', "{% set text = 'Repairs & upgrades <soon>' %}{{ text }}\n");
+        $config = $this->tempDir . '/styleguide.yaml';
+        file_put_contents($config, str_replace("bootstrap:\n", "bootstrap:\n  autoescape: true\n", (string) file_get_contents($config)));
+
+        $html = (new MaintenanceRenderer(Styleguide::fromYaml($config)))->render('', 'en');
+
+        self::assertStringContainsString('<title>Repairs &amp; upgrades &lt;soon&gt;</title>', $html);
+    }
 }

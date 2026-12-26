@@ -980,10 +980,21 @@ $html = (new MaintenanceRenderer(Styleguide::fromYaml($config)))
 
 **Overriding the shell.** A file at `<templates_path>/maintenance-document.twig`
 wins over the packaged one. It receives `stylesheet` (already stripped) and
-`langcode`, and renders `page_maintenance()` itself. The packaged shell also
-sets the document title through the contextless `__('The site is briefly
-unavailable')` — a project translates it by adding that msgid to its catalogue;
-untranslated it falls back to English in the browser tab only.
+`langcode`, and renders `page_maintenance()` itself.
+
+**The tab title (since 1.45.0).** The packaged shell prints the text of the
+optional `<templates_path>/page/maintenance/title.twig`, without its tags. The
+file is a template of the project, so the project translates it with its own
+domain and its string tools see it:
+
+```twig
+{{ _x('The site is briefly unavailable', 'my-theme', 'my-theme') }}
+```
+
+Without the file, or when it prints nothing, the title is the contextless
+`__('The site is briefly unavailable')`, as before. No template of the project
+contains that msgid, so a string extractor drops it from the catalogue and the
+next render has an English title. The fingerprint covers the file.
 
 ## Web-server rewrite — convention, not contract
 

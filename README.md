@@ -1303,10 +1303,19 @@ A file at `<templates_path>/maintenance-document.twig` wins over the packaged
 one. It receives `stylesheet` (already stripped) and `langcode`, and renders
 `page_maintenance()` itself.
 
-The packaged shell sets the document title through a contextless
-`__('The site is briefly unavailable')` — a project translates it by adding that
-msgid to its catalogue; untranslated it falls back to English in the browser tab
-only.
+### The tab title
+
+Put the title in `<templates_path>/page/maintenance/title.twig`:
+
+```twig
+{{ _x('The site is briefly unavailable', 'my-theme', 'my-theme') }}
+```
+
+It is a template of your project, so your string extractor finds the text and
+your catalogue keeps the translation. Without the file the packaged shell uses
+the contextless `__('The site is briefly unavailable')`, which a project
+translates by hand in its catalogue. An extractor removes such an entry, and the
+next render has an English title.
 
 ### Serving it
 
