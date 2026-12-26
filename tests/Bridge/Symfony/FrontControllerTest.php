@@ -245,7 +245,7 @@ final class FrontControllerTest extends TestCase
         $temp = sys_get_temp_dir() . '/sg-no-ini-set-' . bin2hex(random_bytes(4));
         mkdir($temp, 0o700);
         $code = sprintf(
-            'require %s; $_SERVER["APP_ENV"] = "prod"; $_SERVER["REQUEST_URI"] = "/styleguide/"; %s::run(%s);',
+            'require %s; $_SERVER["APP_ENV"] = "prod"; $_SERVER["REQUEST_URI"] = "/styleguide/"; %s::run(%s); fwrite(STDERR, "status " . http_response_code());',
             var_export(\dirname(__DIR__, 3) . '/vendor/autoload.php', true),
             FrontController::class,
             var_export(self::STATIC_DIR, true),
@@ -267,6 +267,7 @@ final class FrontControllerTest extends TestCase
         }
 
         self::assertSame(0, $status, $body . $errors);
+        self::assertStringContainsString('status 200', $errors);
         self::assertStringStartsWith('<!doctype html>', strtolower($body));
     }
 
@@ -320,6 +321,7 @@ final class FrontControllerTest extends TestCase
     public function debug_leaves_display_errors_to_symfony(): void
     {
         $_SERVER['APP_ENV'] = 'dev';
+        $_SERVER['APP_DEBUG'] = '1';
         ini_set('display_errors', '1');
 
         try {
