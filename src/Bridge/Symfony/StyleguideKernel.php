@@ -383,7 +383,9 @@ class StyleguideKernel extends Kernel
     private static function privateTempDir(string $tempDir): string
     {
         $uid = self::effectiveUid($tempDir);
-        $dir = rtrim($tempDir, '/\\') . '/styleguide-kernel-' . $uid;
+        // A backslash is a separator on Windows only. Elsewhere it belongs to
+        // the name, and without it this would be another directory.
+        $dir = rtrim($tempDir, \DIRECTORY_SEPARATOR === '\\' ? '/\\' : '/') . '/styleguide-kernel-' . $uid;
 
         if (!is_dir($dir)) {
             if (!@mkdir($dir, 0o700)) {
@@ -678,12 +680,15 @@ class StyleguideKernel extends Kernel
     /**
      * Whether $path is $dir or lies below it. Compares the directories, not
      * their names: a file system that ignores case knows one by many names.
+     *
+     * With open_basedir PHP may not look at $dir. Then the names decide, or a
+     * path inside would pass as one outside.
      */
     private static function isInside(string $path, string $dir): bool
     {
         $target = @stat($dir);
         if ($target === false) {
-            return false;
+            return str_starts_with($path . \DIRECTORY_SEPARATOR, rtrim($dir, '/\\') . \DIRECTORY_SEPARATOR);
         }
 
         do {

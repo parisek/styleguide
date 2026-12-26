@@ -277,6 +277,56 @@ final class StyleguideKernelTest extends TestCase
     }
 
     #[Test]
+    public function a_trailing_backslash_belongs_to_the_name(): void
+    {
+        if (\DIRECTORY_SEPARATOR === '\\') {
+            self::markTestSkipped('A backslash is a separator on Windows.');
+        }
+
+        $root = $this->cacheRoot();
+        mkdir($root . '/cache');
+        mkdir($root . '/cache\\');
+        $_SERVER['STYLEGUIDE_CACHE_DIR'] = $root . '/cache\\';
+
+        self::assertStringStartsWith(
+            realpath($root) . '/cache\\/',
+            (new StyleguideKernel('prod', false, self::STATIC_DIR))->getCacheDir(),
+        );
+        self::assertSame(['.', '..'], scandir($root . '/cache'));
+    }
+
+    /**
+     * In a child process: open_basedir cannot be taken back.
+     */
+    #[Test]
+    public function the_document_root_counts_when_open_basedir_hides_it(): void
+    {
+        $root = (string) realpath($this->cacheRoot());
+        mkdir($root . '/static');
+        mkdir($root . '/cache');
+        copy(self::STATIC_DIR . '/styleguide.yaml', $root . '/static/styleguide.yaml');
+        $package = \dirname(__DIR__, 3);
+        $code = 'require $argv[1] . "/vendor/autoload.php";'
+            . '$_SERVER["DOCUMENT_ROOT"] = $argv[2];'
+            . '$_SERVER["STYLEGUIDE_CACHE_DIR"] = $argv[2] . "/cache";'
+            . 'try { echo (new ' . StyleguideKernel::class . '("prod", false, $argv[2] . "/static"))->getCacheDir(); }'
+            . 'catch (' . CacheDirectoryException::class . ' $e) { echo $e->getMessage(); }';
+        $allowed = implode(\PATH_SEPARATOR, [$root . '/static', $root . '/cache', $package]);
+
+        $process = proc_open(
+            [\PHP_BINARY, '-d', 'open_basedir=' . $allowed, '-r', $code, '--', $package, $root],
+            [1 => ['pipe', 'w'], 2 => ['redirect', 1]],
+            $pipes,
+        );
+        self::assertIsResource($process);
+        $output = (string) stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        proc_close($process);
+
+        self::assertStringContainsString('must be outside ' . $root . ',', $output);
+    }
+
+    #[Test]
     public function others_cannot_write_to_the_configured_directory(): void
     {
         $root = $this->cacheRoot();
