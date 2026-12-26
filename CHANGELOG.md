@@ -10,7 +10,7 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ### Added
 
-- **The Symfony micro-kernel can keep its cache outside the temp directory** (#311). Some hosts clean `/tmp` by age or open it to a monitoring agent, and both broke the cache of `StyleguideKernel`. The environment variable `STYLEGUIDE_CACHE_DIR` names another directory: an absolute path of an existing directory outside the static directory. The kernel creates its private directory there, with the same owner and mode checks. A wrong value is a 500 with the reason in the PHP error log. Without the variable nothing changes.
+- **The Symfony micro-kernel can keep its cache outside the temp directory** (#311). Some hosts clean `/tmp` by age or open it to a monitoring agent, and both broke the cache of `StyleguideKernel`. The environment variable `STYLEGUIDE_CACHE_DIR` names another directory: an absolute path of an existing directory outside the static directory and the document root. It must belong to the PHP user or root, and nobody else may write to it without the sticky bit. The kernel creates its private directory there. A wrong or empty value is a 500 with the reason in the PHP error log. Without the variable nothing changes.
 
 ### Fixed
 

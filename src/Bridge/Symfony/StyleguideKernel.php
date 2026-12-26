@@ -617,7 +617,9 @@ class StyleguideKernel extends Kernel
             ?? $_ENV[self::CACHE_DIR_VARIABLE]
             ?? getenv(self::CACHE_DIR_VARIABLE);
 
-        return \is_string($configured) && $configured !== ''
+        // Empty is a wrong value, not an absent one: a server config that names
+        // a variable nobody set would otherwise put the cache back in /tmp.
+        return \is_string($configured)
             ? $this->configuredCacheRoot($configured)
             : sys_get_temp_dir();
     }
@@ -630,7 +632,10 @@ class StyleguideKernel extends Kernel
     {
         // A relative path would follow the working directory, which differs
         // between servers. realpath() resolves it, so the check comes first.
-        $isAbsolute = preg_match('#^(?:/|\\\\\\\\|[A-Za-z]:[/\\\\])#', $configured) === 1;
+        // "C:/cache" is absolute on Windows only.
+        $isAbsolute = \DIRECTORY_SEPARATOR === '\\'
+            ? preg_match('#^(?:[/\\\\]{2}|[A-Za-z]:[/\\\\])#', $configured) === 1
+            : str_starts_with($configured, '/');
         $root = $isAbsolute ? realpath($configured) : false;
         if ($root === false || !is_dir($root)) {
             throw new CacheDirectoryException(sprintf(
@@ -640,19 +645,57 @@ class StyleguideKernel extends Kernel
             ));
         }
 
-        // The static directory is usually the document root. The cache holds
-        // the compiled container, the logs and, in debug, stored requests.
-        $static = realpath($this->staticDir);
-        if ($static !== false && str_starts_with($root . \DIRECTORY_SEPARATOR, rtrim($static, '/\\') . \DIRECTORY_SEPARATOR)) {
+        // The cache holds the compiled container, the logs and, in debug,
+        // stored requests. The static directory is served, and the document
+        // root can be higher up, in a CMS theme for example.
+        $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+        foreach ([$this->staticDir, $documentRoot] as $served) {
+            if (\is_string($served) && $served !== '' && self::isInside($root, $served)) {
+                throw new CacheDirectoryException(sprintf(
+                    'StyleguideKernel: %s must be outside %s, which the web server serves; got "%s".',
+                    self::CACHE_DIR_VARIABLE,
+                    $served,
+                    $configured,
+                ));
+            }
+        }
+
+        // The system temp directory normally has the sticky bit. A named one
+        // has it only by chance, and without it whoever can write there can
+        // swap the private directory below.
+        if (\PHP_OS_FAMILY !== 'Windows' && !self::staysInPlace($root . '/private', self::effectiveUid($root))) {
             throw new CacheDirectoryException(sprintf(
-                'StyleguideKernel: %s must be outside the static directory %s, which the web server usually serves; got "%s".',
+                'StyleguideKernel: %s must belong to the PHP user or root, and nobody else may write to it '
+                . 'without the sticky bit; got "%s".',
                 self::CACHE_DIR_VARIABLE,
-                $static,
                 $configured,
             ));
         }
 
         return $root;
+    }
+
+    /**
+     * Whether $path is $dir or lies below it. Compares the directories, not
+     * their names: a file system that ignores case knows one by many names.
+     */
+    private static function isInside(string $path, string $dir): bool
+    {
+        $target = @stat($dir);
+        if ($target === false) {
+            return false;
+        }
+
+        do {
+            $stat = @stat($path);
+            if ($stat !== false && $stat['dev'] === $target['dev'] && $stat['ino'] === $target['ino']) {
+                return true;
+            }
+            $child = $path;
+            $path = \dirname($path);
+        } while ($path !== $child);
+
+        return false;
     }
 
     private function cacheKey(): string
