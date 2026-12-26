@@ -42,6 +42,57 @@ jobs:
 
       - run: vendor/bin/phpunit
 
+  # The jobs above install one Symfony line only: composer.json pins the PHP
+  # platform to 8.3, and Symfony 8 needs 8.4. So a change that breaks the
+  # bridge on another supported line would pass there.
+  symfony:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - symfony: '6.4.*'
+            php: '8.3'
+          - symfony: '7.4.*'
+            php: '8.3'
+          - symfony: '8.*'
+            php: '8.4'
+    name: Symfony ${{ matrix.symfony }}
+    env:
+      # Read by symfony/flex: it holds every symfony/* package to this line,
+      # also those that composer.json does not name.
+      SYMFONY_REQUIRE: ${{ matrix.symfony }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: intl, yaml
+          coverage: none
+          tools: composer:v2, flex
+
+      - name: Install this Symfony line
+        run: |
+          composer config --unset platform.php
+          composer update --no-interaction --prefer-dist
+
+      - name: Check the installed Symfony version
+        env:
+          LINE: ${{ matrix.symfony }}
+        run: |
+          for package in http-kernel framework-bundle dependency-injection routing web-profiler-bundle; do
+            version="$(composer show "symfony/$package" --format=json | jq -r '.versions[0]')"
+            echo "symfony/$package $version"
+            case "$version" in
+              v${LINE%\*}*) ;;
+              *) echo "::error::expected Symfony $LINE"; exit 1 ;;
+            esac
+          done
+
+      - run: vendor/bin/phpunit tests/Bridge/Symfony
+
   e2e:
     runs-on: ubuntu-latest
     name: e2e (Layer A — HTTP smoke)
