@@ -99,6 +99,7 @@ final class TemplateRootsTest extends OverlayTestCase
     {
         yield 'plain' => ['component/x/x.twig', false];
         yield 'dot dot' => ['component/../x', true];
+        yield 'dot' => ['component/./x', true];
         yield 'leading dot dot' => ['../x', true];
         yield 'absolute' => ['/etc/passwd', true];
         yield 'nul byte' => ["component/x\0.twig", true];

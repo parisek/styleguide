@@ -8,6 +8,11 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+### Security
+
+- **A request could render an entry that `components.include`, `pages.include` or a per-entry `auth` rule hides.** Twig reads a backslash as a slash, and the checks did not. A slug that is not one plain folder name now answers `404`, before `auth` runs. Only a catalogue with one template root was affected, and a request could not leave `templates_path`. Update when a catalogue on a public address uses one of the three.
+- **The Icons page removes more from an SVG file.** The page kept every element it did not know, so an icon with HTML inside `<title>` or `<desc>`, or with an animated link, could run a script. It now keeps drawing, text, filter and animation elements only, and drops a `url(…)` that leads outside the file. `<title>`, `<desc>`, `<metadata>` and `<image>` do not reach the page any more; the files stay as they are.
+
 ## [1.44.0] - 2026-12-26
 
 ### Added

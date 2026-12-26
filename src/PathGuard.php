@@ -67,7 +67,7 @@ final class PathGuard
     }
 
     /**
-     * True when `$path` is not a plain relative path: it has a `..` or empty
+     * True when `$path` is not a plain relative path: it has a `.`, `..` or empty
      * segment, starts with `/`, carries a NUL byte or a backslash, or has a
      * URL scheme. Pure string work, no disk access.
      */
@@ -79,7 +79,7 @@ final class PathGuard
             return true;
         }
         foreach (explode('/', $path) as $segment) {
-            if ($segment === '..' || $segment === '') {
+            if ($segment === '..' || $segment === '.' || $segment === '') {
                 return true;
             }
         }

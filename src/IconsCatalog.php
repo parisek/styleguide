@@ -52,6 +52,25 @@ final class IconsCatalog
     private const MAX_FILE_BYTES = 512_000;
 
     /**
+     * Lowercase, because an HTML parser ignores the case. The browser parses
+     * the markup as HTML, not as XML: an element outside SVG closes the
+     * `<svg>`, and `<title>`, `<desc>` and `<foreignObject>` hold HTML. So the
+     * list names what may stay, and none of those is on it.
+     */
+    private const ALLOWED_ELEMENTS = [
+        'svg', 'g', 'defs', 'symbol', 'use', 'a', 'switch',
+        'path', 'line', 'polyline', 'polygon', 'rect', 'circle', 'ellipse',
+        'text', 'tspan', 'textpath',
+        'clippath', 'mask', 'pattern', 'marker', 'lineargradient', 'radialgradient', 'stop',
+        'animate', 'animatetransform', 'animatemotion', 'mpath', 'set',
+        'filter', 'feblend', 'fecolormatrix', 'fecomponenttransfer', 'fecomposite', 'feconvolvematrix',
+        'fediffuselighting', 'fedisplacementmap', 'fedistantlight', 'fedropshadow', 'feflood',
+        'fefunca', 'fefuncb', 'fefuncg', 'fefuncr', 'fegaussianblur', 'femerge', 'femergenode',
+        'femorphology', 'feoffset', 'fepointlight', 'fespecularlighting', 'fespotlight', 'fetile',
+        'feturbulence',
+    ];
+
+    /**
      * Builds the normalized catalog, or null when the yaml block is absent
      * or carries no renderable group — the template gates the whole section
      * on the result, so older projects without an `icons:` block simply
@@ -224,7 +243,7 @@ final class IconsCatalog
         }
 
         $root = $dom->documentElement;
-        if ($root === null || strtolower($root->localName ?? '') !== 'svg') {
+        if ($root === null || strtolower($root->nodeName) !== 'svg') {
             return null;
         }
 
@@ -237,28 +256,34 @@ final class IconsCatalog
     }
 
     /**
-     * Depth-first removal of executable/exfiltration vectors:
-     * `<script>`/`<foreignObject>`/`<style>` elements, comments and
-     * processing instructions, `on*` event-handler attributes (any
+     * Depth-first removal of executable/exfiltration vectors: every element
+     * outside {@see self::ALLOWED_ELEMENTS}, an animation that targets a link,
+     * a handler or a style, comments and processing instructions, `on*` event-handler attributes (any
      * casing/quoting — the parser already normalized both), `style`
      * attributes (CSS can carry external `url(…)` fetches; the project-side
      * icon contract bans embedded styling anyway — presentation attributes
      * are the sanctioned channel), and URL-bearing attributes
      * (`href`/`xlink:href`/`src`) whose value isn't a same-document fragment
      * reference (`#…`) — entity decoding has already happened at parse time,
-     * so an encoded `javascript:` can't masquerade past the check.
+     * so an encoded `javascript:` can't masquerade past the check. A
+     * presentation attribute is CSS: it keeps `url(#…)` and loses any other
+     * `url(…)` and any backslash, which can spell `url` in CSS. A CDATA section
+     * becomes escaped text, because an HTML parser can read it as markup.
      */
     private static function sanitizeNode(\DOMElement $element): void
     {
         foreach (iterator_to_array($element->childNodes) as $child) {
             if ($child instanceof \DOMElement) {
-                if (in_array(strtolower($child->localName ?? ''), ['script', 'foreignobject', 'style'], true)) {
+                // nodeName, not localName: HTML knows no namespace prefixes.
+                if (!in_array(strtolower($child->nodeName), self::ALLOWED_ELEMENTS, true) || self::animatesUnsafely($child)) {
                     $element->removeChild($child);
                     continue;
                 }
                 self::sanitizeNode($child);
             } elseif ($child instanceof \DOMComment || $child instanceof \DOMProcessingInstruction) {
                 $element->removeChild($child);
+            } elseif ($child instanceof \DOMCdataSection) {
+                $element->replaceChild(new \DOMText($child->data), $child);
             }
         }
 
@@ -267,7 +292,9 @@ final class IconsCatalog
                 continue;
             }
             $name = strtolower($attribute->localName ?? $attribute->name);
-            if (str_starts_with($name, 'on') || $name === 'style') {
+            $loadsOutside = preg_match('/url\(\s*["\']?\s*(?!["\'\s#])/i', $attribute->value) === 1;
+            if (str_starts_with($name, 'on') || $name === 'style' || $name === 'base'
+                || $loadsOutside || str_contains($attribute->value, '\\')) {
                 $element->removeAttributeNode($attribute);
                 continue;
             }
@@ -280,6 +307,18 @@ final class IconsCatalog
                 }
             }
         }
+    }
+
+    private static function animatesUnsafely(\DOMElement $element): bool
+    {
+        foreach (iterator_to_array($element->attributes ?? []) as $attribute) {
+            if ($attribute instanceof \DOMAttr && strtolower($attribute->name) === 'attributename'
+                && preg_match('/^(?!on|href$|src$|style$)[a-z][a-z0-9-]*$/i', $attribute->value) !== 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

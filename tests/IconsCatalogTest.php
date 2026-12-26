@@ -159,6 +159,54 @@ final class IconsCatalogTest extends TestCase
         self::assertStringContainsString('<path d="M4 12h16"/>', $icon['svg']);
     }
 
+    /** @return iterable<string, array{string, string}> */
+    public static function markupAnHtmlParserRunsOrLoads(): iterable
+    {
+        yield 'cdata in desc' => ['<desc><p><![CDATA[><img src=x onerror=alert(1)>]]></p></desc>', ''];
+        yield 'cdata in text' => ['<text><![CDATA[<img src=x>]]></text>', '<text>&lt;img src=x&gt;</text>'];
+        yield 'iframe in desc' => ['<desc><iframe srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"/></desc>', ''];
+        yield 'html in title' => ['<title><b/></title>', ''];
+        yield 'html element' => ['<p/><img src="#"/>', ''];
+        yield 'prefixed element' => ['<x:script xmlns:x="http://www.w3.org/2000/svg">alert(1)</x:script>', ''];
+        yield 'animated link' => ['<a><animate attributeName="href" values="javascript:alert(1)"/></a>', '<a/>'];
+        yield 'set link' => ['<a><set attributeName="xlink:href" to="javascript:alert(1)"/></a>', '<a/>'];
+        yield 'animated handler' => ['<set attributeName="onclick" to="alert(1)"/>', ''];
+        yield 'outside url' => ['<path fill="url( \'https://evil.example/a\')"/>', '<path/>'];
+        yield 'escaped outside url' => ['<path fill="u\\72l(https://evil.example/a)"/>', '<path/>'];
+    }
+
+    #[DataProvider('markupAnHtmlParserRunsOrLoads')]
+    public function testMarkupThatAnHtmlParserRunsOrLoadsIsRemoved(string $markup, string $expected): void
+    {
+        self::assertSame($expected, $this->sanitized($markup));
+    }
+
+    public function testDrawingMarkupStaysAsWritten(): void
+    {
+        $markup = '<defs><linearGradient id="a"><stop offset="0"/></linearGradient><clipPath id="b"><rect width="1" height="1"/></clipPath></defs>'
+            . '<g clip-path="url(#b)"><path fill="url(#a)" d="M0 0h1"/><use xlink:href="#a"/></g>'
+            . '<circle r="1"><animate attributeName="opacity" values="0;1" dur="1s"/></circle>';
+
+        self::assertSame($markup, $this->sanitized($markup));
+    }
+
+    private function sanitized(string $markup): string
+    {
+        $dir = sys_get_temp_dir() . '/sg-icon-' . bin2hex(random_bytes(6));
+        mkdir($dir);
+        $open = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1 1">';
+        file_put_contents($dir . '/i.svg', $open . $markup . '</svg>');
+        try {
+            $result = IconsCatalog::build($dir, $this->config([['name' => 'i', 'file' => '/i.svg']]));
+        } finally {
+            unlink($dir . '/i.svg');
+            rmdir($dir);
+        }
+        $svg = (string) ($result['groups'][0]['items'][0]['svg'] ?? '');
+
+        return str_ends_with($svg, '"/>') && !str_contains($svg, '</svg>') ? '' : substr($svg, strlen($open), -strlen('</svg>'));
+    }
+
     public function testNonPixelDimensionsAreDroppedWithoutViewBoxSynthesis(): void
     {
         // width="100%" / height="2em" must not be truncated into a bogus

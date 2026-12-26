@@ -6,6 +6,7 @@ namespace Parisek\Styleguide\Tests\Overlay;
 
 use Parisek\Styleguide\Cli\Command;
 use Parisek\Styleguide\ComponentFilter;
+use Parisek\Styleguide\Http\Request;
 use Parisek\Styleguide\Styleguide;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -110,6 +111,51 @@ final class ComponentsIncludeTest extends OverlayTestCase
         ] as $uri) {
             self::assertSame(200, self::get($styleguide, $uri)->status, $uri);
         }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function slugsThatNameAnotherEntry(): iterable
+    {
+        yield 'another kind' => ['/styleguide/render/doc/..\\component\\other'];
+        yield 'same kind' => ['/styleguide/render/component/..\\component\\other'];
+        yield 'deep link' => ['/styleguide/page/..\\component\\other'];
+        yield 'variant' => ['/styleguide/render/doc/..\\component\\other?variant=x'];
+        yield 'api' => ['/styleguide/api/markup/doc/..\\component\\other'];
+        yield 'parent' => ['/styleguide/render/component/..'];
+        yield 'dot' => ['/styleguide/render/component/.'];
+    }
+
+    #[Test]
+    #[DataProvider('slugsThatNameAnotherEntry')]
+    public function a_slug_cannot_name_another_entry(string $uri): void
+    {
+        self::put($this->kit . '/doc/intro/intro.twig', "{# name: Intro #}\nINTRO");
+        $asked = false;
+        $auth = static function () use (&$asked): bool {
+            $asked = true;
+
+            return true;
+        };
+        $styleguide = $this->styleguide($this->kit, $this->static, ['auth' => $auth], "show_source: true\n" . self::include('[page]'));
+
+        foreach (['', 'iframe'] as $destination) {
+            $asked = false;
+            $result = $styleguide->handle(new Request($uri, secFetchDest: $destination));
+            self::assertSame(404, $result?->status);
+            self::assertStringNotContainsString('OTHER', (string) $result->body);
+            self::assertFalse($asked, 'auth must not judge a slug that Twig reads as another one');
+        }
+    }
+
+    #[Test]
+    public function a_direct_render_refuses_such_a_slug_too(): void
+    {
+        self::put($this->kit . '/doc/intro/intro.twig', "{# name: Intro #}\nINTRO");
+
+        $result = $this->catalogue('')->renderObserved('doc', '..\\component\\other');
+
+        self::assertSame(404, $result['status']);
+        self::assertStringNotContainsString('OTHER', $result['html']);
     }
 
     #[Test]
