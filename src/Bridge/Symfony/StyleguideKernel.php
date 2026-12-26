@@ -648,7 +648,7 @@ class StyleguideKernel extends Kernel
         $root = $isAbsolute ? @realpath($configured) : false;
         if ($root === false || !is_dir($root)) {
             throw new CacheDirectoryException(sprintf(
-                'StyleguideKernel: %s must be the absolute path of a directory that exists, got "%s".',
+                'StyleguideKernel: %s must be the absolute path of a directory that exists and that open_basedir allows, got "%s".',
                 self::CACHE_DIR_VARIABLE,
                 $configured,
             ));

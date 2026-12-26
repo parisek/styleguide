@@ -295,6 +295,9 @@ final class FrontControllerTest extends TestCase
                 [\PHP_BINARY, '-d', 'open_basedir=' . $allowed, '-d', 'log_errors=1', '-d', 'error_log=', '-d', 'display_errors=1', '-r', $code, '--', $package, self::STATIC_DIR, $hidden],
                 [1 => ['pipe', 'w'], 2 => ['file', $hidden . '/stderr', 'w']],
                 $pipes,
+                // On macOS Symfony's class loader changes back to the working
+                // directory, so open_basedir must allow it.
+                $package . '/tests',
             );
             self::assertIsResource($process);
             $body = (string) stream_get_contents($pipes[1]);
