@@ -87,6 +87,12 @@ final class PathGuard
         return false;
     }
 
+    /** True when `$name` can only be one entry of a folder. */
+    public static function isPlainName(string $name): bool
+    {
+        return !in_array($name, ['', '.', '..'], true) && strpbrk($name, "/\\\0") === false;
+    }
+
     /**
      * True for protocol-relative (`//host/...`), absolute-scheme
      * (`https://...`), or bare-scheme (`data:...`, `javascript:...`) URIs —

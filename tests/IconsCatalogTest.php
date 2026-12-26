@@ -159,6 +159,105 @@ final class IconsCatalogTest extends TestCase
         self::assertStringContainsString('<path d="M4 12h16"/>', $icon['svg']);
     }
 
+    private const XLINK = ' xmlns:xlink="http://www.w3.org/1999/xlink"';
+
+    /** @return iterable<string, array{0: string, 1: string, 2?: string}> */
+    public static function markupAnHtmlParserRunsOrLoads(): iterable
+    {
+        yield 'cdata in desc' => ['<desc><p><![CDATA[><img src=x onerror=alert(1)>]]></p></desc>', ''];
+        yield 'cdata in text' => ['<text><![CDATA[<img src=x>]]></text>', '<text>&lt;img src=x&gt;</text>'];
+        yield 'iframe in desc' => ['<desc><iframe srcdoc="&lt;script&gt;alert(1)&lt;/script&gt;"/></desc>', ''];
+        yield 'html in title' => ['<title><b/></title>', ''];
+        yield 'html element' => ['<p/><img src="#"/>', ''];
+        yield 'prefixed element' => ['<x:script xmlns:x="http://www.w3.org/2000/svg">alert(1)</x:script>', ''];
+        yield 'animated link' => ['<a><animate attributeName="href" values="javascript:alert(1)"/></a>', '<a/>'];
+        yield 'set link' => ['<a><set attributeName="xlink:href" to="javascript:alert(1)"/></a>', '<a/>'];
+        yield 'animated handler' => ['<set attributeName="onclick" to="alert(1)"/>', ''];
+        yield 'outside url' => ['<path fill="url( \'https://evil.example/a\')"/>', '<path/>'];
+        yield 'undeclared prefix' => ['<a xlink:href="javascript:alert(1)"/>', '<a/>', ''];
+        yield 'uppercase undeclared prefix' => ['<a XLINK:HREF="javascript:alert(1)"/>', '<a/>', ''];
+        yield 'image-set' => ['<path mask="image-set(\'https://evil.example/a\' 1x)"/>', '<path/>'];
+        yield 'prefixed image-set' => ['<path cursor="-webkit-image-set(\'https://evil.example/a\' 1x), auto"/>', '<path/>'];
+        yield 'animated image-set' => ['<path><set attributeName="mask" to="image-set(\'https://evil.example/a\' 1x)"/></path>', '<path><set attributeName="mask"/></path>'];
+        yield 'ping' => ['<a href="#a" ping="https://evil.example/a"/>', '<a href="#a"/>'];
+        yield 'handler hidden by a twin' => ['<g xmlns:x="urn:x" onclick="alert(1)" x:onclick="1"/>', '<g xmlns:x="urn:x"/>'];
+        yield 'link hidden by a twin' => ['<a href="javascript:alert(1)" xlink:href="#a"/>', '<a xlink:href="#a"/>'];
+        yield 'style hidden by a twin' => ['<g xmlns:x="urn:x" style="fill:red" x:style="1"/>', '<g xmlns:x="urn:x"/>'];
+        yield 'css hidden by a twin' => ['<g xmlns:x="urn:x" mask="url(https://evil.example/a)" x:mask="none"/>', '<g xmlns:x="urn:x"/>'];
+        yield 'animation hidden by a twin' => ['<a xmlns:x="urn:x"><set attributeName="href" x:attributeName="x" to="javascript:alert(1)"/></a>', '<a xmlns:x="urn:x"/>'];
+        yield 'framework directive' => ['<g x-data="{}" x-init="location = 1" hx-get="/a" data-hx-get="/a"/>', '<g/>'];
+        yield 'framework shorthand' => ['<g :fill="alert(1)" x-bind:fill="alert(1)"/>', '<g/>'];
+        yield 'function after a quoted id' => ['<path fill="url(&quot;#a&quot;) image-set(&quot;https://evil.example/a&quot; 1x)"/>', '<path/>'];
+        yield 'function inside a split string' => ['<rect><animate attributeName="mask" values="url(\'#;image-set(\') \' 1x, \'https://evil.example/a\' 1x)"/></rect>', '<rect><animate attributeName="mask"/></rect>'];
+        yield 'function inside a displaced string' => ['<path mask="\'url(\'#a(image-set(\') \' 1x)"/>', '<path/>'];
+        yield 'mixed quotes' => ['<path fill="url(&quot;\'#a&quot;)"/>', '<path/>'];
+        yield 'escaped function' => ['<path mask="image-se\\74 (\'https://evil.example/a\' 1x)"/>', '<path/>'];
+        yield 'base' => ['<g xml:base="https://evil.example/"/>', '<g/>'];
+        yield 'escaped outside url' => ['<path fill="u\\72l(https://evil.example/a)"/>', '<path/>'];
+    }
+
+    #[DataProvider('markupAnHtmlParserRunsOrLoads')]
+    public function testMarkupThatAnHtmlParserRunsOrLoadsIsRemoved(string $markup, string $expected, string $xlink = self::XLINK): void
+    {
+        self::assertSame($expected, $this->sanitized($markup, $xlink));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function noIcon(): iterable
+    {
+        yield 'prefixed root' => ['<s:svg xmlns:s="http://www.w3.org/2000/svg"/>'];
+        yield 'empty file' => [''];
+    }
+
+    #[DataProvider('noIcon')]
+    public function testAFileThatIsNoIconDoesNotRender(string $content): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sg-icon');
+        self::assertIsString($file);
+        file_put_contents($file, $content);
+        try {
+            $result = IconsCatalog::build(dirname($file), $this->config([['name' => 'i', 'file' => '/' . basename($file)]]));
+        } finally {
+            unlink($file);
+        }
+
+        self::assertNotNull($result);
+        self::assertFalse($result['groups'][0]['items'][0]['exists']);
+    }
+
+    public function testDrawingMarkupStaysAsWritten(): void
+    {
+        $markup = '<defs><linearGradient id="a"><stop offset="0"/></linearGradient><clipPath id="b"><rect width="1" height="1"/></clipPath></defs>'
+            . '<g clip-path="url(#b)"><path fill="url(#a)" stroke="rgba(0, 0, 0, .5)" transform="translate(1 2) rotate(45)" d="M0 0h1"/><use xlink:href="#a"/></g>'
+            . '<g id="Grad(1)" class="w-(--x)" aria-label="f(x)" clip-path="circle(50%)" filter="blur(1px)" fill="hwb(0 0% 0%)" stroke="light-dark(white, black)"/><set attributeName="opacity" to="1" begin="pulse.repeat(2)" end="a.end"/><use href="#Grad(1)" fill="url(&quot;#Grad(1)&quot;)"/>'
+            . '<circle r="1"><animate attributeName="opacity" values="0;1" dur="1s"/></circle>';
+
+        self::assertSame($markup, $this->sanitized($markup));
+    }
+
+    private function sanitized(string $markup, string $xlink = self::XLINK): string
+    {
+        $dir = sys_get_temp_dir() . '/sg-icon-' . bin2hex(random_bytes(6));
+        mkdir($dir);
+        $open = '<svg xmlns="http://www.w3.org/2000/svg"' . $xlink . ' viewBox="0 0 1 1">';
+        file_put_contents($dir . '/i.svg', $open . $markup . '</svg>');
+        try {
+            $result = IconsCatalog::build($dir, $this->config([['name' => 'i', 'file' => '/i.svg']]));
+        } finally {
+            unlink($dir . '/i.svg');
+            rmdir($dir);
+        }
+        $svg = $result['groups'][0]['items'][0]['svg'] ?? null;
+        self::assertIsString($svg, 'the icon did not parse');
+        // An empty root is written as `<svg …/>`.
+        if ($svg === substr($open, 0, -1) . '/>') {
+            return '';
+        }
+        self::assertStringStartsWith($open, $svg);
+
+        return substr($svg, strlen($open), -strlen('</svg>'));
+    }
+
     public function testNonPixelDimensionsAreDroppedWithoutViewBoxSynthesis(): void
     {
         // width="100%" / height="2em" must not be truncated into a bogus
