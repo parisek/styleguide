@@ -443,7 +443,7 @@ final class StyleguideKernelTest extends TestCase
 
     #[Test]
     #[TestWith([0o1777, 'before'])]
-    #[TestWith([0o777, 'after'])]
+    #[TestWith([0o770, 'after'])]
     public function a_link_that_appears_while_the_cache_directory_is_made_is_not_followed(int $tempMode, string $when): void
     {
         $temp = $this->tempRoot();
@@ -540,6 +540,72 @@ final class StyleguideKernelTest extends TestCase
 
         self::assertSame(0o750, self::mode($dir));
         self::assertFileExists($dir . '/old/prod/old.php');
+    }
+
+    #[Test]
+    #[TestWith([0o777, false])]
+    #[TestWith([0o757, false])]
+    #[TestWith([0o1777, true])]
+    #[TestWith([0o770, true])]
+    #[TestWith([0o2770, true])]
+    #[TestWith([0o755, true])]
+    public function a_private_cache_directory_that_everybody_can_replace_is_refused(int $tempMode, bool $accepted): void
+    {
+        // The checks run once, and the container is included by its path later.
+        $dir = $this->openCacheDirectory(0o700);
+        chmod(\dirname($dir), $tempMode);
+
+        if ($accepted) {
+            self::assertStringStartsWith($dir . '/', $this->kernelIn(\dirname($dir))->getCacheDir());
+        } else {
+            $this->assertRefused($dir);
+        }
+
+        self::assertFileExists($dir . '/old/prod/old.php');
+    }
+
+    #[Test]
+    public function a_private_cache_directory_in_the_temp_directory_of_a_deploy_user_is_accepted(): void
+    {
+        $dir = $this->openCacheDirectory(0o700);
+        self::$owners[\dirname($dir)] = posix_geteuid() + 1;
+
+        self::assertStringStartsWith($dir . '/', $this->kernelIn(\dirname($dir))->getCacheDir());
+    }
+
+    #[Test]
+    public function a_cache_directory_is_not_created_where_everybody_can_replace_it(): void
+    {
+        $temp = $this->tempRoot();
+        chmod($temp, 0o777);
+
+        $this->assertRefused($temp . '/styleguide-kernel-' . posix_geteuid());
+
+        self::assertSame(['.', '..'], scandir($temp));
+    }
+
+    #[Test]
+    public function a_private_directory_on_an_open_volume_can_hold_the_cache(): void
+    {
+        // A container often has one writable place, a volume with mode 0777
+        // whose sticky bit only root can set.
+        $volume = $this->tempRoot();
+        mkdir($volume . '/cache', 0o700);
+        chmod($volume, 0o777);
+        $_SERVER['STYLEGUIDE_CACHE_DIR'] = $volume . '/cache';
+
+        self::assertStringStartsWith(
+            realpath($volume) . '/cache/',
+            (new StyleguideKernel('prod', false, self::STATIC_DIR))->getCacheDir(),
+        );
+    }
+
+    #[Test]
+    public function a_missing_temp_directory_is_named_as_such(): void
+    {
+        $this->expectException(CacheDirectoryException::class);
+        $this->expectExceptionMessage('cannot create the cache directory');
+        $this->kernelIn($this->tempRoot() . '/missing')->getCacheDir();
     }
 
     #[Test]
