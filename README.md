@@ -1287,7 +1287,7 @@ no build step.
 
 The fingerprint covers the screen's **content and structure** — the two
 templates, the `.mo` catalogue for the rendered locale, the document shell, and
-`MaintenanceRenderer::RENDERER_VERSION`. It deliberately excludes the compiled
+`MaintenanceRenderer::RENDERER_VERSION`, plus the `autoescape` key when it is on. It deliberately excludes the compiled
 stylesheet the file inlines: a fingerprint over the output would go stale on
 every unrelated CSS change and make the check a chore every pull request pays.
 

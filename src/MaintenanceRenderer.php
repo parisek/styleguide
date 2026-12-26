@@ -95,6 +95,10 @@ final class MaintenanceRenderer
     public function fingerprint(string $locale = ''): string
     {
         $parts = [ 'renderer:' . self::RENDERER_VERSION ];
+        // Only when on, so a screen committed without the key stays current.
+        if ($this->styleguide->escapesOutput()) {
+            $parts[] = 'autoescape:on';
+        }
 
         foreach ($this->fingerprintFiles($locale) as $label => $path) {
             $parts[] = $label . ':' . (is_file($path) ? hash_file('sha256', $path) : 'absent');

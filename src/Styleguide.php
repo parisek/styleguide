@@ -1013,6 +1013,9 @@ final class Styleguide
         ], $overrides);
 
         $twig = new Environment($loader, $options);
+        if ($this->config['autoescape']) {
+            $twig->addExtension(new Twig\AutoescapeExtension());
+        }
 
         // Run-truth hook: the host adds its own functions (`url()`) to the
         // package's own environment without handing the environment over.
@@ -3424,6 +3427,15 @@ final class Styleguide
         }
 
         return $rows;
+    }
+
+    /**
+     * @internal Read by {@see MaintenanceRenderer}: the mode decides what a
+     *           committed outage screen says.
+     */
+    public function escapesOutput(): bool
+    {
+        return $this->config['autoescape'];
     }
 
     /**

@@ -27,12 +27,11 @@ final class AutoescapeConfigTest extends TestCase
         $twig = $property->getValue(new Styleguide($config + self::base()));
         self::assertInstanceOf(Environment::class, $twig);
 
-        // Twig names a compiled class after the template, not after the
-        // escaping options, so the name carries them.
-        $name = json_encode([$template, $config], JSON_THROW_ON_ERROR);
-        $twig->setLoader(new ArrayLoader([$name => $template]));
+        // The name does not carry the config: two catalogues in one process
+        // share template names, and must not share compiled templates.
+        $twig->setLoader(new ArrayLoader([$template => $template]));
 
-        return $twig->render($name, ['v' => $value]);
+        return $twig->render($template, ['v' => $value]);
     }
 
     /** @return array{templates_path: string, static_path: string, config_yaml: string} */
@@ -62,6 +61,23 @@ final class AutoescapeConfigTest extends TestCase
             $this->render('<a href="{{ v }}">', self::INJECTION, $config),
         );
         self::assertStringNotContainsString('<img', $this->render('{{ v|typography }}', self::INJECTION, $config));
+    }
+
+    /** @param array<string, mixed> $options */
+    #[Test]
+    #[TestWith(['{{ v }}  ', []])]
+    #[TestWith(['{{ v|typography }}  ', []])]
+    #[TestWith(['{{ v|typography }}   ', ['twig_options' => ['autoescape' => 'html']]])]
+    public function two_catalogues_in_one_process_keep_their_own_mode(string $template, array $options): void
+    {
+        $off = $this->render($template, '<b>a</b>', $options);
+        $on = $this->render($template, '<b>a</b>', ['autoescape' => true] + $options);
+
+        self::assertStringContainsString('<b>a</b>', $off);
+        self::assertStringNotContainsString('<b>', $on);
+        // The other order, with a name Twig has not compiled yet.
+        self::assertStringNotContainsString('<b>', $this->render($template . 'x', '<b>a</b>', ['autoescape' => true] + $options));
+        self::assertStringContainsString('<b>a</b>', $this->render($template . 'x', '<b>a</b>', $options));
     }
 
     /** @return iterable<string, array{string}> */

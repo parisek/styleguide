@@ -243,6 +243,16 @@ final class MaintenanceRenderTest extends TestCase
     }
 
     #[Test]
+    public function the_fingerprint_follows_the_escaping_mode(): void
+    {
+        $yaml = $this->tempDir . '/styleguide.yaml';
+        $off = (new MaintenanceRenderer(Styleguide::fromYaml($yaml)))->fingerprint('en');
+        file_put_contents($yaml, str_replace("bootstrap:\n", "bootstrap:\n  autoescape: true\n", (string) file_get_contents($yaml)));
+
+        self::assertNotSame($off, (new MaintenanceRenderer(Styleguide::fromYaml($yaml)))->fingerprint('en'));
+    }
+
+    #[Test]
     public function cli_writes_the_file_and_reports_what_it_wrote(): void
     {
         $out = $this->tempDir . '/templates/' . MaintenanceRenderer::OUTPUT_RELATIVE;

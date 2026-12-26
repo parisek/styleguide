@@ -940,7 +940,7 @@ needs no built stylesheet, so it runs in CI with no Node and no build step.
 **What counts as a change.** The fingerprint covers the screen's *content and
 structure*: the maintenance component and page templates, the `.mo` catalogue
 for the rendered locale, the document shell, and `MaintenanceRenderer`'s own
-`RENDERER_VERSION`. It deliberately does **not** cover the compiled stylesheet
+`RENDERER_VERSION`, plus the `autoescape` key when it is on. It deliberately does **not** cover the compiled stylesheet
 the file inlines — a fingerprint over the output would go stale on every
 unrelated CSS change and make the check a chore every pull request pays.
 
