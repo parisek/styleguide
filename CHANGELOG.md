@@ -8,6 +8,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+## [1.44.0] - 2026-12-26
+
 ### Added
 
 - **A project can turn on escaping in `styleguide.yaml`** (#327). `bootstrap.autoescape: true` sets Twig's `html` strategy on the environment the package builds and escapes the input of `|typography`. Until now only `twig_options` could set the strategy, which `bootstrap:` refuses and a project on `FrontController` cannot pass, and `|typography` printed the markup of a plain-text value in both modes. A template marks HTML with `|raw`. The default is `false`, so the key changes nothing until a project sets it. Do not use `|typography` in an attribute: it can turn an escaped quote back into a plain one. Needs `parisek/twig-typography` 1.6. A project that comes from 1.3 or 1.4 also gets `mundschenk-at/php-typography` 7, which refuses a setting of the wrong type (`set_hyphenation: 1`): write a real boolean or array, or require `mundschenk-at/php-typography: ^6.0`. `maintenance:render --check` reports a committed outage screen as stale after the key changes.
@@ -2113,7 +2115,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 - **DOKUMENTACE sidebar group** — collapsible sidebar section grouping Foundations, Overview, and doc entries. Controlled by a new `nav.docs` i18n key (cs: `Dokumentace`, en: `Documentation`). The group is always present in the sidebar; doc entries appear below foundations + overview when `templates/doc/` is populated.
 - **General `responsive` front-comment flag** — new optional boolean YAML metadata key applicable to component, page, and doc templates (default `true`). When set to `false`, the SPA hides the responsive-width toolbar for that entry, useful for docs or fixed-layout demos where viewport resizing has no meaning.
 
-[Unreleased]: https://github.com/parisek/styleguide/compare/v1.43.0...HEAD
+[Unreleased]: https://github.com/parisek/styleguide/compare/v1.44.0...HEAD
+[1.44.0]: https://github.com/parisek/styleguide/compare/v1.43.0...v1.44.0
 [1.43.0]: https://github.com/parisek/styleguide/compare/v1.42.1...v1.43.0
 [1.42.1]: https://github.com/parisek/styleguide/compare/v1.42.0...v1.42.1
 [1.42.0]: https://github.com/parisek/styleguide/compare/v1.41.0...v1.42.0
