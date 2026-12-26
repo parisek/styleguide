@@ -229,7 +229,12 @@ final class FrontController
      * - Otherwise DDEV counts as asking: it sets `IS_DDEV_PROJECT=true` in the
      *   web container, so local development needs no configuration.
      * - Otherwise `prod`.
-     * - `APP_DEBUG=0` turns debug off in any environment; `prod` never has it.
+     *
+     * Debug is on by default in `dev` and `test` only. Any other name may be a
+     * public server, `staging` for example, so there `APP_DEBUG` has to ask.
+     * `APP_DEBUG` is a boolean as PHP reads one: `1`, `true`, `on` and `yes`
+     * are on. Everything else is off, also an empty or misspelled value.
+     * `prod` and `production` never have debug.
      *
      * Each variable is read from `$_SERVER`, then `$_ENV`, then `getenv()`.
      * PHP's built-in server leaves process variables out of `$_SERVER`, and
@@ -253,7 +258,17 @@ final class FrontController
         };
 
         $environment = $read('APP_ENV') ?? ($read('IS_DDEV_PROJECT') === 'true' ? 'dev' : 'prod');
-        $debug = $environment !== 'prod' && $read('APP_DEBUG') !== '0';
+
+        // Not through $read(): an empty value is a value here, and means off.
+        $flag = $server['APP_DEBUG'] ?? $env['APP_DEBUG'] ?? null;
+        if ($flag === null) {
+            $flag = $getenv('APP_DEBUG');
+            $flag = $flag === false ? null : $flag;
+        }
+
+        $name = strtolower($environment);
+        $debug = !\in_array($name, ['prod', 'production'], true)
+            && ($flag === null ? \in_array($name, ['dev', 'test'], true) : filter_var($flag, \FILTER_VALIDATE_BOOL));
 
         return [$environment, $debug];
     }
