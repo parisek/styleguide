@@ -383,9 +383,7 @@ class StyleguideKernel extends Kernel
     private static function privateTempDir(string $tempDir): string
     {
         $uid = self::effectiveUid($tempDir);
-        // A backslash is a separator on Windows only. Elsewhere it belongs to
-        // the name, and without it this would be another directory.
-        $dir = rtrim($tempDir, \DIRECTORY_SEPARATOR === '\\' ? '/\\' : '/') . '/styleguide-kernel-' . $uid;
+        $dir = self::privateDirectory($tempDir, $uid);
 
         if (!is_dir($dir)) {
             if (!@mkdir($dir, 0o700)) {
@@ -425,6 +423,13 @@ class StyleguideKernel extends Kernel
         }
 
         return $dir;
+    }
+
+    private static function privateDirectory(string $tempDir, int $uid): string
+    {
+        // A backslash is a separator on Windows only. Elsewhere it belongs to
+        // the name, and without it this would be another directory.
+        return rtrim($tempDir, \DIRECTORY_SEPARATOR === '\\' ? '/\\' : '/') . '/styleguide-kernel-' . $uid;
     }
 
     /**
@@ -638,7 +643,9 @@ class StyleguideKernel extends Kernel
         $isAbsolute = \DIRECTORY_SEPARATOR === '\\'
             ? preg_match('#^(?:[/\\\\]{2}|[A-Za-z]:[/\\\\])#', $configured) === 1
             : str_starts_with($configured, '/');
-        $root = $isAbsolute ? realpath($configured) : false;
+        // open_basedir answers a path outside it with a warning, which debug turns
+        // into an exception.
+        $root = $isAbsolute ? @realpath($configured) : false;
         if ($root === false || !is_dir($root)) {
             throw new CacheDirectoryException(sprintf(
                 'StyleguideKernel: %s must be the absolute path of a directory that exists, got "%s".',
@@ -650,13 +657,23 @@ class StyleguideKernel extends Kernel
         // The cache holds the compiled container, the logs and, in debug,
         // stored requests. The static directory is served, and the document
         // root can be higher up, in a CMS theme for example.
+        //
+        // The other way round, the private directory must not hold one of them:
+        // the kernel empties a private directory that others could read.
+        $uid = self::effectiveUid($root);
+        $private = self::privateDirectory($root, $uid);
         $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
         foreach ([$this->staticDir, $documentRoot] as $served) {
-            if (\is_string($served) && $served !== '' && self::isInside($root, $served)) {
+            if (!\is_string($served) || $served === '') {
+                continue;
+            }
+            if (self::isInside($root, $served) || self::isInside(@realpath($served) ?: $served, $private)) {
                 throw new CacheDirectoryException(sprintf(
-                    'StyleguideKernel: %s must be outside %s, which the web server serves; got "%s".',
+                    'StyleguideKernel: %s must be outside %s, which the web server serves, and its private '
+                    . 'directory %s must not hold it; got "%s".',
                     self::CACHE_DIR_VARIABLE,
                     $served,
+                    $private,
                     $configured,
                 ));
             }
@@ -665,7 +682,7 @@ class StyleguideKernel extends Kernel
         // The system temp directory normally has the sticky bit. A named one
         // has it only by chance, and without it whoever can write there can
         // swap the private directory below.
-        if (\PHP_OS_FAMILY !== 'Windows' && !self::staysInPlace($root . '/private', self::effectiveUid($root))) {
+        if (\PHP_OS_FAMILY !== 'Windows' && !self::staysInPlace($private, $uid)) {
             throw new CacheDirectoryException(sprintf(
                 'StyleguideKernel: %s must belong to the PHP user or root, and nobody else may write to it '
                 . 'without the sticky bit; got "%s".',

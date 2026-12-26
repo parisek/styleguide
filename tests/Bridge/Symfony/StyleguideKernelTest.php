@@ -326,6 +326,31 @@ final class StyleguideKernelTest extends TestCase
         self::assertStringContainsString('must be outside ' . $root . ',', $output);
     }
 
+    /**
+     * The kernel empties a private directory that others could read. A project
+     * that lives in a directory of that name must not go with it.
+     */
+    #[Test]
+    #[TestWith([''])]
+    #[TestWith(['/theme/static'])]
+    public function a_project_in_the_place_of_the_private_directory_survives(string $below): void
+    {
+        $root = $this->cacheRoot();
+        $static = $root . '/styleguide-kernel-' . fileowner($root) . $below;
+        mkdir($static, 0o755, true);
+        chmod($root . '/styleguide-kernel-' . fileowner($root), 0o755);
+        copy(self::STATIC_DIR . '/styleguide.yaml', $static . '/styleguide.yaml');
+        $_SERVER['STYLEGUIDE_CACHE_DIR'] = $root;
+
+        try {
+            (new StyleguideKernel('prod', false, $static))->getCacheDir();
+            self::fail('The directory was not refused.');
+        } catch (CacheDirectoryException $e) {
+            self::assertStringContainsString('must not hold it', $e->getMessage());
+        }
+        self::assertFileEquals(self::STATIC_DIR . '/styleguide.yaml', $static . '/styleguide.yaml');
+    }
+
     #[Test]
     public function others_cannot_write_to_the_configured_directory(): void
     {

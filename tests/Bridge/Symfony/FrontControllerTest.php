@@ -270,6 +270,48 @@ final class FrontControllerTest extends TestCase
         self::assertStringStartsWith('<!doctype html>', strtolower($body));
     }
 
+    /**
+     * In debug Symfony turns a PHP warning into an exception, and open_basedir
+     * answers with a warning. In a child process: it cannot be taken back.
+     */
+    #[Test]
+    public function debug_answers_plainly_when_open_basedir_hides_the_cache_directory(): void
+    {
+        $hidden = sys_get_temp_dir() . '/sg-hidden-' . bin2hex(random_bytes(4));
+        mkdir($hidden, 0o700);
+        $package = \dirname(__DIR__, 3);
+        // Not the whole package: the temp directory can be inside it.
+        $allowed = implode(\PATH_SEPARATOR, array_map(
+            static fn(string $name): string => $package . '/' . $name . '/',
+            ['dist', 'src', 'templates', 'tests', 'vendor'],
+        ));
+        $code = 'require $argv[1] . "/vendor/autoload.php";'
+            . '$_SERVER = ["APP_ENV" => "dev", "APP_DEBUG" => "1", "REQUEST_URI" => "/styleguide/", "STYLEGUIDE_CACHE_DIR" => $argv[3]] + $_SERVER;'
+            . FrontController::class . '::run($argv[2]);'
+            . 'echo "|", http_response_code();';
+
+        try {
+            $process = proc_open(
+                [\PHP_BINARY, '-d', 'open_basedir=' . $allowed, '-d', 'log_errors=1', '-d', 'error_log=', '-d', 'display_errors=1', '-r', $code, '--', $package, self::STATIC_DIR, $hidden],
+                [1 => ['pipe', 'w'], 2 => ['file', $hidden . '/stderr', 'w']],
+                $pipes,
+            );
+            self::assertIsResource($process);
+            $body = (string) stream_get_contents($pipes[1]);
+            fclose($pipes[1]);
+            proc_close($process);
+            $logged = (string) file_get_contents($hidden . '/stderr');
+        } finally {
+            (new Filesystem())->remove($hidden);
+        }
+
+        self::assertSame(
+            'The styleguide cannot use its cache directory. The server log names the directory and the reason.|500',
+            $body,
+        );
+        self::assertStringContainsString($hidden, $logged);
+    }
+
     #[Test]
     #[RunInSeparateProcess]
     public function debug_leaves_display_errors_to_symfony(): void
