@@ -266,8 +266,14 @@ ran in the browser.
    HTML or an entity such as `&copy;`.
 3. Add `|raw` where a component is stored in a variable first:
    `{% set card = component_card({...}) %}{{ card|raw }}`.
-4. Require `parisek/styleguide:^2.0`, and `parisek/twig-typography:^2.0` where the
-   project requires it directly. Compare the catalogue before and after: a tag
+4. Require `parisek/styleguide:^2.0`, and in the same `composer require -W` call
+   `^2.0` of `parisek/timber-kit` and `parisek/twig-typography` where the project
+   requires them. Their 1.x and 2.x lines need different versions of the
+   typography package.
+5. Delete the compiled templates if the project sets `twig_options.cache` or
+   passes its own `twig` environment with a cache. Twig's cache key does not
+   follow the escaping mode.
+6. Compare the catalogue before and after: a tag
    that shows as text marks a missing `|raw`.
 
 A project that cannot do step 1 yet sets this in `styleguide.yaml` and keeps the
@@ -278,5 +284,6 @@ bootstrap:
   autoescape: false
 ```
 
-A project that passes its own `twig` environment sets the option there. Use the
+`new Styleguide([...])` does not read `bootstrap:`. Pass `'autoescape' => false`
+there. A project that passes its own `twig` environment sets the option there. Use the
 same mode in the CMS that renders the templates in production.
