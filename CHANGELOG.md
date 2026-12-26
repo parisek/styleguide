@@ -10,11 +10,11 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ### Added
 
+- **A project can turn on escaping in `styleguide.yaml`** (#327). `bootstrap.autoescape: true` sets Twig's `html` strategy on the environment the package builds and escapes the input of `|typography`. Until now only `twig_options` could set the strategy, which `bootstrap:` refuses and a project on `FrontController` cannot pass, and `|typography` printed the markup of a plain-text value in both modes. A template marks HTML with `|raw`. The default is `false`, so nothing changes without the key. Needs `parisek/twig-typography` 1.6.
 - **The Symfony micro-kernel can keep its cache outside the temp directory** (#311). Some hosts clean `/tmp` by age or open it to a monitoring agent, and both broke the cache of `StyleguideKernel`. The environment variable `STYLEGUIDE_CACHE_DIR` names another directory: an absolute path of an existing directory outside the static directory and the document root. It must belong to the PHP user or root, and nobody else may write to it without the sticky bit. The kernel creates its private directory there. A wrong or empty value is a 500 with the reason in the PHP error log. Without the variable nothing changes.
 
 ### Changed
 
-- **Breaking: templates escape what they print** (#327). The environment the package builds uses Twig's `html` strategy, and `|typography` escapes its input. Before, a quote in a value closed the attribute and a tag in a title ran in the browser. A template marks HTML with `|raw`: `{{ body|raw }}`, `{{ body|raw|typography }}`. The new project key `bootstrap.autoescape: false` in `styleguide.yaml` keeps the output of 1.x until the templates are ready. A project with its own `twig` environment sets the option there. Needs `parisek/twig-typography` 2.0. Steps: [`docs/MIGRATION.md`](docs/MIGRATION.md#upgrade-from-1x-to-20).
 - **`FrontController::run()` turns debug on only where the environment clearly asks for it.** Before, every `APP_ENV` except `prod` had debug on, and only the exact value `APP_DEBUG=0` turned it off. Now debug is on by default in `dev` and `test` only, `production` counts as `prod`, and `APP_DEBUG` is read as a boolean: `1`, `true`, `on` and `yes` are on, every other value is off, also an empty one. **To keep debug in an environment with another name, set `APP_DEBUG=1`.** DDEV and `APP_ENV=dev` need no change.
 
 ### Fixed

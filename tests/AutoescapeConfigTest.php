@@ -46,20 +46,17 @@ final class AutoescapeConfigTest extends TestCase
     }
 
     #[Test]
-    public function false_escapes_nothing(): void
+    public function without_the_key_nothing_is_escaped(): void
     {
-        $config = ['autoescape' => false];
-
-        self::assertSame(self::INJECTION, $this->render('{{ v }}', self::INJECTION, $config));
-        self::assertStringContainsString('<img', $this->render('{{ v|typography }}', self::INJECTION, $config));
+        self::assertSame(self::INJECTION, $this->render('{{ v }}', self::INJECTION, []));
+        self::assertStringContainsString('<img', $this->render('{{ v|typography }}', self::INJECTION, []));
     }
 
-    /** @param array<string, mixed> $config */
     #[Test]
-    #[TestWith([[]])]
-    #[TestWith([['autoescape' => true]])]
-    public function an_attribute_and_a_typography_value_are_escaped(array $config): void
+    public function an_attribute_and_a_typography_value_are_escaped(): void
     {
+        $config = ['autoescape' => true];
+
         self::assertSame(
             '<a href="&quot;&gt;&lt;img src=x onerror=alert(1)&gt;">',
             $this->render('<a href="{{ v }}">', self::INJECTION, $config),
@@ -97,7 +94,7 @@ final class AutoescapeConfigTest extends TestCase
         $yaml = tempnam(sys_get_temp_dir(), 'sg-autoescape');
         self::assertIsString($yaml);
         file_put_contents($yaml, sprintf(
-            "bootstrap:\n  templates_path: %s\n  static_path: %s\n  autoescape: false\n",
+            "bootstrap:\n  templates_path: %s\n  static_path: %s\n  autoescape: true\n",
             __DIR__ . '/fixtures/templates',
             __DIR__ . '/fixtures',
         ));
@@ -109,7 +106,7 @@ final class AutoescapeConfigTest extends TestCase
         }
 
         self::assertIsArray($config);
-        self::assertFalse($config['autoescape']);
+        self::assertTrue($config['autoescape']);
     }
 
     #[Test]
@@ -143,15 +140,6 @@ final class AutoescapeConfigTest extends TestCase
 
         // @phpstan-ignore argument.type (the wrong type is the subject)
         new Styleguide(['autoescape' => $value] + self::base());
-    }
-
-    #[Test]
-    public function a_host_environment_works_without_the_key(): void
-    {
-        $twig = new Environment(new ArrayLoader(['host' => '{{ v|typography }}']), ['autoescape' => false]);
-        new Styleguide(['twig' => $twig] + self::base());
-
-        self::assertStringNotContainsString('<img', $twig->render('host', ['v' => self::INJECTION]));
     }
 
     #[Test]

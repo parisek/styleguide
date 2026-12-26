@@ -25,7 +25,7 @@
     "require": {
         "php": "^8.3",
         "parisek/twig-attribute": "^1.0",
-        "parisek/twig-typography": "^2.0",
+        "parisek/twig-typography": "^1.6",
         "symfony/twig-bridge": "^6.4 || ^7.0 || ^8.0",
         "symfony/var-dumper": "^6.4 || ^7.0 || ^8.0",
         "symfony/yaml": "^6.4 || ^7.0 || ^8.0",

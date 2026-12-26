@@ -306,8 +306,13 @@ final class Styleguide
      * only the project's templates wired up — sufficient for unit tests and
      * for projects whose templates don't reach for extension-provided helpers.
      * The pristine env defaults to `cache: false`, `debug: true`,
-     * `autoescape: 'html'`. The first two mirror what every consumer wants
-     * during local dev; the third follows the `autoescape` key below.
+     * `autoescape: false`. The first two mirror what every consumer wants
+     * during local dev; the third matches the project-wide convention that
+     * `|typography`, WYSIWYG content, and `|raw`-equivalent filters return
+     * HTML that must NOT be re-escaped. Twig's own default of
+     * `autoescape: 'html'` would mangle that markup on render, so the
+     * package opts out at the env-construction layer rather than asking
+     * every consumer to override it.
      *
      * `twig_extensions` is a list of Twig extension objects the package adds to
      * the environment it builds, for functions and globals the templates call
@@ -316,18 +321,18 @@ final class Styleguide
      * extensions on your own environment instead.
      *
      * Consumers that need different defaults (e.g. `cache: '/tmp/twig'` in
-     * production) can pass `twig_options` — a map merged on top of the
+     * production, `autoescape: 'html'` for a project that opts back into
+     * Twig's escaping) can pass `twig_options` — a map merged on top of the
      * three defaults. Only meaningful when `twig` is omitted; ignored when
      * a fully-built Environment is provided, since the package never
      * mutates options on a consumer-owned env.
      *
-     * `autoescape` is on unless the project sets `false`: Twig's `html`
+     * `autoescape: true` turns escaping on for the whole project: Twig's `html`
      * strategy on the package's own environment, and the `|typography` input,
-     * which Twig's strategy does not reach. A template marks HTML with `|raw`.
-     * It is project-truth, so `bootstrap:` accepts it: a template is written
-     * for one mode, whoever renders it. An explicit `true` cannot be combined
-     * with `twig`, because the host owns that environment; there the key only
-     * decides for a `|typography` that the package adds. An explicit
+     * which Twig's strategy does not reach. A template then marks HTML with
+     * `|raw`. It is project-truth, so `bootstrap:` accepts it: a template is
+     * written for one mode, whoever renders it. Cannot be combined with
+     * `twig`, because the host owns that environment. An explicit
      * `twig_options.autoescape` still wins for Twig's strategy.
      *
      * Conventional namespaces are auto-registered when the matching directory
@@ -433,7 +438,7 @@ final class Styleguide
             // unchanged. Only read when `translations_path` is set; null
             // opts out.
             'source_locale' => 'en_US',
-            'autoescape' => true,
+            'autoescape' => false,
         ];
 
         // Load styleguide.yaml content config (favicon, iframe.css/js/fonts, etc.)

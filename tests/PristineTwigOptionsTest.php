@@ -33,7 +33,7 @@ final class PristineTwigOptionsTest extends TestCase
     {
         $twig = $this->buildPristineTwig([]);
 
-        self::assertSame('html', $this->autoescapeStrategy($twig));
+        self::assertFalse($this->autoescapeStrategy($twig));
         self::assertTrue($twig->isDebug());
         self::assertFalse($twig->getCache());
     }
@@ -41,9 +41,9 @@ final class PristineTwigOptionsTest extends TestCase
     #[Test]
     public function consumer_can_override_autoescape(): void
     {
-        $twig = $this->buildPristineTwig(['autoescape' => false]);
+        $twig = $this->buildPristineTwig(['autoescape' => 'html']);
 
-        self::assertFalse($this->autoescapeStrategy($twig));
+        self::assertSame('html', $this->autoescapeStrategy($twig));
     }
 
     #[Test]

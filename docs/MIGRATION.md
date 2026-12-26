@@ -252,38 +252,3 @@ extending the `styleguide-render-tagger` Claude skill, a separate piece of
 tooling outside this repo (tracked as item 5 under *Phase 3 — Cross-project
 adoption* in
 [`docs/superpowers/specs/2026-07-04-storybook-lite-2.0-design.md`](superpowers/specs/2026-07-04-storybook-lite-2.0-design.md)).
-
-## Upgrade from 1.x to 2.0
-
-2.0 escapes every value a template prints. 1.x printed CMS and fixture values
-as they came, so a quote in a value closed the attribute and a tag in a title
-ran in the browser.
-
-1. While still on 1.x, add `|raw` where a value is meant to hold HTML:
-   `{{ body|raw }}`, `{{ body|raw|typography }}`. The output on 1.x does not
-   change, so this step can ship alone.
-2. Change `_x()` and `__()` to `_xt()` and `__t()` where the source string holds
-   HTML or an entity such as `&copy;`.
-3. Add `|raw` where a component is stored in a variable first:
-   `{% set card = component_card({...}) %}{{ card|raw }}`.
-4. Require `parisek/styleguide:^2.0`, and in the same `composer require -W` call
-   `^2.0` of `parisek/timber-kit` and `parisek/twig-typography` where the project
-   requires them. Their 1.x and 2.x lines need different versions of the
-   typography package.
-5. Delete the compiled templates if the project sets `twig_options.cache` or
-   passes its own `twig` environment with a cache. Twig's cache key does not
-   follow the escaping mode.
-6. Compare the catalogue before and after: a tag
-   that shows as text marks a missing `|raw`.
-
-A project that cannot do step 1 yet sets this in `styleguide.yaml` and keeps the
-output of 1.x:
-
-```yaml
-bootstrap:
-  autoescape: false
-```
-
-`new Styleguide([...])` does not read `bootstrap:`. Pass `'autoescape' => false`
-there. A project that passes its own `twig` environment sets the option there. Use the
-same mode in the CMS that renders the templates in production.
