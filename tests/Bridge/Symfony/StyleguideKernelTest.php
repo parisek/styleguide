@@ -187,6 +187,24 @@ final class StyleguideKernelTest extends TestCase
     }
 
     #[Test]
+    public function the_directories_of_a_host_application_do_not_move_the_cache(): void
+    {
+        $host = $this->cacheRoot();
+        $_SERVER['APP_BUILD_DIR'] = $host;
+        $_SERVER['APP_SHARE_DIR'] = $host;
+        $_SERVER['APP_LOG_DIR'] = $host;
+
+        $kernel = $this->kernel('prod', false);
+        self::assertSame(200, $kernel->handle(Request::create('/styleguide/api/components'))->getStatusCode());
+
+        self::assertSame($kernel->getCacheDir(), $kernel->getBuildDir());
+        self::assertSame($kernel->getCacheDir(), $kernel->getShareDir());
+        self::assertStringStartsWith($kernel->getCacheDir() . '/', $kernel->getLogDir());
+        self::assertNotEmpty(glob($kernel->getCacheDir() . '/*Container.php'));
+        self::assertSame(['.', '..'], scandir($host));
+    }
+
+    #[Test]
     public function a_windows_path_is_relative_elsewhere(): void
     {
         if (\DIRECTORY_SEPARATOR === '\\') {

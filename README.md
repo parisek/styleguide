@@ -447,7 +447,7 @@ if (\Parisek\Styleguide\Bridge\Symfony\FrontController::isBuiltInServerFile(__DI
 APP_ENV=dev php -S 127.0.0.1:8000 -t static static/index.php
 ```
 
-`APP_DEBUG=0` turns debug off in any environment. `prod` never has it.
+`dev` and `test` have debug on. In any other environment, `staging` for example, `APP_DEBUG=1` turns it on. `APP_DEBUG=0` turns it off everywhere; so does `false`, `off`, `no`, an empty value and any value that is not a boolean. `prod` and `production` never have it.
 
 **More of Symfony.** Subclass the kernel in the same file and pass it to `run()`:
 

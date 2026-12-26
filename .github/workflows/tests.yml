@@ -11,6 +11,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The jobs only read the repository.
+permissions:
+  contents: read
+
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -21,6 +25,8 @@ jobs:
     name: PHP ${{ matrix.php }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -42,11 +48,66 @@ jobs:
 
       - run: vendor/bin/phpunit
 
+  # The jobs above install one Symfony line only: composer.json pins the PHP
+  # platform to 8.3, and Symfony 8 needs 8.4. So a change that breaks the
+  # bridge on another supported line would pass there.
+  symfony:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - symfony: '6.4.*'
+            php: '8.3'
+          - symfony: '7.4.*'
+            php: '8.3'
+          - symfony: '8.*'
+            php: '8.4'
+    name: Symfony ${{ matrix.symfony }}
+    env:
+      # Read by symfony/flex: it holds every symfony/* package to this line,
+      # also those that composer.json does not name.
+      SYMFONY_REQUIRE: ${{ matrix.symfony }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: intl, yaml
+          coverage: none
+          tools: composer:v2, flex:2.12.0
+
+      - name: Install this Symfony line
+        run: |
+          composer config --unset platform.php
+          composer update --no-interaction --prefer-dist
+
+      - name: Check the installed Symfony version
+        env:
+          LINE: ${{ matrix.symfony }}
+        run: |
+          for package in http-kernel framework-bundle dependency-injection routing web-profiler-bundle; do
+            version="$(composer show "symfony/$package" --format=json | jq -r '.versions[0]')"
+            echo "symfony/$package $version"
+            case "$version" in
+              v${LINE%\*}*) ;;
+              *) echo "::error::expected Symfony $LINE"; exit 1 ;;
+            esac
+          done
+
+      - run: vendor/bin/phpunit tests/Bridge/Symfony
+
   e2e:
     runs-on: ubuntu-latest
     name: e2e (Layer A — HTTP smoke)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -77,6 +138,8 @@ jobs:
     name: e2e (Playwright)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -120,6 +183,8 @@ jobs:
     name: dist/ is reproducible from frontend/
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -139,6 +204,8 @@ jobs:
     name: frontend dependency audit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -153,6 +220,8 @@ jobs:
     name: docs/adr/ index is in sync
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Validate the ADR directory against the index
         run: python3 scripts/check-adr-index.py
@@ -162,6 +231,8 @@ jobs:
     name: dependabot-merge.sh rules
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Run the merge rules against a stub GitHub API
         run: bash .github/scripts/dependabot-merge.test.sh
@@ -172,6 +243,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0 # the check reads the tags
 
       - name: Validate the link references against the tags
@@ -182,6 +254,8 @@ jobs:
     name: PHPStan
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -206,6 +280,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
@@ -223,6 +299,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # Roave reads the release tags, so it needs the whole history.
           fetch-depth: 0
 
@@ -252,6 +329,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.3'
