@@ -65,13 +65,15 @@ final class IconsCatalog
         'animate', 'animatetransform', 'animatemotion', 'mpath', 'set',
         'filter', 'feblend', 'fecolormatrix', 'fecomponenttransfer', 'fecomposite', 'feconvolvematrix',
         'fediffuselighting', 'fedisplacementmap', 'fedistantlight', 'fedropshadow', 'feflood',
-        'fefunca', 'fefuncb', 'fefuncg', 'fefuncr', 'fegaussianblur', 'femerge', 'femergenode',
+        'fefunca', 'fefuncb', 'fefuncg', 'fefuncr', 'fegaussianblur', 'feimage', 'femerge', 'femergenode',
         'femorphology', 'feoffset', 'fepointlight', 'fespecularlighting', 'fespotlight', 'fetile',
         'feturbulence',
     ];
 
     private const ALLOWED_CSS_FUNCTIONS = [
-        'url', 'var', 'calc', 'rgb', 'rgba', 'hsl', 'hsla', 'color', 'color-mix', 'lab', 'lch', 'oklab', 'oklch',
+        'url', 'var', 'calc', 'rgb', 'rgba', 'hsl', 'hsla', 'color', 'color-mix', 'light-dark', 'lab', 'lch', 'oklab', 'oklch',
+        'hwb', 'min', 'max', 'clamp', 'circle', 'ellipse', 'inset', 'polygon', 'path', 'rect', 'xywh',
+        'blur', 'brightness', 'contrast', 'drop-shadow', 'grayscale', 'hue-rotate', 'invert', 'opacity', 'saturate', 'sepia',
         'matrix', 'translate', 'translatex', 'translatey', 'scale', 'scalex', 'scaley', 'rotate', 'skewx', 'skewy',
     ];
 
@@ -235,6 +237,10 @@ final class IconsCatalog
      */
     private static function sanitizeAndNormalize(string $content): ?string
     {
+        // loadXML() throws on an empty string.
+        if ($content === '') {
+            return null;
+        }
         $previous = libxml_use_internal_errors(true);
         try {
             $dom = new \DOMDocument();
@@ -291,16 +297,13 @@ final class IconsCatalog
             }
         }
 
-        foreach (iterator_to_array($element->attributes ?? []) as $attribute) {
-            if (!$attribute instanceof \DOMAttr) {
-                continue;
-            }
+        foreach (self::attributes($element) as $attribute) {
             // From nodeName: localName keeps a prefix that the file does not
             // declare, and HTML reads `xlink:href` as a link either way.
             $name = strtolower($attribute->nodeName);
             $name = substr($name, (int) strrpos(':' . $name, ':'));
             if (str_starts_with($name, 'on') || in_array($name, ['style', 'base', 'ping'], true)
-                || self::hasUnsafeCss($attribute->value)) {
+                || (!self::isPlainText($name) && self::hasUnsafeCss($attribute->value))) {
                 $element->removeAttributeNode($attribute);
                 continue;
             }
@@ -315,6 +318,14 @@ final class IconsCatalog
         }
     }
 
+    /** True for an attribute that a browser never reads as CSS. */
+    private static function isPlainText(string $name): bool
+    {
+        return in_array($name, ['id', 'class', 'href', 'role', 'begin', 'end'], true)
+            || str_starts_with($name, 'aria-')
+            || str_starts_with($name, 'data-');
+    }
+
     /**
      * True when a CSS value can load an outside address: a function that is
      * not on the list (`image-set()` takes a plain string), a `url(…)` that is
@@ -322,7 +333,7 @@ final class IconsCatalog
      */
     private static function hasUnsafeCss(string $value): bool
     {
-        if (str_contains($value, '\\') || preg_match('/url\(\s*["\']?\s*(?!["\'\s#])/i', $value) === 1) {
+        if (str_contains($value, '\\') || preg_match('/url\((?!\s*["\']?#)/i', $value) === 1) {
             return true;
         }
         preg_match_all('/([a-z0-9_-]+)\(/i', $value, $functions);
@@ -330,10 +341,24 @@ final class IconsCatalog
         return array_diff(array_map(strtolower(...), $functions[1]), self::ALLOWED_CSS_FUNCTIONS) !== [];
     }
 
+    /**
+     * A list, not a map: the keys of the DOM map are local names, so `onload`
+     * and `x:onload` would share one entry and only the last would be checked.
+     *
+     * @return list<\DOMAttr>
+     */
+    private static function attributes(\DOMElement $element): array
+    {
+        return array_values(array_filter(
+            iterator_to_array($element->attributes ?? [], false),
+            static fn(\DOMNode $node): bool => $node instanceof \DOMAttr,
+        ));
+    }
+
     private static function animatesUnsafely(\DOMElement $element): bool
     {
-        foreach (iterator_to_array($element->attributes ?? []) as $attribute) {
-            if ($attribute instanceof \DOMAttr && strtolower($attribute->name) === 'attributename'
+        foreach (self::attributes($element) as $attribute) {
+            if (strtolower($attribute->nodeName) === 'attributename'
                 && preg_match('/^(?!on|href$|src$|style$)[a-z][a-z0-9-]*$/i', $attribute->value) !== 1) {
                 return true;
             }

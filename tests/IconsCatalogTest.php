@@ -180,6 +180,14 @@ final class IconsCatalogTest extends TestCase
         yield 'prefixed image-set' => ['<path cursor="-webkit-image-set(\'https://evil.example/a\' 1x), auto"/>', '<path/>'];
         yield 'animated image-set' => ['<path><set attributeName="mask" to="image-set(\'https://evil.example/a\' 1x)"/></path>', '<path><set attributeName="mask"/></path>'];
         yield 'ping' => ['<a href="#a" ping="https://evil.example/a"/>', '<a href="#a"/>'];
+        yield 'handler hidden by a twin' => ['<g xmlns:x="urn:x" onclick="alert(1)" x:onclick="1"/>', '<g xmlns:x="urn:x"/>'];
+        yield 'link hidden by a twin' => ['<a href="javascript:alert(1)" xlink:href="#a"/>', '<a xlink:href="#a"/>'];
+        yield 'style hidden by a twin' => ['<g xmlns:x="urn:x" style="fill:red" x:style="1"/>', '<g xmlns:x="urn:x"/>'];
+        yield 'css hidden by a twin' => ['<g xmlns:x="urn:x" mask="url(https://evil.example/a)" x:mask="none"/>', '<g xmlns:x="urn:x" x:mask="none"/>'];
+        yield 'animation hidden by a twin' => ['<a xmlns:x="urn:x"><set attributeName="href" x:attributeName="x" to="javascript:alert(1)"/></a>', '<a xmlns:x="urn:x"/>'];
+        yield 'mixed quotes' => ['<path fill="url(&quot;\'#a&quot;)"/>', '<path/>'];
+        yield 'escaped function' => ['<path mask="image-se\\74 (\'https://evil.example/a\' 1x)"/>', '<path/>'];
+        yield 'base' => ['<g xml:base="https://evil.example/"/>', '<g/>'];
         yield 'escaped outside url' => ['<path fill="u\\72l(https://evil.example/a)"/>', '<path/>'];
     }
 
@@ -189,10 +197,34 @@ final class IconsCatalogTest extends TestCase
         self::assertSame($expected, $this->sanitized($markup, $xlink));
     }
 
+    /** @return iterable<string, array{string}> */
+    public static function noIcon(): iterable
+    {
+        yield 'prefixed root' => ['<s:svg xmlns:s="http://www.w3.org/2000/svg"/>'];
+        yield 'empty file' => [''];
+    }
+
+    #[DataProvider('noIcon')]
+    public function testAFileThatIsNoIconDoesNotRender(string $content): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'sg-icon');
+        self::assertIsString($file);
+        file_put_contents($file, $content);
+        try {
+            $result = IconsCatalog::build(dirname($file), $this->config([['name' => 'i', 'file' => '/' . basename($file)]]));
+        } finally {
+            unlink($file);
+        }
+
+        self::assertNotNull($result);
+        self::assertFalse($result['groups'][0]['items'][0]['exists']);
+    }
+
     public function testDrawingMarkupStaysAsWritten(): void
     {
         $markup = '<defs><linearGradient id="a"><stop offset="0"/></linearGradient><clipPath id="b"><rect width="1" height="1"/></clipPath></defs>'
             . '<g clip-path="url(#b)"><path fill="url(#a)" stroke="rgba(0, 0, 0, .5)" transform="translate(1 2) rotate(45)" d="M0 0h1"/><use xlink:href="#a"/></g>'
+            . '<g id="Grad(1)" class="w-(--x)" aria-label="f(x)" data-a="g(x)" clip-path="circle(50%)" filter="blur(1px)" fill="hwb(0 0% 0%)" stroke="light-dark(white, black)"/><set attributeName="opacity" to="1" begin="pulse.repeat(2)" end="a.end"/><use href="#Grad(1)"/>'
             . '<circle r="1"><animate attributeName="opacity" values="0;1" dur="1s"/></circle>';
 
         self::assertSame($markup, $this->sanitized($markup));
