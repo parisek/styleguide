@@ -5,9 +5,14 @@ declare(strict_types=1);
 namespace Parisek\Styleguide\Tests\Bridge\Symfony;
 
 use Parisek\Styleguide\Bridge\Symfony\FrontController;
+use Parisek\Styleguide\Bridge\Symfony\StyleguideKernel;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\Filesystem\Filesystem;
 
 final class FrontControllerTest extends TestCase
 {
@@ -160,5 +165,186 @@ final class FrontControllerTest extends TestCase
         self::assertStringNotContainsString(sys_get_temp_dir(), $body);
         // The log carries the directory.
         self::assertStringContainsString(sys_get_temp_dir(), $logged);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function unusableCacheDirectories(): iterable
+    {
+        yield 'refused' => ['link', 'refusing the cache directory'];
+        yield 'not writable' => ['blocked directory', 'cannot write to the cache directory'];
+        yield 'the container cannot be written' => ['blocked container', 'cannot write the container to'];
+    }
+
+    /**
+     * In its own process: the status can be read only before output is sent.
+     *
+     * Every obstacle stops root too, which ignores a mode such as 0500: a link,
+     * a file where a directory must be, a directory where a file must be.
+     *
+     * Symfony turns its own warnings off while it tries the cache. PHPUnit's
+     * error handler would count them.
+     */
+    #[Test]
+    #[WithoutErrorHandler]
+    #[RunInSeparateProcess]
+    #[DataProvider('unusableCacheDirectories')]
+    public function an_unusable_cache_directory_gets_a_plain_answer_without_the_path(string $obstacle, string $reason): void
+    {
+        [$body, $logged, $private] = $this->runWithObstacle($obstacle);
+
+        self::assertSame(500, http_response_code());
+        self::assertSame(
+            'The styleguide cannot use its cache directory. The server log names the directory and the reason.',
+            $body,
+        );
+        self::assertStringContainsString($reason, $logged);
+        self::assertStringContainsString($private, $logged);
+    }
+
+    #[Test]
+    #[WithoutErrorHandler]
+    #[RunInSeparateProcess]
+    public function a_warning_reaches_the_log_and_not_the_page(): void
+    {
+        ini_set('display_errors', '1');
+
+        [$body, $logged, $private] = $this->runWithObstacle('warning');
+
+        self::assertStringStartsWith('<!doctype html>', strtolower($body));
+        self::assertStringNotContainsString($private, $body);
+        self::assertStringContainsString($private, $logged);
+    }
+
+    /**
+     * An exception that run() does not catch: PHP must not print it.
+     */
+    #[Test]
+    #[RunInSeparateProcess]
+    public function display_errors_is_off_before_the_first_check(): void
+    {
+        $_SERVER['APP_ENV'] = 'prod';
+        ini_set('display_errors', '1');
+
+        try {
+            /** @phpstan-ignore argument.type (the refusal is what is under test) */
+            FrontController::run(self::STATIC_DIR, \stdClass::class);
+            self::fail('The kernel class was not refused.');
+        } catch (\InvalidArgumentException) {
+            self::assertSame('0', ini_get('display_errors'));
+        }
+    }
+
+    /**
+     * In a child process: only the command line can disable a function.
+     */
+    #[Test]
+    public function a_host_without_ini_set_still_serves_the_catalogue(): void
+    {
+        $temp = sys_get_temp_dir() . '/sg-no-ini-set-' . bin2hex(random_bytes(4));
+        mkdir($temp, 0o700);
+        $code = sprintf(
+            'require %s; $_SERVER["APP_ENV"] = "prod"; $_SERVER["REQUEST_URI"] = "/styleguide/"; %s::run(%s);',
+            var_export(\dirname(__DIR__, 3) . '/vendor/autoload.php', true),
+            FrontController::class,
+            var_export(self::STATIC_DIR, true),
+        );
+
+        try {
+            $process = proc_open(
+                [\PHP_BINARY, '-d', 'disable_functions=ini_set', '-d', 'sys_temp_dir=' . $temp, '-r', $code],
+                [1 => ['pipe', 'w'], 2 => ['file', $temp . '/stderr', 'w']],
+                $pipes,
+            );
+            self::assertIsResource($process);
+            $body = (string) stream_get_contents($pipes[1]);
+            fclose($pipes[1]);
+            $status = proc_close($process);
+            $errors = (string) file_get_contents($temp . '/stderr');
+        } finally {
+            (new Filesystem())->remove($temp);
+        }
+
+        self::assertSame(0, $status, $body . $errors);
+        self::assertStringStartsWith('<!doctype html>', strtolower($body));
+    }
+
+    #[Test]
+    #[RunInSeparateProcess]
+    public function debug_leaves_display_errors_to_symfony(): void
+    {
+        $_SERVER['APP_ENV'] = 'dev';
+        ini_set('display_errors', '1');
+
+        try {
+            /** @phpstan-ignore argument.type (the refusal is what is under test) */
+            FrontController::run(self::STATIC_DIR, \stdClass::class);
+            self::fail('The kernel class was not refused.');
+        } catch (\InvalidArgumentException) {
+            self::assertSame('1', ini_get('display_errors'));
+        }
+    }
+
+    /**
+     * @return array{string, string, string} the body, the log and the private cache directory
+     */
+    private function runWithObstacle(string $obstacle): array
+    {
+        $_SERVER['APP_ENV'] = 'prod';
+        $_SERVER['REQUEST_URI'] = '/styleguide/';
+
+        $temp = sys_get_temp_dir() . '/sg-refused-' . bin2hex(random_bytes(4));
+        mkdir($temp, 0o700);
+        $private = $temp . '/styleguide-kernel-' . fileowner($temp);
+        UnusableCacheKernel::$temp = $temp;
+        $cache = $private;
+        if ($obstacle !== 'link') {
+            $cache = (new UnusableCacheKernel('prod', false, self::STATIC_DIR))->getCacheDir();
+        }
+        match ($obstacle) {
+            'link' => mkdir($temp . '/target', 0o700) && symlink($temp . '/target', $private),
+            'blocked directory' => touch(\dirname($cache)),
+            'blocked container' => mkdir($cache . '/UnusableCacheContainer.php/in-the-way', 0o700, true),
+            'warning' => UnusableCacheKernel::$warning = 'a warning that names ' . $private,
+        };
+
+        $logFile = $temp . '/log';
+        ini_set('log_errors', '1');
+        ini_set('error_log', $logFile);
+        ob_start();
+        try {
+            FrontController::run(self::STATIC_DIR, UnusableCacheKernel::class);
+        } finally {
+            $body = (string) ob_get_clean();
+            $logged = (string) @file_get_contents($logFile);
+            (new Filesystem())->remove($temp);
+        }
+
+        return [$body, $logged, $private];
+    }
+}
+
+final class UnusableCacheKernel extends StyleguideKernel
+{
+    public static string $temp = '';
+
+    public static string $warning = '';
+
+    protected function tempDir(): string
+    {
+        return self::$temp;
+    }
+
+    protected function configureProject(ContainerConfigurator $container): void
+    {
+        if (self::$warning !== '') {
+            trigger_error(self::$warning, \E_USER_WARNING);
+        }
+    }
+
+    protected function getContainerClass(): string
+    {
+        return 'UnusableCacheContainer';
     }
 }
