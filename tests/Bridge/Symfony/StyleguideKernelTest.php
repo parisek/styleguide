@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Parisek\Styleguide\Tests\Bridge\Symfony;
 
+use Parisek\Styleguide\Bridge\Symfony\CacheDirectoryException;
 use Parisek\Styleguide\Bridge\Symfony\StyleguideKernel;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -89,6 +91,9 @@ final class StyleguideKernelTest extends TestCase
         self::$onStat = null;
         ini_restore('error_log');
 
+        unset($_SERVER['STYLEGUIDE_CACHE_DIR'], $_ENV['STYLEGUIDE_CACHE_DIR'], $_SERVER['DOCUMENT_ROOT']);
+        putenv('STYLEGUIDE_CACHE_DIR');
+
         foreach ($this->cacheRoots as $dir) {
             self::removeDirectory($dir);
         }
@@ -154,6 +159,222 @@ final class StyleguideKernelTest extends TestCase
         self::assertStringStartsWith(sys_get_temp_dir(), $base->getCacheDir());
         self::assertStringNotContainsString(realpath(self::STATIC_DIR . '/..') ?: 'x', $base->getCacheDir());
         self::assertNotSame($base->getCacheDir(), $sub->getCacheDir());
+    }
+
+    #[Test]
+    public function the_environment_moves_the_cache(): void
+    {
+        $root = $this->cacheRoot();
+        $_SERVER['STYLEGUIDE_CACHE_DIR'] = $root;
+
+        $kernel = new StyleguideKernel('prod', false, self::STATIC_DIR);
+
+        self::assertSame(200, $kernel->handle(Request::create('/styleguide/'))->getStatusCode());
+        $private = realpath($root) . '/styleguide-kernel-' . fileowner($root);
+        self::assertStringStartsWith($private . '/', $kernel->getCacheDir());
+        self::assertSame(0o700, (int) fileperms($private) & 0o777);
+        self::assertFileExists($kernel->getCacheDir() . '/url_matching_routes.php');
+    }
+
+    #[Test]
+    public function a_windows_path_is_relative_elsewhere(): void
+    {
+        if (\DIRECTORY_SEPARATOR === '\\') {
+            self::markTestSkipped('This path is absolute on Windows.');
+        }
+
+        $root = $this->cacheRoot();
+        mkdir($root . '/C:/cache', 0o700, true);
+        $_SERVER['STYLEGUIDE_CACHE_DIR'] = 'C:/cache';
+        $before = (string) getcwd();
+        chdir($root);
+
+        try {
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('must be the absolute path');
+            (new StyleguideKernel('prod', false, self::STATIC_DIR))->getCacheDir();
+        } finally {
+            chdir($before);
+        }
+    }
+
+    #[Test]
+    public function the_configured_directory_gets_the_same_checks(): void
+    {
+        $root = $this->cacheRoot();
+        $private = $root . '/styleguide-kernel-' . fileowner($root);
+        mkdir($private);
+        chmod($private, 0o777);
+        $_SERVER['STYLEGUIDE_CACHE_DIR'] = $root;
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('refusing the cache directory');
+        (new StyleguideKernel('prod', false, self::STATIC_DIR))->getCacheDir();
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function wrongCacheDirectories(): iterable
+    {
+        yield 'empty' => ['', 'must be the absolute path'];
+        yield 'relative' => ['tests', 'must be the absolute path'];
+        yield 'missing' => [__DIR__ . '/no-such-directory', 'must be the absolute path'];
+        yield 'a file' => [__FILE__, 'must be the absolute path'];
+        yield 'the static directory' => [self::STATIC_DIR, 'must be outside '];
+        yield 'below the static directory' => [__DIR__ . '/../../fixtures/front-controller/static/dist', 'must be outside '];
+    }
+
+    #[Test]
+    #[DataProvider('wrongCacheDirectories')]
+    public function a_wrong_cache_variable_stops_the_kernel(string $value, string $message): void
+    {
+        $_SERVER['STYLEGUIDE_CACHE_DIR'] = $value;
+        $static = str_contains($value, 'front-controller') ? \dirname($value) : self::STATIC_DIR;
+
+        // This class, because FrontController answers only it with a plain 500.
+        $this->expectException(CacheDirectoryException::class);
+        $this->expectExceptionMessage($message);
+        (new StyleguideKernel('prod', false, $static))->getCacheDir();
+    }
+
+    #[Test]
+    #[TestWith(['env'])]
+    #[TestWith(['getenv'])]
+    public function the_cache_variable_is_read_as_app_env_is(string $source): void
+    {
+        $root = $this->cacheRoot();
+        if ($source === 'env') {
+            $_ENV['STYLEGUIDE_CACHE_DIR'] = $root;
+        } else {
+            putenv('STYLEGUIDE_CACHE_DIR=' . $root);
+        }
+
+        self::assertStringStartsWith(
+            realpath($root) . '/',
+            (new StyleguideKernel('prod', false, self::STATIC_DIR))->getCacheDir(),
+        );
+    }
+
+    #[Test]
+    public function the_cache_can_live_beside_the_static_directory_and_not_in_the_document_root(): void
+    {
+        $root = $this->cacheRoot();
+        mkdir($root . '/static');
+        mkdir($root . '/static-cache');
+        copy(self::STATIC_DIR . '/styleguide.yaml', $root . '/static/styleguide.yaml');
+        $_SERVER['STYLEGUIDE_CACHE_DIR'] = $root . '/static-cache';
+
+        self::assertStringStartsWith(
+            realpath($root) . '/static-cache/',
+            (new StyleguideKernel('prod', false, $root . '/static'))->getCacheDir(),
+        );
+
+        $_SERVER['DOCUMENT_ROOT'] = $root;
+        $this->expectException(CacheDirectoryException::class);
+        $this->expectExceptionMessage('must be outside ' . $root);
+        (new StyleguideKernel('prod', false, $root . '/static'))->getCacheDir();
+    }
+
+    #[Test]
+    public function a_trailing_backslash_belongs_to_the_name(): void
+    {
+        if (\DIRECTORY_SEPARATOR === '\\') {
+            self::markTestSkipped('A backslash is a separator on Windows.');
+        }
+
+        $root = $this->cacheRoot();
+        mkdir($root . '/cache');
+        mkdir($root . '/cache\\');
+        $_SERVER['STYLEGUIDE_CACHE_DIR'] = $root . '/cache\\';
+
+        self::assertStringStartsWith(
+            realpath($root) . '/cache\\/',
+            (new StyleguideKernel('prod', false, self::STATIC_DIR))->getCacheDir(),
+        );
+        self::assertSame(['.', '..'], scandir($root . '/cache'));
+    }
+
+    /**
+     * In a child process: open_basedir cannot be taken back.
+     */
+    #[Test]
+    public function the_document_root_counts_when_open_basedir_hides_it(): void
+    {
+        $root = (string) realpath($this->cacheRoot());
+        mkdir($root . '/static');
+        mkdir($root . '/cache');
+        copy(self::STATIC_DIR . '/styleguide.yaml', $root . '/static/styleguide.yaml');
+        $package = \dirname(__DIR__, 3);
+        $code = 'require $argv[1] . "/vendor/autoload.php";'
+            . '$_SERVER["DOCUMENT_ROOT"] = $argv[2];'
+            . '$_SERVER["STYLEGUIDE_CACHE_DIR"] = $argv[2] . "/cache";'
+            . 'try { echo (new ' . StyleguideKernel::class . '("prod", false, $argv[2] . "/static"))->getCacheDir(); }'
+            . 'catch (' . CacheDirectoryException::class . ' $e) { echo $e->getMessage(); }';
+        $allowed = implode(\PATH_SEPARATOR, [$root . '/static', $root . '/cache', $package]);
+
+        $process = proc_open(
+            [\PHP_BINARY, '-d', 'open_basedir=' . $allowed, '-r', $code, '--', $package, $root],
+            [1 => ['pipe', 'w'], 2 => ['redirect', 1]],
+            $pipes,
+        );
+        self::assertIsResource($process);
+        $output = (string) stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        proc_close($process);
+
+        self::assertStringContainsString('must be outside ' . $root . ',', $output);
+    }
+
+    /**
+     * The kernel empties a private directory that others could read. A project
+     * that lives in a directory of that name must not go with it.
+     */
+    #[Test]
+    #[TestWith([''])]
+    #[TestWith(['/theme/static'])]
+    public function a_project_in_the_place_of_the_private_directory_survives(string $below): void
+    {
+        $root = $this->cacheRoot();
+        $static = $root . '/styleguide-kernel-' . fileowner($root) . $below;
+        mkdir($static, 0o755, true);
+        chmod($root . '/styleguide-kernel-' . fileowner($root), 0o755);
+        copy(self::STATIC_DIR . '/styleguide.yaml', $static . '/styleguide.yaml');
+        $_SERVER['STYLEGUIDE_CACHE_DIR'] = $root;
+
+        try {
+            (new StyleguideKernel('prod', false, $static))->getCacheDir();
+            self::fail('The directory was not refused.');
+        } catch (CacheDirectoryException $e) {
+            self::assertStringContainsString('must not hold it', $e->getMessage());
+        }
+        self::assertFileEquals(self::STATIC_DIR . '/styleguide.yaml', $static . '/styleguide.yaml');
+    }
+
+    #[Test]
+    public function others_cannot_write_to_the_configured_directory(): void
+    {
+        $root = $this->cacheRoot();
+        $_SERVER['STYLEGUIDE_CACHE_DIR'] = $root;
+        chmod($root, 0o1777);
+        self::assertStringStartsWith(
+            realpath($root) . '/',
+            (new StyleguideKernel('prod', false, self::STATIC_DIR))->getCacheDir(),
+        );
+
+        chmod($root, 0o770);
+        $this->expectException(CacheDirectoryException::class);
+        $this->expectExceptionMessage('nobody else may write to it');
+        (new StyleguideKernel('prod', false, self::STATIC_DIR))->getCacheDir();
+    }
+
+    private function cacheRoot(): string
+    {
+        $root = sys_get_temp_dir() . '/sg-cache-root-' . bin2hex(random_bytes(4));
+        mkdir($root, 0o700);
+        $this->cacheRoots[] = $root;
+
+        return $root;
     }
 
     #[Test]

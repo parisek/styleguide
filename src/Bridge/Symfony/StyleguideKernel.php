@@ -46,6 +46,12 @@ class StyleguideKernel extends Kernel
      */
     private const EMPTYING = 0o740;
 
+    /**
+     * The environment variable that moves the cache out of the system temp
+     * directory. Read from `$_SERVER`, `$_ENV` and `getenv()`, as `APP_ENV` is.
+     */
+    private const CACHE_DIR_VARIABLE = 'STYLEGUIDE_CACHE_DIR';
+
     private readonly string $staticDir;
 
     private ?string $cacheDir = null;
@@ -112,7 +118,8 @@ class StyleguideKernel extends Kernel
      * inside the project can end up on the public web — the compiled container
      * and, with the profiler on, stored request data. And a writable `var/`
      * is one more thing every deployment has to provision; the system temp
-     * directory already exists and is writable.
+     * directory already exists and is writable. A host that cleans or opens
+     * its temp directory names another one in `STYLEGUIDE_CACHE_DIR`.
      *
      * The key covers the static directory, the kernel class, the contents of
      * the kernel's own file, of styleguide.yaml (it decides the mount the
@@ -376,7 +383,7 @@ class StyleguideKernel extends Kernel
     private static function privateTempDir(string $tempDir): string
     {
         $uid = self::effectiveUid($tempDir);
-        $dir = rtrim($tempDir, '/\\') . '/styleguide-kernel-' . $uid;
+        $dir = self::privateDirectory($tempDir, $uid);
 
         if (!is_dir($dir)) {
             if (!@mkdir($dir, 0o700)) {
@@ -416,6 +423,13 @@ class StyleguideKernel extends Kernel
         }
 
         return $dir;
+    }
+
+    private static function privateDirectory(string $tempDir, int $uid): string
+    {
+        // A backslash is a separator on Windows only. Elsewhere it belongs to
+        // the name, and without it this would be another directory.
+        return rtrim($tempDir, \DIRECTORY_SEPARATOR === '\\' ? '/\\' : '/') . '/styleguide-kernel-' . $uid;
     }
 
     /**
@@ -599,13 +613,111 @@ class StyleguideKernel extends Kernel
     }
 
     /**
-     * The shared temp directory the private one is created in.
+     * The directory the private one is created in: `STYLEGUIDE_CACHE_DIR`, or
+     * the system temp directory.
      *
      * @internal a seam for tests
      */
     protected function tempDir(): string
     {
-        return sys_get_temp_dir();
+        $configured = $_SERVER[self::CACHE_DIR_VARIABLE]
+            ?? $_ENV[self::CACHE_DIR_VARIABLE]
+            ?? getenv(self::CACHE_DIR_VARIABLE);
+
+        // Empty is a wrong value, not an absent one: a server config that names
+        // a variable nobody set would otherwise put the cache back in /tmp.
+        return \is_string($configured)
+            ? $this->configuredCacheRoot($configured)
+            : sys_get_temp_dir();
+    }
+
+    /**
+     * A wrong value stops the request. Falling back to the temp directory would
+     * bring back, without a word, the problem the variable is set to avoid.
+     */
+    private function configuredCacheRoot(string $configured): string
+    {
+        // A relative path would follow the working directory, which differs
+        // between servers. realpath() resolves it, so the check comes first.
+        // "C:/cache" is absolute on Windows only.
+        $isAbsolute = \DIRECTORY_SEPARATOR === '\\'
+            ? preg_match('#^(?:[/\\\\]{2}|[A-Za-z]:[/\\\\])#', $configured) === 1
+            : str_starts_with($configured, '/');
+        // open_basedir answers a path outside it with a warning, which debug turns
+        // into an exception.
+        $root = $isAbsolute ? @realpath($configured) : false;
+        if ($root === false || !is_dir($root)) {
+            throw new CacheDirectoryException(sprintf(
+                'StyleguideKernel: %s must be the absolute path of a directory that exists and that open_basedir allows, got "%s".',
+                self::CACHE_DIR_VARIABLE,
+                $configured,
+            ));
+        }
+
+        // The cache holds the compiled container, the logs and, in debug,
+        // stored requests. The static directory is served, and the document
+        // root can be higher up, in a CMS theme for example.
+        //
+        // The other way round, the private directory must not hold one of them:
+        // the kernel empties a private directory that others could read.
+        $uid = self::effectiveUid($root);
+        $private = self::privateDirectory($root, $uid);
+        $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+        foreach ([$this->staticDir, $documentRoot] as $served) {
+            if (!\is_string($served) || $served === '') {
+                continue;
+            }
+            if (self::isInside($root, $served) || self::isInside(@realpath($served) ?: $served, $private)) {
+                throw new CacheDirectoryException(sprintf(
+                    'StyleguideKernel: %s must be outside %s, which the web server serves, and its private '
+                    . 'directory %s must not hold it; got "%s".',
+                    self::CACHE_DIR_VARIABLE,
+                    $served,
+                    $private,
+                    $configured,
+                ));
+            }
+        }
+
+        // The system temp directory normally has the sticky bit. A named one
+        // has it only by chance, and without it whoever can write there can
+        // swap the private directory below.
+        if (\PHP_OS_FAMILY !== 'Windows' && !self::staysInPlace($private, $uid)) {
+            throw new CacheDirectoryException(sprintf(
+                'StyleguideKernel: %s must belong to the PHP user or root, and nobody else may write to it '
+                . 'without the sticky bit; got "%s".',
+                self::CACHE_DIR_VARIABLE,
+                $configured,
+            ));
+        }
+
+        return $root;
+    }
+
+    /**
+     * Whether $path is $dir or lies below it. Compares the directories, not
+     * their names: a file system that ignores case knows one by many names.
+     *
+     * With open_basedir PHP may not look at $dir. Then the names decide, or a
+     * path inside would pass as one outside.
+     */
+    private static function isInside(string $path, string $dir): bool
+    {
+        $target = @stat($dir);
+        if ($target === false) {
+            return str_starts_with($path . \DIRECTORY_SEPARATOR, rtrim($dir, '/\\') . \DIRECTORY_SEPARATOR);
+        }
+
+        do {
+            $stat = @stat($path);
+            if ($stat !== false && $stat['dev'] === $target['dev'] && $stat['ino'] === $target['ino']) {
+                return true;
+            }
+            $child = $path;
+            $path = \dirname($path);
+        } while ($path !== $child);
+
+        return false;
     }
 
     private function cacheKey(): string
