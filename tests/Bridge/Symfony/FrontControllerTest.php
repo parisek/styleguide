@@ -32,7 +32,19 @@ final class FrontControllerTest extends TestCase
         yield 'APP_ENV=dev' => [['APP_ENV' => 'dev'], [], [], 'dev', true];
         yield 'APP_DEBUG=0 turns debug off' => [['APP_ENV' => 'dev', 'APP_DEBUG' => '0'], [], [], 'dev', false];
         yield 'prod never debugs' => [['APP_ENV' => 'prod', 'APP_DEBUG' => '1'], [], [], 'prod', false];
-        yield 'custom environment debugs' => [['APP_ENV' => 'test'], [], [], 'test', true];
+        yield 'production never debugs' => [['APP_ENV' => 'production', 'APP_DEBUG' => '1'], [], [], 'production', false];
+        yield 'production in capitals never debugs' => [['APP_ENV' => 'PROD', 'APP_DEBUG' => '1'], [], [], 'PROD', false];
+        yield 'APP_ENV=test' => [['APP_ENV' => 'test'], [], [], 'test', true];
+        yield 'another environment has no debug by default' => [['APP_ENV' => 'staging'], [], [], 'staging', false];
+        foreach (['1', 'true', 'TRUE', 'on', 'yes'] as $on) {
+            yield 'another environment asks with APP_DEBUG=' . $on => [['APP_ENV' => 'staging', 'APP_DEBUG' => $on], [], [], 'staging', true];
+        }
+        foreach (['false', 'False', 'off', 'no', '', ' ', 'flase'] as $off) {
+            yield 'APP_DEBUG="' . $off . '" turns debug off' => [['APP_ENV' => 'dev', 'APP_DEBUG' => $off], [], [], 'dev', false];
+        }
+        yield 'APP_DEBUG=false turns debug off under DDEV' => [[], [], ['IS_DDEV_PROJECT' => 'true', 'APP_DEBUG' => 'false'], 'dev', false];
+        yield 'a boolean false in $_SERVER is a value' => [['APP_ENV' => 'dev', 'APP_DEBUG' => false], [], ['APP_DEBUG' => '1'], 'dev', false];
+        yield 'APP_DEBUG from $_ENV' => [['APP_ENV' => 'dev'], ['APP_DEBUG' => 'off'], [], 'dev', false];
         yield 'empty APP_ENV reads as unset' => [['APP_ENV' => ''], [], [], 'prod', false];
         // PHP's built-in server leaves process variables out of $_SERVER.
         yield 'getenv() only' => [[], [], ['APP_ENV' => 'dev'], 'dev', true];
@@ -42,9 +54,9 @@ final class FrontControllerTest extends TestCase
     }
 
     /**
-     * @param array<string, string> $server
-     * @param array<string, string> $env
-     * @param array<string, string> $process
+     * @param array<string, string|bool> $server
+     * @param array<string, string>      $env
+     * @param array<string, string>      $process
      */
     #[Test]
     #[DataProvider('environments')]

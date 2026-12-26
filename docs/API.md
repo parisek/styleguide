@@ -179,8 +179,13 @@ Environment, read from `$_SERVER`, then `$_ENV`, then `getenv()`:
 |---|---|---|
 | nothing set | `prod` | off |
 | `IS_DDEV_PROJECT=true` | `dev` | on |
-| `APP_ENV=<env>` (wins over DDEV) | `<env>` | on, except `prod` |
-| `APP_DEBUG=0` | unchanged | off |
+| `APP_ENV=dev`, `APP_ENV=test` (`APP_ENV` wins over DDEV) | as given | on |
+| `APP_ENV=prod`, `APP_ENV=production` | as given | off, whatever `APP_DEBUG` says |
+| any other `APP_ENV` | as given | off, unless `APP_DEBUG` is true |
+| `APP_DEBUG` is `1`, `true`, `on` or `yes` | unchanged | on, except in `prod` and `production` |
+| `APP_DEBUG` has any other value, also an empty one | unchanged | off |
+
+Until 1.42.1 only `APP_DEBUG=0` turned debug off, and every environment except `prod` had it on by default.
 
 #### `stubPath(): string`
 

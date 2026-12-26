@@ -12,10 +12,14 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 - **The Symfony micro-kernel can keep its cache outside the temp directory** (#311). Some hosts clean `/tmp` by age or open it to a monitoring agent, and both broke the cache of `StyleguideKernel`. The environment variable `STYLEGUIDE_CACHE_DIR` names another directory: an absolute path of an existing directory outside the static directory and the document root. It must belong to the PHP user or root, and nobody else may write to it without the sticky bit. The kernel creates its private directory there. A wrong or empty value is a 500 with the reason in the PHP error log. Without the variable nothing changes.
 
+### Changed
+
+- **`FrontController::run()` turns debug on only where the environment clearly asks for it.** Before, every `APP_ENV` except `prod` had debug on, and only the exact value `APP_DEBUG=0` turned it off. Now debug is on by default in `dev` and `test` only, `production` counts as `prod`, and `APP_DEBUG` is read as a boolean: `1`, `true`, `on` and `yes` are on, every other value is off, also an empty one. **To keep debug in an environment with another name, set `APP_DEBUG=1`.** DDEV and `APP_ENV=dev` need no change.
+
 ### Fixed
 
 - **The debug toolbar stays out of component previews on Symfony 8.1 and later** (#315). In debug, `StyleguideKernel` removes the profiler token from a preview between Symfony's profiler listener and its toolbar listener. Symfony 8.1 moved both, so the fixed position between them was wrong and the toolbar rendered across the bottom of every preview. The position now follows the installed profiler listener. The profile stays at `/_profiler`. Production was not affected.
-- **An unusable cache directory answers with a message, not an empty 500** (#311, #317). When `StyleguideKernel` refused its cache directory or could not write to it, the visitor got an empty page. With `display_errors` on, the page named the directory and the user id. `FrontController::run()` now answers with status 500 and a short plain text, and writes the directory and the reason to the PHP error log. Without debug it also turns `display_errors` off for the request, so no other PHP warning or error prints a server path; a host that disables `ini_set()` keeps its own setting. A host that handles the kernel itself still gets a `RuntimeException`.
+- **An unusable cache directory answers with a message, not an empty 500** (#311, #317). When `StyleguideKernel` refused its cache directory or could not write to it, the visitor got an empty page. With `display_errors` on, the page named the directory and the user id. `FrontController::run()` now answers with status 500 and a short plain text, and writes the directory and the reason to the PHP error log. Without debug it also turns `display_errors` off for the request, so no other PHP warning or error prints a server path; a host that disables `ini_set()` or sets `display_errors` with `php_admin_value` keeps its own setting. A host that handles the kernel itself still gets a `RuntimeException`.
 
 ## [1.42.1] - 2026-12-25
 
