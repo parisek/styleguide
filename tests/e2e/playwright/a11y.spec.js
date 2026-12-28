@@ -129,24 +129,41 @@ test.describe('keyboard walk', () => {
             const opened = act ? await page.evaluate(() => document.activeElement !== document.body) : false;
             for (let i = 0; i < 300; i += 1) {
                 if (i > 0 || !opened) await page.keyboard.press('Tab');
+                // The act was a click, after which the browser shows no ring:
+                // give the same stop its focus again as the keyboard would.
+                else {
+                    await page.keyboard.press('Shift');
+                    await page.evaluate(() => {
+                        const el = document.activeElement;
+                        el.blur();
+                        el.focus({ focusVisible: true });
+                    });
+                }
                 const stop = await page.evaluate(() => {
                     const el = document.activeElement;
                     if (!el || el === document.body || el.tagName === 'IFRAME') return { end: el?.tagName ?? 'none' };
                     const box = el.getBoundingClientRect();
                     // A stretched link draws its ring on the tile around it.
-                    const ringed = [el, el.closest('[data-testid="grid-tile"]')].filter(Boolean).some((node) => {
+                    const ringNode = [el, el.closest('[data-testid="grid-tile"]')].filter(Boolean).find((node) => {
                         const style = getComputedStyle(node);
                         return (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0 && !/^rgba\(.*, 0\)$|^transparent$/.test(style.outlineColor)) || /0px 0px 0px [1-9]/.test(style.boxShadow);
                     });
+                    // An open list keeps the focus and marks its active option.
+                    const option = document.getElementById(el.getAttribute('aria-activedescendant'));
+                    const marked = Boolean(option) && !/^rgba\(.*, 0\)$|^transparent$/.test(getComputedStyle(option).backgroundColor);
+                    const ringed = Boolean(ringNode) || marked;
                     // An ancestor that clips must leave room for the ring.
-                    const own = getComputedStyle(el);
-                    const reach = own.outlineStyle === 'none' ? 0 : parseFloat(own.outlineWidth) + parseFloat(own.outlineOffset);
+                    const own = getComputedStyle(ringNode ?? el);
+                    const ringBox = (ringNode ?? el).getBoundingClientRect();
+                    const reach = own.outlineStyle === 'none'
+                        ? Math.max(0, ...[...own.boxShadow.matchAll(/0px 0px 0px ([\d.]+)px(?! inset)/g)].map((m) => parseFloat(m[1])))
+                        : parseFloat(own.outlineWidth) + parseFloat(own.outlineOffset);
                     let cut = '';
-                    for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
+                    for (let node = (ringNode ?? el).parentElement; node && node !== document.body; node = node.parentElement) {
                         const style = getComputedStyle(node);
                         if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
                         const c = node.getBoundingClientRect();
-                        if (box.left - reach < c.left - 0.5 || box.right + reach > c.right + 0.5 || box.top - reach < c.top - 0.5 || box.bottom + reach > c.bottom + 0.5) cut = node.className.slice(0, 40);
+                        if (ringBox.left - reach < c.left - 0.5 || ringBox.right + reach > c.right + 0.5 || ringBox.top - reach < c.top - 0.5 || ringBox.bottom + reach > c.bottom + 0.5) cut = node.className.slice(0, 40);
                     }
                     // Half of it at least, so that a sliver at the edge does not pass.
                     const w = Math.min(box.right, innerWidth) - Math.max(box.left, 0);
@@ -156,8 +173,7 @@ test.describe('keyboard walk', () => {
                 });
                 if (stop.end) { end = stop.end; break; }
                 seen.push(stop.text);
-                // A click opened it, and after a click the browser shows no ring.
-                if (!(stop.ok || (i === 0 && opened && stop.inView))) bad.push(stop.text);
+                if (!stop.ok) bad.push(stop.text);
             }
             expect(end).toBe('BODY');
             expect(seen.length).toBeGreaterThan(1);
@@ -209,10 +225,43 @@ test.describe('keyboard walk', () => {
         await expect(page.getByRole('option').nth(12)).toBeAttached();
         await page.keyboard.press('ArrowUp');
         await expect(page.getByRole('option').last()).toBeInViewport({ ratio: 1 });
+        // The key hints under the list are the end of the panel.
+        await expect(page.getByRole('dialog').locator('> div > div').last()).toBeInViewport({ ratio: 1 });
+        // An edited query goes back to the first result, and shows it.
+        await page.keyboard.type(' ');
+        await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByRole('option').first()).toBeInViewport({ ratio: 1 });
         await page.keyboard.press('Escape');
         await page.getByRole('button', { name: /problémy|problems/i }).click();
+        await expect(page.locator('dialog[open]')).toBeVisible();
         await page.keyboard.press('Control+k');
         await expect(page.getByRole('combobox')).toHaveCount(0);
+    });
+
+    test('a pointer at rest over the results does not take the selection from the arrow keys', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 500 });
+        await boot(page, '/styleguide/component/gizmo');
+        await page.mouse.move(640, 300);
+        await page.keyboard.press('Control+k');
+        const input = page.getByRole('combobox');
+        await input.fill('e');
+        await expect(page.getByRole('option').nth(12)).toBeAttached();
+        const activeRow = async () => Number((await input.getAttribute('aria-activedescendant')).split('-').pop());
+        // The browser tells the page about a scroll under the pointer a little later.
+        const settle = () => page.waitForTimeout(150);
+        await settle();
+        const steps = [];
+        for (let i = 0; i < 12; i += 1) {
+            await page.keyboard.press('ArrowDown');
+            await settle();
+            steps.push(await activeRow());
+        }
+        expect(steps).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+        // A real move still picks the row under the pointer.
+        const other = page.getByRole('option').nth(10);
+        const box = await other.boundingBox();
+        await page.mouse.move(box.x + 50, box.y + box.height / 2, { steps: 3 });
+        await expect(other).toHaveAttribute('aria-selected', 'true');
     });
 
     test('a choice in the open sidebar of a phone moves the focus to its toggle', async ({ page }) => {
