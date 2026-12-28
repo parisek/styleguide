@@ -17,9 +17,9 @@
 	{# never this file, so a msgid of this shell reads there as unused. The #}
 	{# contextless call stays for a project without the file, and falls back to #}
 	{# English in the browser tab only. #}
-	{% set title = include('@page/maintenance/title.twig', ignore_missing = true)|striptags|trim %}
+	{% set title = include('@project/maintenance-title.twig', ignore_missing = true)|trim %}
 	{# raw: with `autoescape` on, the include has escaped its output already. #}
-	<title>{% if title %}{{ title|raw }}{% else %}{{ __('The site is briefly unavailable') }}{% endif %}</title>
+	<title>{% if title is not empty %}{{ title|raw }}{% else %}{{ __('The site is briefly unavailable') }}{% endif %}</title>
 	<style>{{ stylesheet|raw }}</style>
 	<style>
 		/* The shell carries its own layout. The utilities it would otherwise

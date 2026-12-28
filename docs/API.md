@@ -940,7 +940,8 @@ Exit `0` current, `1` stale or absent or unfingerprinted. It writes nothing and
 needs no built stylesheet, so it runs in CI with no Node and no build step.
 
 **What counts as a change.** The fingerprint covers the screen's *content and
-structure*: the maintenance component and page templates, the `.mo` catalogue
+structure*: the maintenance component and page templates,
+`maintenance-title.twig` when there is one, the `.mo` catalogue
 for the rendered locale, the document shell, and `MaintenanceRenderer`'s own
 `RENDERER_VERSION`, plus the `autoescape` key when it is on.
 It deliberately does **not** cover the compiled stylesheet
@@ -983,9 +984,9 @@ wins over the packaged one. It receives `stylesheet` (already stripped) and
 `langcode`, and renders `page_maintenance()` itself.
 
 **The tab title (since 1.45.0).** The packaged shell prints the text of the
-optional `<templates_path>/page/maintenance/title.twig`, without its tags. The
+optional `<templates_path>/maintenance-title.twig`. Write plain text, no tags. The
 file is a template of the project, so the project translates it with its own
-domain and its string tools see it:
+domain and an extractor that scans the templates sees it:
 
 ```twig
 {{ _x('The site is briefly unavailable', 'my-theme', 'my-theme') }}
@@ -993,8 +994,9 @@ domain and its string tools see it:
 
 Without the file, or when it prints nothing, the title is the contextless
 `__('The site is briefly unavailable')`, as before. No template of the project
-contains that msgid, so a string extractor drops it from the catalogue and the
-next render has an English title. The fingerprint covers the file.
+contains that msgid, so an extractor that drops unused entries removes it, and
+the next render has an English title. The fingerprint covers the file. A project
+shell (`maintenance-document.twig`) sets its own title and does not read it.
 
 ## Web-server rewrite — convention, not contract
 
