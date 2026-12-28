@@ -74,6 +74,15 @@ describe('OverviewView', () => {
         expect(chipButtons.length).toBeGreaterThan(0);
     });
 
+    it('shows a used component that the catalogue does not have as text, not as a control', async () => {
+        const { wrapper, catalog } = await mountOverview();
+        catalog.pages = [{ id: 'homepage', name: 'Homepage', usage: ['nowhere'], has_styleguide: true }];
+        await flushPromises();
+        const row = wrapper.findAll('li').find((li) => /nowhere/i.test(li.text()));
+        expect(row.find('span').exists()).toBe(true);
+        expect(row.find('button').exists()).toBe(false);
+    });
+
     it('persists the showUsage toggle to sg-overview-show-usage', async () => {
         const { wrapper } = await mountOverview();
         const checkbox = wrapper.find('input[type="checkbox"]');

@@ -8,6 +8,16 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+### Fixed
+
+- **The text of the chrome is easier to read** (#272). An automatic check for WCAG AA contrast now runs on fifteen screens in both themes. Small grey text (counts, section headings, field descriptions, sizes) was too faint, above all in the dark theme. It now uses the muted text colour of the UI contract. The type labels of the fields table were almost unreadable in the light theme. The empty checkboxes of the width menu have a clearer edge. In the dark sidebar the names of the entries are now brighter than their counts.
+- **Every preview frame has an accessible name**, and a control whose label did not hold its visible text now does (the language, the tile density, the warnings badge).
+- **The command palette keeps the keyboard focus while it is open and gives it back when it closes.** The active result is announced through `aria-activedescendant`, and the input shows its focus.
+- **A closed sidebar on a narrow screen takes no keyboard focus.** Before, Tab went through every hidden link first.
+- **A link in a variant's description opens, from the keyboard too, and no longer selects the variant.** The whole tile header was one button around it. Now only the name is. The link has an underline, as in the description bar.
+- **The list of problems opens when the sidebar is closed.** The warning mark of a tile opened a window without a size, and the page took no clicks until Escape.
+- **In the overview, a used component that the catalogue does not have is plain text.** It was a button that did nothing.
+
 ## [1.44.2] - 2026-12-26
 
 ### Fixed

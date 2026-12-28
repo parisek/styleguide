@@ -38,7 +38,7 @@ const groups = computed(() => {
             <input v-model="query" type="search" :placeholder="i18n.t('fields.filterPlaceholder')"
                    class="mt-4 w-full max-w-md px-3.5 py-2 text-sm rounded-lg border border-zinc-300 bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
                    data-testid="fields-filter">
-            <p v-if="groups.length === 0" class="mt-8 text-sm text-zinc-500">{{ i18n.t('fields.empty') }}</p>
+            <p v-if="groups.length === 0" class="mt-8 text-sm text-ui-muted">{{ i18n.t('fields.empty') }}</p>
             <section v-for="g in groups" :key="g.id" class="mt-8">
                 <router-link :to="{ name: 'component', params: { slug: g.id }, query: { fields: '1' } }"
                              class="text-sm font-bold text-zinc-900 hover:text-red-700 dark:text-zinc-50 dark:hover:text-red-400 transition-colors">

@@ -23,7 +23,7 @@ function mountWithWarnings(warnings) {
     catalog.warnings = warnings;
     // attachTo: document — the native dialog backdrop-click check compares
     // event targets, which needs real DOM event plumbing.
-    return mount(HealthWarningBadge, { attachTo: document.body });
+    return mount(HealthWarningBadge, { attachTo: document.body, global: { stubs: { teleport: true } } });
 }
 
 describe('HealthWarningBadge', () => {

@@ -388,8 +388,8 @@ test.describe('viewport height mark', () => {
         await expect(chip).toHaveAttribute('aria-label', /\+800 px/);
         // The chip shows only an icon, so its tooltip names the mark too.
         await expect(chip).toHaveAttribute('title', /^(Výška podle viewportu|Viewport height)\. /);
-        // The header around it is a button, whose own name carries the pin.
-        await expect(page.locator('[data-testid="variant-tile-header"][role="button"]'))
+        // The tile's isolate button beside it carries the pin.
+        await expect(page.locator('button[data-testid="variant-tile-label"]'))
             .toHaveAttribute('aria-label', /\((Výška podle viewportu|Viewport height)\)$/);
     });
 });

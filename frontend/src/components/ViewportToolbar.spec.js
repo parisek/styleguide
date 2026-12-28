@@ -14,7 +14,7 @@ function mountWithViewport(type = 'component', slug = 'hero', { items, variant, 
     setActivePinia(createPinia());
     useI18nStore().strings = {
         toolbar: {
-            viewport_preset: 'Viewport', custom_width_label: 'Custom', custom_width_placeholder: 'px',
+            viewport_preset: 'Viewport', custom_width_label: 'Custom',
             orientation_label: 'Orientation', orientation_portrait: 'Portrait', orientation_landscape: 'Landscape', rotate: 'Rotate', type_component: 'Component', type_page: 'Page',
             canvas_mode_label: 'Canvas', open_in_new_tab: 'Open', reload: 'Reload', more_actions: 'More',
             variant_label: 'Variant', variant_default: 'Default', breadcrumb_back_to_grid: 'Back to all variants',

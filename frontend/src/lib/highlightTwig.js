@@ -14,7 +14,7 @@ import 'prismjs/components/prism-css';
 // The first type of a token (or of its aliases) found here wins; a nested
 // token overrides its parent, so a string inside a Twig tag stays a string.
 export const TOKEN_CLASSES = {
-    comment: 'text-zinc-500 italic',
+    comment: 'text-zinc-400 italic',
     delimiter: 'text-rose-400',
     'tag-name': 'text-violet-300',
     keyword: 'text-violet-300',

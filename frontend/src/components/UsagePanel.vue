@@ -53,7 +53,7 @@ function select(item) {
          the "renders nothing" test); the end visual state (fully hidden)
          is identical either way. -->
     <div v-if="visible && items.length" class="px-4 py-2 bg-zinc-100/80 border-b border-zinc-200 dark:bg-zinc-900/60 dark:border-zinc-800 flex items-center gap-2 flex-wrap text-xs">
-        <span class="uppercase tracking-wider font-semibold text-zinc-500 shrink-0">{{ label }}</span>
+        <span class="uppercase tracking-wider font-semibold text-ui-muted shrink-0">{{ label }}</span>
         <button v-for="item in items" :key="`${item.type}:${item.id}`"
                 @click="select(item)"
                 :disabled="!item.type"
@@ -63,7 +63,7 @@ function select(item) {
                     ? (item.type === 'page'
                         ? 'bg-red-600/10 text-red-700 hover:bg-red-600/20 dark:bg-red-400/15 dark:text-red-400 dark:hover:bg-red-400/25'
                         : 'bg-zinc-200 text-zinc-700 hover:bg-zinc-300 hover:text-zinc-900 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 dark:hover:text-white')
-                    : 'bg-zinc-200/60 text-zinc-400 dark:bg-zinc-800/40 dark:text-zinc-600 cursor-not-allowed line-through'">
+                    : 'bg-zinc-200/60 text-ui-muted dark:bg-zinc-800/40 cursor-not-allowed line-through'">
             {{ item.name }}
         </button>
     </div>

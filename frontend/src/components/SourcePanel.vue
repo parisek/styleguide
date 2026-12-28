@@ -215,7 +215,7 @@ watch(() => [props.type, props.slug, props.variant], load, { immediate: true });
                  under their own number. No v-html. -->
             <div v-else data-testid="source-code" class="flex-1 min-h-0 overflow-auto">
                 <section v-for="block in blocks" :key="block.key" class="border-b border-zinc-800 last:border-b-0">
-                    <p v-if="block.path" data-testid="source-file-heading" class="pt-2 font-mono text-zinc-500" :class="gutter">
+                    <p v-if="block.path" data-testid="source-file-heading" class="pt-2 font-mono text-zinc-400" :class="gutter">
                         <a v-if="block.link" :href="block.link" target="_blank" rel="noopener" class="hover:text-zinc-100 underline decoration-zinc-700 underline-offset-2" @click.stop>{{ block.path }}<span class="sr-only"> ({{ i18n.t('source.opens_new_tab') }})</span></a>
                         <template v-else>{{ block.path }}</template>
                     </p>
