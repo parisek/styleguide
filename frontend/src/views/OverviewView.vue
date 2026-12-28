@@ -162,9 +162,10 @@ function reverseUsage(id) {
                                 <p class="text-[10px] uppercase tracking-[0.12em] font-medium text-ui-muted mb-2">{{ i18n.t('overview.components') }}</p>
                                 <ul class="space-y-1">
                                     <li v-for="chip in forwardUsage(page)" :key="chip.id" class="flex items-center justify-between gap-2">
-                                        <button type="button" @click="select(chip)"
-                                                :class="chip.type ? 'text-zinc-700 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-zinc-50 cursor-pointer' : 'text-ui-muted cursor-default'"
-                                                class="text-sm text-left transition-colors min-w-0 truncate">{{ chip.name }}</button>
+                                        <button v-if="chip.type" type="button" @click="select(chip)"
+                                                class="text-sm text-left text-ui-text hover:underline cursor-pointer min-w-0 truncate">{{ chip.name }}</button>
+                                        <!-- Not in the catalogue: a name, not a control. -->
+                                        <span v-else class="text-sm text-ui-muted min-w-0 truncate">{{ chip.name }}</span>
                                         <div v-if="linksFor(chip).length > 0" class="flex items-center gap-1 shrink-0">
                                             <a v-for="link in linksFor(chip)" :key="link.key"
                                                :href="link.url" target="_blank" rel="noopener"
@@ -249,7 +250,7 @@ function reverseUsage(id) {
                                 <ul class="space-y-1">
                                     <li v-for="chip in reverseUsage(item.id)" :key="chip.id" class="flex items-center justify-between gap-2">
                                         <button type="button" @click="select(chip)"
-                                                class="text-sm text-left text-zinc-700 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-zinc-50 cursor-pointer transition-colors min-w-0 truncate">{{ chip.name }}</button>
+                                                class="text-sm text-left text-ui-text hover:underline cursor-pointer min-w-0 truncate">{{ chip.name }}</button>
                                         <div v-if="linksFor(chip).length > 0" class="flex items-center gap-1 shrink-0">
                                             <a v-for="link in linksFor(chip)" :key="link.key"
                                                :href="link.url" target="_blank" rel="noopener"

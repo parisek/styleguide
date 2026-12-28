@@ -88,24 +88,30 @@ test.describe('keyboard walk', () => {
             await act?.(page);
             const bad = [];
             const seen = [];
+            let end = 'the limit of the loop';
             for (let i = 0; i < 300; i += 1) {
                 await page.keyboard.press('Tab');
                 const stop = await page.evaluate(() => {
                     const el = document.activeElement;
-                    if (!el || el === document.body || el.tagName === 'IFRAME') return null;
+                    if (!el || el === document.body || el.tagName === 'IFRAME') return { end: el?.tagName ?? 'none' };
                     const box = el.getBoundingClientRect();
                     // A stretched link draws its ring on the tile around it.
                     const ringed = [el, el.closest('[data-testid="grid-tile"]')].filter(Boolean).some((node) => {
                         const style = getComputedStyle(node);
-                        return (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) || /0px 0px 0px [1-9]/.test(style.boxShadow);
+                        return (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0 && !/^rgba\(.*, 0\)$|^transparent$/.test(style.outlineColor)) || /0px 0px 0px [1-9]/.test(style.boxShadow);
                     });
-                    const inView = box.width > 0 && box.right > 0 && box.left < innerWidth && box.bottom > 0 && box.top < innerHeight;
+                    // Half of it at least, so that a sliver at the edge does not pass.
+                    const w = Math.min(box.right, innerWidth) - Math.max(box.left, 0);
+                    const h = Math.min(box.bottom, innerHeight) - Math.max(box.top, 0);
+                    const inView = w > 0 && h > 0 && w * h >= (box.width * box.height) / 2;
                     return { ok: ringed && inView, text: `${el.tagName} "${el.getAttribute('aria-label') ?? el.textContent.trim().slice(0, 40)}" ring=${ringed} inView=${inView}` };
                 });
-                if (stop === null) break;
+                if (stop.end) { end = stop.end; break; }
                 seen.push(stop.text);
                 if (!stop.ok) bad.push(stop.text);
             }
+            // The walk ends at a preview, or after the last stop of a page without one.
+            expect(end).toBe(await page.locator('iframe:not([tabindex="-1"])').count() > 0 ? 'IFRAME' : 'BODY');
             expect(seen.length).toBeGreaterThan(1);
             expect(bad).toEqual([]);
         });
@@ -135,6 +141,16 @@ test.describe('keyboard walk', () => {
         await expect(page.locator(`#${active}`)).toHaveAttribute('aria-selected', 'true');
         await page.keyboard.press('Escape');
         await expect(trigger).toBeFocused();
+    });
+
+    test('the palette over an open menu gives the focus to the trigger of the menu', async ({ page }) => {
+        await boot(page, '/styleguide/component/gizmo');
+        await openWidthMenu(page);
+        await expect(page.locator('[role^="menuitem"]:focus')).toHaveCount(1);
+        await page.keyboard.press('Control+k');
+        await expect(page.getByRole('combobox')).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('viewport-trigger')).toBeFocused();
     });
 
     test('a closed sidebar on a narrow screen takes no focus', async ({ page }) => {

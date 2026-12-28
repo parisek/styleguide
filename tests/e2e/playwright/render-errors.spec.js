@@ -57,6 +57,14 @@ test.describe('JavaScript errors from the previews', () => {
         await expect(page).toHaveURL(/\/component\/multi$/);
         await page.keyboard.press('Escape');
 
+        // The sidebar holds the badge, but a closed one does not hide the dialog.
+        await page.locator('main button[aria-expanded]').first().click();
+        await expect(page.locator('aside')).toBeHidden();
+        await tiles.nth(2).getByTestId('error-mark').click();
+        await expect(page.getByTestId('health-js-row').first()).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('health-js-row').first()).toBeHidden();
+
         await page.getByTestId('viewport-trigger').click();
         await page.getByTestId('compare-project-widths').click();
         const strip = tiles.nth(2).getByTestId('compare-strip');

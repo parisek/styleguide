@@ -20,7 +20,18 @@ const isOpen = ref(false);
 const query = ref('');
 const activeIndex = ref(0);
 const inputRef = ref(null);
-let returnFocusTo = null;
+// Where the focus goes on close: the element that had it, else the trigger of
+// the menu it was in. A menu closes when the palette takes its focus, and a
+// hidden element cannot take the focus back.
+let returnFocusTo = [];
+
+function menuTriggerOf(el) {
+    for (let node = el?.parentElement; node && node !== document.body; node = node.parentElement) {
+        const trigger = node.querySelector('[aria-haspopup][aria-expanded="true"]');
+        if (trigger) return trigger;
+    }
+    return null;
+}
 
 // Field-level filtering mirrors Sidebar.vue's own rules exactly, so the
 // palette never surfaces something the sidebar itself would hide: pages and
@@ -66,7 +77,7 @@ function isActiveRow(row) {
 }
 
 function open() {
-    returnFocusTo = document.activeElement;
+    returnFocusTo = [document.activeElement, menuTriggerOf(document.activeElement)];
     isOpen.value = true;
     query.value = '';
     activeIndex.value = 0;
@@ -76,8 +87,11 @@ function open() {
 function close() {
     isOpen.value = false;
     // Back to where the visitor was, not to the top of the page.
-    if (returnFocusTo?.isConnected) returnFocusTo.focus?.();
-    returnFocusTo = null;
+    for (const el of returnFocusTo) {
+        el?.focus?.();
+        if (el && document.activeElement === el) break;
+    }
+    returnFocusTo = [];
 }
 
 function move(delta) {
