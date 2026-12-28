@@ -8,6 +8,7 @@ use Parisek\Styleguide\Cli\Command;
 use Parisek\Styleguide\MaintenanceRenderer;
 use Parisek\Styleguide\Styleguide;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -411,5 +412,118 @@ final class MaintenanceRenderTest extends TestCase
         // substitute an alert block, writing a file that shows an error banner.
         self::assertStringContainsString('has nothing to render', $stderr);
         self::assertFileDoesNotExist($this->tempDir . '/templates/' . MaintenanceRenderer::OUTPUT_RELATIVE);
+    }
+
+    #[Test]
+    public function the_project_supplies_the_tab_title(): void
+    {
+        $title = $this->tempDir . '/templates/maintenance-title.twig';
+        $output = $this->tempDir . '/templates/' . MaintenanceRenderer::OUTPUT_RELATIVE;
+        $argv = ['maintenance:render', '--config=' . $this->tempDir . '/styleguide.yaml'];
+
+        self::assertSame(0, $this->runCli($argv)[0]);
+        self::assertStringContainsString('<title>The site is briefly unavailable</title>', (string) file_get_contents($output));
+
+        // The new file makes the committed screen stale, like any other template of the screen.
+        file_put_contents($title, "{# tab #}\n{{ __('Back soon') }}\n");
+        self::assertSame(1, $this->runCli([...$argv, '--check'])[0]);
+
+        self::assertSame(0, $this->runCli($argv)[0]);
+        self::assertStringContainsString('<title>Back soon</title>', (string) file_get_contents($output));
+        self::assertSame(0, $this->runCli([...$argv, '--check'])[0]);
+    }
+
+    /**
+     * A project may own a `title.twig` partial of its page already, and the
+     * catalogue's lint must stay quiet about the title file.
+     */
+    #[Test]
+    public function the_title_file_does_not_collide_with_the_page_or_the_catalogue(): void
+    {
+        file_put_contents($this->tempDir . '/templates/page/maintenance/title.twig', "<h1>{{ heading }}</h1>\n");
+        $renderer = new MaintenanceRenderer(Styleguide::fromYaml($this->tempDir . '/styleguide.yaml'));
+        self::assertStringContainsString('<title>The site is briefly unavailable</title>', $renderer->render('', 'en'));
+        unlink($this->tempDir . '/templates/page/maintenance/title.twig');
+
+        $before = $this->runCli(['lint', $this->tempDir . '/templates']);
+        file_put_contents($this->tempDir . '/templates/maintenance-title.twig', "Back soon\n");
+        self::assertSame($before, $this->runCli(['lint', $this->tempDir . '/templates']));
+    }
+
+    /**
+     * One case for each run: Twig keeps a compiled template for the process.
+     */
+    #[Test]
+    #[TestWith(['0'])]
+    #[TestWith(['We <3 you, back soon'])]
+    public function the_title_may_be_any_plain_text(string $title): void
+    {
+        file_put_contents($this->tempDir . '/templates/maintenance-title.twig', $title);
+
+        $html = (new MaintenanceRenderer(Styleguide::fromYaml($this->tempDir . '/styleguide.yaml')))->render('', 'en');
+
+        self::assertStringContainsString('<title>' . $title . '</title>', $html);
+    }
+
+    /**
+     * The shell passes its context on to the page, so its own variable must not
+     * reach a page that has a `title` too.
+     */
+    #[Test]
+    #[TestWith([null])]
+    #[TestWith(['Back soon'])]
+    public function the_tab_title_stays_out_of_the_page(?string $tab): void
+    {
+        $config = $this->tempDir . '/styleguide.yaml';
+        file_put_contents($config, str_replace("bootstrap:\n", "bootstrap:\n  twig_context: { title: Ours }\n", (string) file_get_contents($config)));
+        file_put_contents($this->tempDir . '/templates/page/maintenance/maintenance.twig', "<h1>{{ title }}</h1>\n");
+        if ($tab !== null) {
+            file_put_contents($this->tempDir . '/templates/maintenance-title.twig', $tab);
+        }
+
+        $html = (new MaintenanceRenderer(Styleguide::fromYaml($config)))->render('', 'en');
+
+        self::assertStringContainsString('<title>' . ($tab ?? 'The site is briefly unavailable') . '</title>', $html);
+        self::assertStringContainsString('<h1>Ours</h1>', $html);
+    }
+
+    #[Test]
+    public function an_edit_of_the_title_file_is_a_change_with_any_shell(): void
+    {
+        $templates = $this->tempDir . '/templates';
+        $renderer = new MaintenanceRenderer(Styleguide::fromYaml($this->tempDir . '/styleguide.yaml'), $templates);
+        $title = $templates . '/maintenance-title.twig';
+
+        foreach ([null, "{% include 'maintenance-document.twig' %}"] as $shell) {
+            if ($shell !== null) {
+                file_put_contents($templates . '/maintenance-document.twig', $shell);
+            }
+            file_put_contents($title, 'One');
+            $one = $renderer->fingerprint();
+            file_put_contents($title, 'Two');
+            self::assertNotSame($one, $renderer->fingerprint());
+        }
+    }
+
+    #[Test]
+    public function an_empty_title_file_keeps_the_default_title(): void
+    {
+        file_put_contents($this->tempDir . '/templates/maintenance-title.twig', "{# empty #}\n");
+
+        $html = (new MaintenanceRenderer(Styleguide::fromYaml($this->tempDir . '/styleguide.yaml')))->render('', 'en');
+
+        self::assertStringContainsString('<title>The site is briefly unavailable</title>', $html);
+    }
+
+    #[Test]
+    public function the_title_is_escaped_once_when_the_project_escapes_its_output(): void
+    {
+        file_put_contents($this->tempDir . '/templates/maintenance-title.twig', "{% set text = 'Repairs & upgrades <soon>' %}{{ text }}\n");
+        $config = $this->tempDir . '/styleguide.yaml';
+        file_put_contents($config, str_replace("bootstrap:\n", "bootstrap:\n  autoescape: true\n", (string) file_get_contents($config)));
+
+        $html = (new MaintenanceRenderer(Styleguide::fromYaml($config)))->render('', 'en');
+
+        self::assertStringContainsString('<title>Repairs &amp; upgrades &lt;soon&gt;</title>', $html);
     }
 }

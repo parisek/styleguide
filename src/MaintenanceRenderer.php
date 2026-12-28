@@ -133,6 +133,14 @@ final class MaintenanceRenderer
             if (is_file($override)) {
                 $files['shell'] = $override;
             }
+
+            // Only when there is one, so a screen without it stays current.
+            // With a project shell too: that shell may include the packaged
+            // one, and a needless "stale" is safer than a wrong "current".
+            $title = $root . '/maintenance-title.twig';
+            if (is_file($title)) {
+                $files['title'] = $title;
+            }
         }
 
         if (!isset($files['shell'])) {

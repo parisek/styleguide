@@ -8,6 +8,10 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+### Added
+
+- **A project can supply the tab title of the outage screen** (#310). The optional template `maintenance-title.twig` in the templates folder holds it, so the project's own string tools see the text. Before, the title was a string that only the package contained: an extractor that removes unused entries dropped its translation, and the next `maintenance:render` gave a translated page with an English title. Without the file the title is the same as before; a file with that name in the templates folder is now the title. **The packaged shell changed, so `maintenance:render --check` reports a committed screen as stale once: render it again.** A project with its own `maintenance-document.twig` and no title file sees no change.
+
 ### Fixed
 
 - **The text of the chrome is easier to read** (#272). An automatic check for WCAG AA contrast now runs on fifteen screens in both themes. Small grey text (counts, section headings, field descriptions, sizes) was too faint, above all in the dark theme. It now uses the muted text colour of the UI contract. The type labels of the fields table were almost unreadable in the light theme. The empty checkboxes of the width menu have a clearer edge. In the dark sidebar the names of the entries are now brighter than their counts.

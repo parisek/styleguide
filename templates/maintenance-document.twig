@@ -13,10 +13,17 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	{# Contextless on purpose: the tab title is the one string this shell owns, #}
-	{# and a project translates it by adding this msgid to its catalogue. #}
-	{# Untranslated, it falls back to English in the browser tab only. #}
-	<title>{{ __('The site is briefly unavailable') }}</title>
+	{# The project owns the tab title: its string tools scan its own templates, #}
+	{# never this file, so a msgid of this shell reads there as unused. The #}
+	{# contextless call stays for a project without the file, and falls back to #}
+	{# English in the browser tab only. #}
+	{# with: page_maintenance() below passes this context on to the project's #}
+	{# page, which may have a `title` of its own. #}
+	{% with %}
+	{% set title = include('@project/maintenance-title.twig', ignore_missing = true)|trim %}
+	{# raw: with `autoescape` on, the include has escaped its output already. #}
+	<title>{% if title is not empty %}{{ title|raw }}{% else %}{{ __('The site is briefly unavailable') }}{% endif %}</title>
+	{% endwith %}
 	<style>{{ stylesheet|raw }}</style>
 	<style>
 		/* The shell carries its own layout. The utilities it would otherwise

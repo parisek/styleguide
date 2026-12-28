@@ -1287,8 +1287,8 @@ Exit `0` current, `1` stale, absent, or rendered before fingerprints existed. It
 writes nothing and needs no built stylesheet, so it runs in CI with no Node and
 no build step.
 
-The fingerprint covers the screen's **content and structure** — the two
-templates, the `.mo` catalogue for the rendered locale, the document shell, and
+The fingerprint covers the screen's **content and structure** — the templates
+of the component and the page, `maintenance-title.twig`, the `.mo` catalogue for the rendered locale, the document shell, and
 `MaintenanceRenderer::RENDERER_VERSION`, plus the `autoescape` key when it is on. It deliberately excludes the compiled
 stylesheet the file inlines: a fingerprint over the output would go stale on
 every unrelated CSS change and make the check a chore every pull request pays.
@@ -1303,10 +1303,19 @@ A file at `<templates_path>/maintenance-document.twig` wins over the packaged
 one. It receives `stylesheet` (already stripped) and `langcode`, and renders
 `page_maintenance()` itself.
 
-The packaged shell sets the document title through a contextless
-`__('The site is briefly unavailable')` — a project translates it by adding that
-msgid to its catalogue; untranslated it falls back to English in the browser tab
-only.
+### The tab title
+
+Put the title in `<templates_path>/maintenance-title.twig`, as plain text:
+
+```twig
+{{ _x('The site is briefly unavailable', 'my-theme', 'my-theme') }}
+```
+
+It is a template of your project, so an extractor that scans your templates finds
+the text and your catalogue keeps the translation. Without the file the packaged
+shell uses the contextless `__('The site is briefly unavailable')`, which a
+project translates by hand in its catalogue. An extractor that drops unused
+entries removes it, and the next render has an English title.
 
 ### Serving it
 
