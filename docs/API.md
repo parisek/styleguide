@@ -996,7 +996,8 @@ Without the file, or when it prints nothing, the title is the contextless
 `__('The site is briefly unavailable')`, as before. No template of the project
 contains that msgid, so an extractor that drops unused entries removes it, and
 the next render has an English title. The fingerprint covers the file. A project
-shell (`maintenance-document.twig`) sets its own title and does not read it.
+shell (`maintenance-document.twig`) sets its own title and reads the file only
+if it includes the packaged shell; an edit of the file counts as a change anyway.
 
 ## Web-server rewrite — convention, not contract
 

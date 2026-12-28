@@ -488,21 +488,21 @@ final class MaintenanceRenderTest extends TestCase
     }
 
     #[Test]
-    public function only_a_title_file_that_the_shell_reads_counts_as_a_change(): void
+    public function an_edit_of_the_title_file_is_a_change_with_any_shell(): void
     {
         $templates = $this->tempDir . '/templates';
         $renderer = new MaintenanceRenderer(Styleguide::fromYaml($this->tempDir . '/styleguide.yaml'), $templates);
         $title = $templates . '/maintenance-title.twig';
 
-        file_put_contents($title, 'One');
-        $one = $renderer->fingerprint();
-        file_put_contents($title, 'Two');
-        self::assertNotSame($one, $renderer->fingerprint());
-
-        file_put_contents($templates . '/maintenance-document.twig', '<title>Own shell</title>');
-        $own = $renderer->fingerprint();
-        unlink($title);
-        self::assertSame($own, $renderer->fingerprint());
+        foreach ([null, "{% include 'maintenance-document.twig' %}"] as $shell) {
+            if ($shell !== null) {
+                file_put_contents($templates . '/maintenance-document.twig', $shell);
+            }
+            file_put_contents($title, 'One');
+            $one = $renderer->fingerprint();
+            file_put_contents($title, 'Two');
+            self::assertNotSame($one, $renderer->fingerprint());
+        }
     }
 
     #[Test]
