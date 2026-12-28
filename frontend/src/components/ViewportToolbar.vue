@@ -546,10 +546,9 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                                    v-model.number="viewport.customWidthInput.value"
                                    @keydown.enter.prevent="onCustomWidthEnter($event)"
                                    :min="viewport.CUSTOM_WIDTH_MIN" :max="viewport.CUSTOM_WIDTH_MAX"
-                                   :placeholder="i18n.t('toolbar.custom_width_placeholder')"
                                    :aria-label="i18n.t('toolbar.custom_width')"
                                    :title="i18n.t('toolbar.custom_width')"
-                                   class="ml-auto w-20 px-2 h-7 text-xs font-mono tabular-nums rounded-lg focus:outline-none focus:ring-1 focus:ring-zinc-500 dark:focus:ring-zinc-400 transition-colors bg-zinc-100 text-zinc-700 placeholder-ui-muted hover:bg-zinc-200 dark:bg-zinc-700 dark:text-zinc-200 dark:placeholder-ui-muted dark:hover:bg-zinc-600">
+                                   class="ml-auto w-20 px-2 h-7 text-xs font-mono tabular-nums rounded-lg focus:outline-none focus:ring-1 focus:ring-zinc-500 dark:focus:ring-zinc-400 transition-colors bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-600">
                             <span class="text-xs text-ui-muted">px</span>
                             <button type="button"
                                     data-testid="custom-width-add"

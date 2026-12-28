@@ -164,7 +164,7 @@ function categoryGroupKey(group) {
                 href="/"
                 target="_top"
                 :title="i18n.t('nav.homepage_link') || 'Otevřít projekt'"
-                class="flex items-center gap-3 min-w-0 flex-1 hover:opacity-80 transition-opacity"
+                class="group flex items-center gap-3 min-w-0 flex-1"
             >
                 <!-- iOS-app-icon style: the rounded frame is the WRAPPER, the favicon
                      itself is a plain square img centered inside it with a safe-area
@@ -173,7 +173,7 @@ function categoryGroupKey(group) {
                     <img v-if="config.favicon" :src="faviconSrc" :alt="config.projectName" class="w-6 h-6 object-contain" id="sg-favicon" @error="faviconSrc = GENERIC_FAVICON">
                 </span>
                 <div class="min-w-0 flex-1">
-                    <div class="font-bold text-sm text-zinc-900 dark:text-zinc-50 truncate" id="sg-project-name">{{ config.projectName }}</div>
+                    <div class="font-bold text-sm text-zinc-900 dark:text-zinc-50 truncate group-hover:underline" id="sg-project-name">{{ config.projectName }}</div>
                     <div class="text-xs text-ui-muted truncate">{{ i18n.t('nav.styleguide') }}</div>
                 </div>
             </a>
@@ -248,7 +248,7 @@ function categoryGroupKey(group) {
                 <div class="grid motion-safe:transition-[grid-template-rows] motion-safe:duration-200 motion-safe:ease-out" :style="{ gridTemplateRows: (sections.docs || ui.searchQuery) ? '1fr' : '0fr' }" :inert="!(sections.docs || ui.searchQuery)">
                 <ul class="mt-1 space-y-0.5 overflow-hidden">
                     <li v-if="pageEnabled('foundations')">
-                        <a href="#" @click.prevent="select('foundations', null)" class="block px-3.5 py-2 text-sm rounded-lg transition-colors" :class="isActive('foundations', null) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'">
+                        <a href="#" @click.prevent="select('foundations', null)" class="block px-3.5 py-2 text-sm rounded-lg focus-visible:-outline-offset-2 transition-colors" :class="isActive('foundations', null) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-ui-text dark:hover:bg-zinc-800 dark:hover:text-white'">
                             <span>{{ i18n.t('nav.foundations') }}</span>
                         </a>
                     </li>
@@ -256,7 +256,7 @@ function categoryGroupKey(group) {
                          yaml-shape check (sg-config hasIcons) so projects without
                          an icons: block don't get a dead menu entry. -->
                     <li v-if="config.hasIcons && pageEnabled('icons')">
-                        <a href="#" @click.prevent="select('icons', null)" class="block px-3.5 py-2 text-sm rounded-lg transition-colors" :class="isActive('icons', null) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'">
+                        <a href="#" @click.prevent="select('icons', null)" class="block px-3.5 py-2 text-sm rounded-lg focus-visible:-outline-offset-2 transition-colors" :class="isActive('icons', null) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-ui-text dark:hover:bg-zinc-800 dark:hover:text-white'">
                             <span>{{ i18n.t('nav.icons') }}</span>
                         </a>
                     </li>
@@ -266,24 +266,24 @@ function categoryGroupKey(group) {
                          "any component declares fields" is only known once
                          the components API response has landed. -->
                     <li v-if="catalog.hasFields && pageEnabled('fields')">
-                        <a href="#" @click.prevent="select('fields', null)" class="block px-3.5 py-2 text-sm rounded-lg transition-colors" :class="isActive('fields', null) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'">
+                        <a href="#" @click.prevent="select('fields', null)" class="block px-3.5 py-2 text-sm rounded-lg focus-visible:-outline-offset-2 transition-colors" :class="isActive('fields', null) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-ui-text dark:hover:bg-zinc-800 dark:hover:text-white'">
                             <span>{{ i18n.t('nav.fields') }}</span>
                         </a>
                     </li>
                     <li v-if="pageEnabled('overview')">
-                        <a href="#" @click.prevent="select('overview', null)" class="block px-3.5 py-2 text-sm rounded-lg transition-colors" :class="isActive('overview', null) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'">
+                        <a href="#" @click.prevent="select('overview', null)" class="block px-3.5 py-2 text-sm rounded-lg focus-visible:-outline-offset-2 transition-colors" :class="isActive('overview', null) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-ui-text dark:hover:bg-zinc-800 dark:hover:text-white'">
                             <span>{{ i18n.t('nav.overview') }}</span>
                         </a>
                     </li>
                     <!-- The overview grid (1.24.0): every entry as a live
                          preview tile, next to the Overview index. -->
                     <li v-if="pageEnabled('grid')">
-                        <a href="#" data-testid="sidebar-grid-link" @click.prevent="select('grid', null)" class="block px-3.5 py-2 text-sm rounded-lg transition-colors" :class="isActive('grid', null) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'">
+                        <a href="#" data-testid="sidebar-grid-link" @click.prevent="select('grid', null)" class="block px-3.5 py-2 text-sm rounded-lg focus-visible:-outline-offset-2 transition-colors" :class="isActive('grid', null) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-ui-text dark:hover:bg-zinc-800 dark:hover:text-white'">
                             <span>{{ i18n.t('nav.grid') }}</span>
                         </a>
                     </li>
                     <li v-for="item in docItems" :key="item.id">
-                        <a href="#" @click.prevent="select('doc', item.id, searchAlias(item)?.variant)" class="block px-3.5 py-2 text-sm rounded-lg transition-colors" :class="isActive('doc', item.id) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'">
+                        <a href="#" @click.prevent="select('doc', item.id, searchAlias(item)?.variant)" class="block px-3.5 py-2 text-sm rounded-lg focus-visible:-outline-offset-2 transition-colors" :class="isActive('doc', item.id) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-ui-text dark:hover:bg-zinc-800 dark:hover:text-white'">
                             <span>{{ item.name }}</span>
                             <span v-if="searchAlias(item)" data-testid="sidebar-search-alias" class="block text-xs font-normal text-ui-muted">{{ searchAlias(item).name }}</span>
                         </a>
@@ -331,8 +331,8 @@ function categoryGroupKey(group) {
                         <a
                             href="#"
                             @click.prevent="select('component', item.id, ui.searchQuery ? searchAlias(item)?.variant : null)"
-                            class="flex items-baseline px-3.5 py-2 text-sm rounded-lg transition-colors"
-                            :class="isActive('component', item.id) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'"
+                            class="flex items-baseline px-3.5 py-2 text-sm rounded-lg focus-visible:-outline-offset-2 transition-colors"
+                            :class="isActive('component', item.id) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-ui-text dark:hover:bg-zinc-800 dark:hover:text-white'"
                         >
                             <span class="min-w-0">
                                 <span>{{ item.name ?? item.id }}</span>
@@ -371,8 +371,8 @@ function categoryGroupKey(group) {
                         <a
                             href="#"
                             @click.prevent="select('page', page.id, searchAlias(page)?.variant)"
-                            class="block px-3.5 py-2 text-sm rounded-lg transition-colors"
-                            :class="isActive('page', page.id) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'"
+                            class="block px-3.5 py-2 text-sm rounded-lg focus-visible:-outline-offset-2 transition-colors"
+                            :class="isActive('page', page.id) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-ui-text dark:hover:bg-zinc-800 dark:hover:text-white'"
                         >
                             <span>{{ page.name ?? page.id }}</span>
                             <span v-if="searchAlias(page)" data-testid="sidebar-search-alias" class="block text-xs font-normal text-ui-muted">{{ searchAlias(page).name }}</span>
@@ -381,7 +381,7 @@ function categoryGroupKey(group) {
                     <!-- `pages.group_by: category`: one collapsible group per
                          category, lowest weight first, uncategorised last. -->
                     <li v-for="group in (ui.searchQuery ? [] : pageGroups)" :key="'c:' + group.key" data-testid="sidebar-page-group">
-                        <button @click="toggleGroup('pages', categoryGroupKey(group))" :aria-expanded="isGroupOpen('pages', categoryGroupKey(group), group.items) ? 'true' : 'false'" class="w-full flex items-center px-3.5 py-2 text-sm rounded-lg text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors">
+                        <button @click="toggleGroup('pages', categoryGroupKey(group))" :aria-expanded="isGroupOpen('pages', categoryGroupKey(group), group.items) ? 'true' : 'false'" class="w-full flex items-center px-3.5 py-2 text-sm rounded-lg focus-visible:-outline-offset-2 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-ui-text dark:hover:bg-zinc-800 dark:hover:text-white transition-colors">
                             <span class="font-medium">{{ group.label }}</span>
                             <span class="ml-auto text-xs text-ui-muted">{{ group.items.length }}</span>
                         </button>
@@ -391,8 +391,8 @@ function categoryGroupKey(group) {
                                 <a
                                     href="#"
                                     @click.prevent="select('page', page.id)"
-                                    class="block px-3 py-1.5 text-[13px] rounded-lg transition-colors"
-                                    :class="isActive('page', page.id) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'"
+                                    class="block px-3 py-1.5 text-[13px] rounded-lg focus-visible:-outline-offset-2 transition-colors"
+                                    :class="isActive('page', page.id) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 dark:text-ui-text dark:hover:bg-zinc-800 dark:hover:text-white'"
                                 >
                                     <span>{{ page.name ?? page.id }}</span>
                                 </a>
@@ -406,8 +406,8 @@ function categoryGroupKey(group) {
                             v-if="node.type === 'item'"
                             href="#"
                             @click.prevent="select('page', node.item.id)"
-                            class="block px-3.5 py-2 text-sm rounded-lg transition-colors"
-                            :class="isActive('page', node.item.id) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'"
+                            class="block px-3.5 py-2 text-sm rounded-lg focus-visible:-outline-offset-2 transition-colors"
+                            :class="isActive('page', node.item.id) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-ui-text dark:hover:bg-zinc-800 dark:hover:text-white'"
                         >
                             <span>{{ node.item.name ?? node.item.id }}</span>
                         </a>
@@ -415,7 +415,7 @@ function categoryGroupKey(group) {
                              prefix tree above -- count badge alone signals a
                              group, flush left padding matches sibling items. -->
                         <div v-else>
-                            <button @click="toggleGroup('pages', node.label)" :aria-expanded="isGroupOpen('pages', node.label, node.children) ? 'true' : 'false'" class="w-full flex items-center px-3.5 py-2 text-sm rounded-lg text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors">
+                            <button @click="toggleGroup('pages', node.label)" :aria-expanded="isGroupOpen('pages', node.label, node.children) ? 'true' : 'false'" class="w-full flex items-center px-3.5 py-2 text-sm rounded-lg focus-visible:-outline-offset-2 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 dark:text-ui-text dark:hover:bg-zinc-800 dark:hover:text-white transition-colors">
                                 <span class="font-medium">{{ node.label }}</span>
                                 <span class="ml-auto text-xs text-ui-muted">{{ node.children.length }}</span>
                             </button>
@@ -425,8 +425,8 @@ function categoryGroupKey(group) {
                                     <a
                                         href="#"
                                         @click.prevent="select('page', child.id)"
-                                        class="block px-3 py-1.5 text-[13px] rounded-lg transition-colors"
-                                        :class="isActive('page', child.id) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'"
+                                        class="block px-3 py-1.5 text-[13px] rounded-lg focus-visible:-outline-offset-2 transition-colors"
+                                        :class="isActive('page', child.id) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-400' : 'text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 dark:text-ui-text dark:hover:bg-zinc-800 dark:hover:text-white'"
                                     >
                                         <span>{{ child.leaf }}</span>
                                     </a>

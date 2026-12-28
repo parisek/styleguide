@@ -365,7 +365,7 @@ onBeforeUnmount(() => {
                              :aria-label="tile.clickable ? headerLabel(tile) : undefined"
                              class="block text-left text-xs font-semibold uppercase tracking-wide text-ui-muted"
                              :class="tile.clickable ? 'rounded-sm group-hover:text-zinc-900 dark:group-hover:text-zinc-100 group-hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-focus' : ''">{{ tile.label }}</component>
-                        <div v-if="tile.description" data-testid="variant-tile-description" class="mt-0.5 text-xs text-ui-muted leading-relaxed" v-html="tile.description"></div>
+                        <div v-if="tile.description" data-testid="variant-tile-description" class="sg-description-bar mt-0.5 text-xs text-ui-muted leading-relaxed" v-html="tile.description"></div>
                     </div>
                     <!-- JavaScript errors in this tile, at any width. -->
                     <ErrorMark :count="errors.countFor(tile.key)" />

@@ -21,7 +21,6 @@
         "open_in_new_tab": "Open in new tab",
         "custom_width": "Custom width in pixels (Enter shows it alone, Shift+Enter adds it side by side)",
         "custom_width_label": "Custom",
-        "custom_width_placeholder": "px",
         "orientation_label": "Orientation",
         "viewport_preset": "Viewport size",
         "canvas_mode": "Canvas — no iframe; viewport units (vh/svh/dvh) measure the real browser",

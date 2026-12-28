@@ -25,6 +25,17 @@ const SCREENS = [
     ['component preview', '/styleguide/component/gizmo'],
     ['open sidebar', '/styleguide/component/gizmo', openSidebar],
     ['variant grid', '/styleguide/component/multi'],
+    ['language menu', '/styleguide/component/gizmo', async (page) => {
+        await openSidebar(page);
+        await page.getByTestId('locale-trigger').click();
+        await expect(page.getByRole('listbox')).toBeVisible();
+    }],
+    ['tile density menu', '/styleguide/component/multi', (page) => page.getByTestId('variant-columns-trigger').click()],
+    ['list of problems', '/styleguide/component/gizmo', async (page) => {
+        await openSidebar(page);
+        await page.getByRole('button', { name: /problémy|problems/i }).click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+    }],
     ['width menu', '/styleguide/component/gizmo', openWidthMenu],
     ['compare', '/styleguide/component/gizmo', async (page) => {
         await openWidthMenu(page);
@@ -80,9 +91,10 @@ for (const theme of ['light', 'dark']) {
 test.describe('keyboard walk', () => {
     // Tab from the top, or from the control that opened the menu or drawer, to
     // the first preview frame (its content belongs to the project): every stop
-    // is on screen and shows a ring, the browser's own or ours. The palette
-    // holds one stop and has its own test below.
-    for (const [name, url, act] of SCREENS.filter(([n]) => n !== 'command palette')) {
+    // is on screen and shows a ring, the browser's own or ours. Not
+    // the two modals: the palette holds one stop and has its own test below,
+    // and the browser keeps the focus in the list of problems.
+    for (const [name, url, act] of SCREENS.filter(([n]) => !['command palette', 'list of problems'].includes(n))) {
         test(`every stop is visible and shows its focus: ${name}`, async ({ page }) => {
             await boot(page, url);
             await act?.(page);
@@ -158,6 +170,18 @@ test.describe('keyboard walk', () => {
         await boot(page, '/styleguide/component/gizmo');
         await page.keyboard.press('Tab');
         await expect(page.getByRole('button', { name: /^(Přepnout|Toggle)/ }).first()).toBeFocused();
+    });
+
+    test('a link in a variant description opens from the keyboard', async ({ page }) => {
+        await page.route('**/styleguide/api/components*', async (route) => {
+            const response = await route.fetch();
+            const body = (await response.text()).replace('Tuned for a', "<a href='/styleguide/overview'>Tuned</a> for a");
+            await route.fulfill({ response, body });
+        });
+        await boot(page, '/styleguide/component/multi');
+        await page.getByTestId('variant-tile-description').getByRole('link', { name: 'Tuned' }).focus();
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(/\/styleguide\/overview$/);
     });
 
     test('a variant tile is isolated from the keyboard', async ({ page }) => {
