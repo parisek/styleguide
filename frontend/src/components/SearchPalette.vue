@@ -189,7 +189,7 @@ function highlightSegments(text, q) {
                 :aria-activedescendant="flatRows.length > 0 ? `sg-palette-row-${activeIndex}` : undefined"
                 :aria-label="i18n.t('search.label')"
                 :placeholder="i18n.t('search.placeholder')"
-                class="w-full px-4 py-3 text-sm bg-transparent border-b border-zinc-200 dark:border-zinc-700 outline-none text-zinc-900 dark:text-zinc-100 placeholder-ui-muted"
+                class="w-full px-4 py-3 text-sm bg-transparent border-b border-zinc-200 dark:border-zinc-700 outline-none focus:border-ui-focus text-zinc-900 dark:text-zinc-100 placeholder-ui-muted"
             >
             <div v-if="query.trim() && flatRows.length === 0" role="status" class="px-4 py-6 text-center text-sm text-ui-muted">
                 {{ i18n.t('search.no_results') }}
@@ -205,7 +205,7 @@ function highlightSegments(text, q) {
                         :aria-selected="isActiveRow(row)"
                         :data-active="isActiveRow(row)"
                         class="mx-1.5 cursor-pointer rounded-lg px-3 py-2 text-sm transition-colors"
-                        :class="isActiveRow(row) ? 'bg-red-600/10 text-red-700 dark:bg-red-400/15 dark:text-red-300' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'"
+                        :class="isActiveRow(row) ? 'bg-red-600/10 text-red-700 dark:bg-red-400/15 dark:text-ui-text' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'"
                         @mouseenter="activeIndex = flatRows.indexOf(row)"
                         @click="commit(row)"
                     >
@@ -213,7 +213,7 @@ function highlightSegments(text, q) {
                             v-for="(segment, idx) in highlightSegments(row.entry.name ?? row.entry.id, query)"
                             :key="idx"
                             :data-matched="segment.matched"
-                            :class="segment.matched && 'font-semibold text-red-700 dark:text-red-300'"
+                            :class="segment.matched && (isActiveRow(row) ? 'font-semibold underline' : 'font-semibold text-red-700 dark:text-red-400')"
                         >{{ segment.value }}</span></span>
                         <!-- The alias that found this row: without it, a hit
                              for "Layout 238" would show only "Hero" and read
@@ -221,7 +221,7 @@ function highlightSegments(text, q) {
                         <span v-if="row.alias" data-testid="search-row-alias" class="block text-xs text-ui-muted"><span
                             v-for="(segment, idx) in highlightSegments(row.alias.name, query)"
                             :key="idx"
-                            :class="segment.matched && 'font-semibold text-red-700 dark:text-red-300'"
+                            :class="segment.matched && (isActiveRow(row) ? 'font-semibold underline' : 'font-semibold text-red-700 dark:text-red-400')"
                         >{{ segment.value }}</span></span>
                     </li>
                 </template>

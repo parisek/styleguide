@@ -10,11 +10,11 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ### Fixed
 
-- **The chrome of the catalogue meets the contrast of WCAG AA in both themes** (#272). Small grey text (counts, section headings, field descriptions, sizes) was too faint, above all in the dark theme. It now uses the muted text colour of the UI contract. The type labels of the fields table were almost unreadable in the light theme.
+- **The text of the chrome has the contrast of WCAG AA in both themes** (#272). Small grey text (counts, section headings, field descriptions, sizes) was too faint, above all in the dark theme. It now uses the muted text colour of the UI contract. The type labels of the fields table were almost unreadable in the light theme. The empty checkboxes of the width menu have a darker edge.
 - **Every preview frame has a name for a screen reader**, and a control whose label did not hold its visible text now does (the language, the tile density, the warnings badge).
-- **The command palette keeps the keyboard focus while it is open and gives it back when it closes.** A screen reader now hears the active result.
+- **The command palette keeps the keyboard focus while it is open and gives it back when it closes.** A screen reader now hears the active result, and the input shows its focus.
 - **A closed sidebar on a narrow screen takes no keyboard focus.** Before, Tab went through every hidden link first.
-- **A link in a variant's description is its own stop for the keyboard.** The whole tile header was one button around it. Now only the name is.
+- **A link in a variant's description opens, from the keyboard too, and no longer selects the variant.** The whole tile header was one button around it. Now only the name is.
 
 ## [1.44.2] - 2026-12-26
 

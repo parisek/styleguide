@@ -408,7 +408,7 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                                     @click="ui.setVariantColumns('auto'); columnsOpen = false"
                                     :title="i18n.t('toolbar.variant_columns_auto')"
                                     class="w-full px-3 py-2 flex items-center gap-2.5 text-xs tabular-nums rounded-lg transition-colors"
-                                    :class="ui.variantColumns === 'auto' ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-300' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'">
+                                    :class="ui.variantColumns === 'auto' ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-ui-text' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'">
                                 <span class="font-medium">{{ i18n.t('toolbar.variant_columns_auto_label') }}</span>
                             </button>
                             <button v-for="n in [1, 2, 3, 4]" :key="n" type="button"
@@ -417,7 +417,7 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                                     :data-testid="`variant-columns-${n}`"
                                     @click="ui.setVariantColumns(n); columnsOpen = false"
                                     class="w-full px-3 py-2 flex items-center gap-2.5 text-xs tabular-nums rounded-lg transition-colors"
-                                    :class="ui.variantColumns === n ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-300' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'">
+                                    :class="ui.variantColumns === n ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-ui-text' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'">
                                 <span class="font-medium">{{ i18n.t(`toolbar.variant_columns_${n}`) }}</span>
                             </button>
                         </div>
@@ -491,7 +491,7 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                             <div v-for="row in group.rows" :key="row.key"
                                  data-menu-line
                                  class="flex items-center rounded-lg transition-colors"
-                                 :class="isChecked(row) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-red-300' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'">
+                                 :class="isChecked(row) ? 'bg-red-600/10 text-red-700 font-semibold dark:bg-red-400/15 dark:text-ui-text' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'">
                                 <!-- The box: its own control, so "add" is a
                                      name a screen reader can say. Full has no
                                      pixel width and gets a spacer instead. -->
@@ -510,7 +510,7 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                                         :class="checkDisabled(row) && 'opacity-30 cursor-not-allowed'">
                                     <span aria-hidden="true"
                                           class="w-3.5 h-3.5 rounded-[3px] border inline-flex items-center justify-center"
-                                          :class="isChecked(row) ? 'bg-red-600 border-red-600 text-white dark:bg-red-500 dark:border-red-500' : 'border-zinc-400 bg-white dark:border-zinc-500 dark:bg-zinc-800'">
+                                          :class="isChecked(row) ? 'bg-red-600 border-red-600 text-white dark:bg-red-500 dark:border-red-500' : 'border-ui-muted bg-white dark:bg-zinc-800'">
                                         <svg v-if="isChecked(row)" class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                                     </span>
                                 </button>

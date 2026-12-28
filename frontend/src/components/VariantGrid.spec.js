@@ -386,6 +386,23 @@ describe('VariantGrid — click-to-isolate', () => {
         expect(capturedId).toBe('secondary');
     });
 
+    it('leaves a click on a link of the description to the link', async () => {
+        let capturedId = 'not-called';
+        const wrapper = mountGrid('component', 'only-variants', {
+            setVariant: (id) => { capturedId = id; },
+            items: [{
+                id: 'only-variants',
+                name: 'Only Variants',
+                has_default_variant: false,
+                variants: [{ id: 'first', title: 'First', description: 'See <a href="#docs"><b>docs</b></a>' }],
+            }],
+        });
+        await wrapper.find('[data-testid="variant-tile-description"] b').trigger('click');
+        expect(capturedId).toBe('not-called');
+        await wrapper.find('[data-testid="variant-tile-description"]').trigger('click');
+        expect(capturedId).toBe('first');
+    });
+
     // Discoverability hint for the click-through (styleguide 2.0 UX fix):
     // a subtle expand icon at the right edge of every CLICKABLE tile header,
     // absent entirely from the Default tile's header since it isn't

@@ -252,8 +252,10 @@ const gridTemplateColumns = computed(() => {
     return `repeat(${columns}, minmax(0, 1fr))`;
 });
 
-function isolateTile(tile) {
+function isolateTile(tile, event) {
     if (!tile.clickable) return;
+    // A link in the description opens itself, for the mouse and for Enter.
+    if (event.target.closest('a')) return;
     viewport.setVariant(tile.id);
 }
 
@@ -350,7 +352,7 @@ onBeforeUnmount(() => {
                 <div data-testid="variant-tile-header"
                      class="px-3 py-2 flex-1 min-w-0 flex items-start gap-2"
                      :class="tile.clickable ? 'cursor-pointer group' : ''"
-                     @click="isolateTile(tile)">
+                     @click="isolateTile(tile, $event)">
                     <!-- The whole header reacts to the mouse, but only the
                          label is the button: the description may hold links
                          and the error mark is a button, and a control inside

@@ -8,6 +8,13 @@ import AxeBuilder from '@axe-core/playwright';
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const WIDTHS = [390, 860, 1100, 1440];
 
+// A narrow screen starts with the sidebar closed.
+async function openSidebar(page) {
+    const toggle = page.locator('main button[aria-expanded]').first();
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+    await expect(page.locator('aside')).toBeInViewport();
+}
+
 const openWidthMenu = (page) => page.getByTestId('viewport-trigger').click();
 
 const SCREENS = [
@@ -16,6 +23,7 @@ const SCREENS = [
     ['grid of all entries', '/styleguide/grid'],
     ['fields overview', '/styleguide/fields'],
     ['component preview', '/styleguide/component/gizmo'],
+    ['open sidebar', '/styleguide/component/gizmo', openSidebar],
     ['variant grid', '/styleguide/component/multi'],
     ['width menu', '/styleguide/component/gizmo', openWidthMenu],
     ['compare', '/styleguide/component/gizmo', async (page) => {
@@ -37,6 +45,9 @@ const SCREENS = [
 ];
 
 async function boot(page, url) {
+    // A narrow width stores a closed sidebar: without this, every later width
+    // of the same test is measured without it.
+    await page.addInitScript(() => localStorage.removeItem('sg-sidebar-open'));
     await page.goto(url);
     await expect(page.locator('[aria-hidden="true"][inert]')).toHaveCount(0);
 }
@@ -52,6 +63,8 @@ for (const theme of ['light', 'dark']) {
                 for (const width of WIDTHS) {
                     await page.setViewportSize({ width, height: 900 });
                     await boot(page, url);
+                    // The sidebar is part of the picture where it has a column.
+                    if (width >= 1024) await expect(page.locator('aside')).toBeInViewport();
                     await act?.(page);
                     // A colour transition in flight reads as a wrong colour.
                     await page.evaluate(() => Promise.all(document.getAnimations()
@@ -66,8 +79,9 @@ for (const theme of ['light', 'dark']) {
 
 test.describe('keyboard walk', () => {
     // Tab from the top, or from the control that opened the menu or drawer, to
-    // the first preview frame (its content belongs to the project): every stop is on screen and shows a ring, the browser's own or
-    // ours. The palette holds one stop and has its own test below.
+    // the first preview frame (its content belongs to the project): every stop
+    // is on screen and shows a ring, the browser's own or ours. The palette
+    // holds one stop and has its own test below.
     for (const [name, url, act] of SCREENS.filter(([n]) => n !== 'command palette')) {
         test(`every stop is visible and shows its focus: ${name}`, async ({ page }) => {
             await boot(page, url);
@@ -104,6 +118,15 @@ test.describe('keyboard walk', () => {
         await page.keyboard.press('Control+k');
         const input = page.getByRole('combobox');
         await expect(input).toBeFocused();
+        // The line under the input takes the focus colour of the UI contract.
+        const [line, focus] = await input.evaluate((el) => {
+            const ref = el.parentElement.appendChild(document.createElement('i'));
+            ref.style.color = 'var(--ui-focus)';
+            const both = [getComputedStyle(el).borderBottomColor, getComputedStyle(ref).color];
+            ref.remove();
+            return both;
+        });
+        expect(line).toBe(focus);
         for (const key of ['Tab', 'Tab', 'Shift+Tab']) await page.keyboard.press(key);
         await expect(input).toBeFocused();
         await input.fill('sample');

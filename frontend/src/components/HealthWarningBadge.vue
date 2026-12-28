@@ -85,7 +85,7 @@ function onDialogClick(e) {
         type="button"
         @click="open"
         :title="title"
-        :aria-label="`${title} (${count})`"
+        :aria-label="`${title}: ${count}`"
         class="shrink-0 inline-flex items-center gap-1 h-9 px-2 rounded-full border border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-400 dark:hover:bg-amber-900/50 transition-colors"
     >
         <svg aria-hidden="true" focusable="false" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
