@@ -465,6 +465,46 @@ final class MaintenanceRenderTest extends TestCase
         self::assertStringContainsString('<title>' . $title . '</title>', $html);
     }
 
+    /**
+     * The shell passes its context on to the page, so its own variable must not
+     * reach a page that has a `title` too.
+     */
+    #[Test]
+    #[TestWith([null])]
+    #[TestWith(['Back soon'])]
+    public function the_tab_title_stays_out_of_the_page(?string $tab): void
+    {
+        $config = $this->tempDir . '/styleguide.yaml';
+        file_put_contents($config, str_replace("bootstrap:\n", "bootstrap:\n  twig_context: { title: Ours }\n", (string) file_get_contents($config)));
+        file_put_contents($this->tempDir . '/templates/page/maintenance/maintenance.twig', "<h1>{{ title }}</h1>\n");
+        if ($tab !== null) {
+            file_put_contents($this->tempDir . '/templates/maintenance-title.twig', $tab);
+        }
+
+        $html = (new MaintenanceRenderer(Styleguide::fromYaml($config)))->render('', 'en');
+
+        self::assertStringContainsString('<title>' . ($tab ?? 'The site is briefly unavailable') . '</title>', $html);
+        self::assertStringContainsString('<h1>Ours</h1>', $html);
+    }
+
+    #[Test]
+    public function only_a_title_file_that_the_shell_reads_counts_as_a_change(): void
+    {
+        $templates = $this->tempDir . '/templates';
+        $renderer = new MaintenanceRenderer(Styleguide::fromYaml($this->tempDir . '/styleguide.yaml'), $templates);
+        $title = $templates . '/maintenance-title.twig';
+
+        file_put_contents($title, 'One');
+        $one = $renderer->fingerprint();
+        file_put_contents($title, 'Two');
+        self::assertNotSame($one, $renderer->fingerprint());
+
+        file_put_contents($templates . '/maintenance-document.twig', '<title>Own shell</title>');
+        $own = $renderer->fingerprint();
+        unlink($title);
+        self::assertSame($own, $renderer->fingerprint());
+    }
+
     #[Test]
     public function an_empty_title_file_keeps_the_default_title(): void
     {

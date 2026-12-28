@@ -133,16 +133,16 @@ final class MaintenanceRenderer
             if (is_file($override)) {
                 $files['shell'] = $override;
             }
-
-            // Only when there is one, so a screen without it stays current.
-            $title = $root . '/maintenance-title.twig';
-            if (is_file($title)) {
-                $files['title'] = $title;
-            }
         }
 
         if (!isset($files['shell'])) {
             $files['shell'] = __DIR__ . '/../templates/' . self::PACKAGE_TEMPLATE;
+
+            // Only the packaged shell reads it, and only when there is one.
+            $title = $root . '/maintenance-title.twig';
+            if ('' !== $root && is_file($title)) {
+                $files['title'] = $title;
+            }
         }
 
         if ('' !== $locale) {
