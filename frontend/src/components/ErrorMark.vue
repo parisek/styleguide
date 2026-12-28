@@ -2,8 +2,7 @@
 // The small mark on a preview that reported JavaScript errors: a tile
 // header, a compare column. It shares the warning badge's look and opens
 // the badge's dialog, so there is one place that lists what went wrong.
-// `.stop` on every event: the tile header around it isolates the variant
-// on click, Enter and Space.
+// `.stop` on the click: the tile header around it isolates the variant.
 import { useI18nStore } from '../stores/i18n.js';
 import { useRenderErrorsStore } from '../stores/renderErrors.js';
 
@@ -19,8 +18,6 @@ const errors = useRenderErrorsStore();
     <button v-if="count > 0" type="button"
             data-testid="error-mark"
             @click.stop="errors.requestOpen()"
-            @keydown.enter.stop
-            @keydown.space.stop
             :title="i18n.t('health.mark_title')"
             :aria-label="`${i18n.t('health.mark_title')}: ${count}`"
             class="group shrink-0 inline-flex items-center justify-center min-h-6 min-w-6 -my-0.5 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-amber-600">

@@ -100,6 +100,7 @@ function move(delta) {
     // +n before % wraps a negative delta (ArrowUp from index 0) back around
     // to the last row instead of going negative.
     activeIndex.value = (activeIndex.value + delta + n) % n;
+    nextTick(() => document.getElementById(`sg-palette-row-${activeIndex.value}`)?.scrollIntoView?.({ block: 'nearest' }));
 }
 
 function commit(row) {
@@ -113,6 +114,8 @@ function commit(row) {
 function onGlobalKeydown(e) {
     if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
+        // Behind an open modal the palette could not take the focus.
+        if (document.querySelector('dialog[open]')) return;
         // Second press toggles closed rather than being a no-op -- matches
         // the "same shortcut opens and closes" pattern most command
         // palettes use (Slack, Linear, VS Code), so an accidental extra
@@ -208,7 +211,7 @@ function highlightSegments(text, q) {
             <div v-if="query.trim() && flatRows.length === 0" role="status" class="px-4 py-6 text-center text-sm text-ui-muted">
                 {{ i18n.t('search.no_results') }}
             </div>
-            <ul v-else-if="flatRows.length > 0" id="sg-palette-results" role="listbox" :aria-label="i18n.t('search.label')" class="max-h-96 overflow-y-auto py-1.5">
+            <ul v-else-if="flatRows.length > 0" id="sg-palette-results" role="listbox" :aria-label="i18n.t('search.label')" class="max-h-[min(24rem,calc(100vh-10rem))] overflow-y-auto py-1.5">
                 <template v-for="group in groups" :key="group.key">
                     <li role="presentation" class="px-4 pt-2 pb-1 text-[10px] uppercase tracking-wider font-bold text-ui-muted">{{ i18n.t(group.labelKey) }}</li>
                     <li
