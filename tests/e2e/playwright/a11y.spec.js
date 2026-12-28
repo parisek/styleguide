@@ -236,7 +236,9 @@ test.describe('keyboard walk', () => {
             const response = await route.fetch();
             const body = (await response.text()).replace('Tuned for a', "<a href='/styleguide/overview'>Tuned</a> for a");
             await route.fulfill({ response, body });
-        });
+        // Once: the link loads a new page, and its own request would still be
+        // in this handler when the test ends.
+        }, { times: 1 });
         await boot(page, '/styleguide/component/multi');
         await page.getByTestId('variant-tile-description').getByRole('link', { name: 'Tuned' }).focus();
         await page.keyboard.press('Enter');
