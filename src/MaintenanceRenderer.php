@@ -61,6 +61,11 @@ final class MaintenanceRenderer
     public const PROJECT_TEMPLATE = '@project/maintenance-document.twig';
 
     /**
+     * Optional project template with the text of the tab title.
+     */
+    private const TITLE_TEMPLATE = '@project/maintenance-title.twig';
+
+    /**
      * Bumped when a change to this class alters the rendered output.
      *
      * The fingerprint below is built from the project's own files; a package
@@ -100,60 +105,71 @@ final class MaintenanceRenderer
             $parts[] = 'autoescape:on';
         }
 
-        foreach ($this->fingerprintFiles($locale) as $label => $path) {
-            $parts[] = $label . ':' . (is_file($path) ? hash_file('sha256', $path) : 'absent');
+        foreach ($this->fingerprintInputs($locale) as $label => $hash) {
+            $parts[] = $label . ':' . $hash;
         }
 
         return substr(hash('sha256', implode("\n", $parts)), 0, 32);
     }
 
     /**
-     * Files the fingerprint is built from, keyed by a stable label.
+     * Hashes the fingerprint is built from, keyed by a stable label.
+     *
+     * Everything is looked up where the render finds it, in the loader and in
+     * the configured catalogue folder: a path built here a second time misses
+     * a redirected namespace, and a changed screen would read as current.
      *
      * Sorted by label, so the order can never depend on the filesystem's.
      *
      * @return array<string, string>
      */
-    private function fingerprintFiles(string $locale): array
+    private function fingerprintInputs(string $locale): array
     {
-        $files = [];
-        $root  = rtrim($this->templatesPath, '/');
+        $root   = rtrim($this->templatesPath, '/');
+        $hashes = [];
 
-        if ('' !== $root) {
-            foreach (['component/maintenance', 'page/maintenance'] as $dir) {
-                foreach (glob($root . '/' . $dir . '/*.{twig,yaml,yml}', GLOB_BRACE) ?: [] as $path) {
+        foreach (['component', 'page'] as $namespace) {
+            $dirs = $this->styleguide->templateDirectories($namespace);
+            // A host loader that reads no folder names none.
+            if ([] === $dirs && '' !== $root) {
+                $dirs = [$root . '/' . $namespace];
+            }
+            // Strongest folder first, as Twig searches them.
+            foreach ($dirs as $dir) {
+                foreach (glob($dir . '/maintenance/*.{twig,yaml,yml}', GLOB_BRACE) ?: [] as $path) {
                     // The rendered .html lives in one of these directories and
                     // is the thing being checked — hashing it into its own
                     // fingerprint would make every file agree with itself.
-                    $files[$dir . '/' . basename($path)] = $path;
+                    $hashes[$namespace . '/maintenance/' . basename($path)] ??= self::hashOf($path);
                 }
             }
-
-            $override = $root . '/maintenance-document.twig';
-            if (is_file($override)) {
-                $files['shell'] = $override;
-            }
-
-            // Only when there is one, so a screen without it stays current.
-            // With a project shell too: that shell may include the packaged
-            // one, and a needless "stale" is safer than a wrong "current".
-            $title = $root . '/maintenance-title.twig';
-            if (is_file($title)) {
-                $files['title'] = $title;
-            }
         }
 
-        if (!isset($files['shell'])) {
-            $files['shell'] = __DIR__ . '/../templates/' . self::PACKAGE_TEMPLATE;
+        $hashes['shell'] = hash('sha256', (string) $this->styleguide->templateSource($this->template()));
+
+        // Only when there is one, so a screen without it stays current. With a
+        // project shell too: that shell may include the packaged one, and a
+        // needless "stale" is safer than a wrong "current".
+        $title = $this->styleguide->templateSource(self::TITLE_TEMPLATE);
+        if (null !== $title) {
+            $hashes['title'] = hash('sha256', $title);
         }
 
-        if ('' !== $locale) {
-            $files['catalogue'] = $root . '/../translations/' . $locale . '.mo';
+        $catalogue = $this->styleguide->catalogueFile($locale);
+        if (null !== $catalogue || '' !== $locale) {
+            // Without a catalogue of ours the host translates: the
+            // conventional folder is the best guess there is.
+            $hashes['catalogue'] = self::hashOf($catalogue ?? $root . '/../translations/' . $locale . '.mo');
         }
 
-        ksort($files);
+        ksort($hashes);
 
-        return $files;
+        return $hashes;
+    }
+
+    private static function hashOf(string $path): string
+    {
+        return is_file($path) ? (string) hash_file('sha256', $path) : 'absent';
     }
 
     /**

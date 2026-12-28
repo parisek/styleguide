@@ -944,6 +944,9 @@ structure*: the maintenance component and page templates,
 `maintenance-title.twig` when there is one, the `.mo` catalogue
 for the rendered locale, the document shell, and `MaintenanceRenderer`'s own
 `RENDERER_VERSION`, plus the `autoescape` key when it is on.
+Since 1.45.0 each file is read where the render finds it: a folder of
+`bootstrap.namespaces` and `bootstrap.translations_path` count too. A template
+that one of these files includes from another folder does not.
 It deliberately does **not** cover the compiled stylesheet
 the file inlines — a fingerprint over the output would go stale on every
 unrelated CSS change and make the check a chore every pull request pays.
@@ -975,7 +978,7 @@ $html = (new MaintenanceRenderer(Styleguide::fromYaml($config)))
 | `stripExternalUrls(string $css): string` | Static. Leaves `data:` URIs alone. |
 | `PAGE_TEMPLATE`, `PACKAGE_TEMPLATE`, `PROJECT_TEMPLATE` | The three template names above. |
 | `OUTPUT_RELATIVE` | Default output path, relative to `templates_path`. |
-| `fingerprint(string $locale = ''): string` | 32 hex chars over the inputs above. |
+| `fingerprint(string $locale = ''): string` | 32 hex chars over the inputs above. An empty locale means `default_locale`. |
 | `fingerprintOf(string $html): ?string` | Static. Reads the marker back out of a rendered file. |
 | `RENDERER_VERSION` | Bump when a change to the class alters its output. |
 
@@ -994,10 +997,9 @@ domain and an extractor that scans the templates sees it:
 
 Without the file, or when it prints nothing, the title is the contextless
 `__('The site is briefly unavailable')`, as before. No template of the project
-contains that msgid, so an extractor that drops unused entries removes it, and
-the next render has an English title. The fingerprint covers the file. A project
-shell (`maintenance-document.twig`) sets its own title and reads the file only
-if it includes the packaged shell; an edit of the file counts as a change anyway.
+needs to contain that msgid, so an extractor that drops unused entries can remove
+it, and the next render has an English title. The fingerprint covers the file,
+also when a project shell (`maintenance-document.twig`) does not read it.
 
 ## Web-server rewrite — convention, not contract
 

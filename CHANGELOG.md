@@ -21,6 +21,7 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 - **A link in a variant's description opens, from the keyboard too, and no longer selects the variant.** The whole tile header was one button around it. Now only the name is. The link has an underline, as in the description bar.
 - **The list of problems opens when the sidebar is closed on a wide screen.** The warning mark of a tile opened a window without a size, and the page took no clicks until Escape.
 - **In the overview, a used component that the catalogue does not have is plain text.** It was a button that did nothing.
+- **`maintenance:render --check` sees a change in a configured folder** (#345). It looked for the templates and the catalogue in the conventional folders only. With `bootstrap.namespaces` or `bootstrap.translations_path` set to another folder, it called a changed screen current. The same is true for the PHP API without a templates folder. **Such a project gets one "stale" after the update: render the screen again.**
 
 ## [1.44.2] - 2026-12-26
 

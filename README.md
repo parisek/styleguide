@@ -1315,7 +1315,7 @@ It is a template of your project, so an extractor that scans your templates find
 the text and your catalogue keeps the translation. Without the file the packaged
 shell uses the contextless `__('The site is briefly unavailable')`, which a
 project translates by hand in its catalogue. An extractor that drops unused
-entries removes it, and the next render has an English title.
+entries can remove it, and the next render has an English title.
 
 ### Serving it
 

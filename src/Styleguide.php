@@ -15,6 +15,7 @@ use Twig\Extension\EscaperExtension;
 use Twig\Extension\OptimizerExtension;
 use Twig\Loader\ChainLoader;
 use Twig\Loader\FilesystemLoader;
+use Twig\Loader\LoaderInterface;
 use Twig\RuntimeLoader\FactoryRuntimeLoader;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
@@ -3468,6 +3469,47 @@ final class Styleguide
     public function hasTemplate(string $name): bool
     {
         return $this->twig->getLoader()->exists($name);
+    }
+
+    /**
+     * @internal Read by {@see MaintenanceRenderer}: the source that the loader
+     *           gives for a name, or null when it has none.
+     */
+    public function templateSource(string $name): ?string
+    {
+        $loader = $this->twig->getLoader();
+
+        return $loader->exists($name) ? $loader->getSourceContext($name)->getCode() : null;
+    }
+
+    /**
+     * @internal Read by {@see MaintenanceRenderer}: the folders of a Twig
+     *           namespace in the order Twig searches them. Empty for a loader
+     *           that reads no folders.
+     *
+     * @return list<string>
+     */
+    public function templateDirectories(string $namespace): array
+    {
+        $collect = static function (LoaderInterface $loader) use (&$collect, $namespace): array {
+            return match (true) {
+                $loader instanceof FilesystemLoader => $loader->getPaths($namespace),
+                $loader instanceof ChainLoader => array_merge([], ...array_map($collect, array_values($loader->getLoaders()))),
+                default => [],
+            };
+        };
+
+        return array_values($collect($this->twig->getLoader()));
+    }
+
+    /**
+     * @internal Read by {@see MaintenanceRenderer}: the `.mo` file behind a
+     *           locale, `default_locale` for an empty one. Null without a
+     *           configured catalogue for it.
+     */
+    public function catalogueFile(string $locale = ''): ?string
+    {
+        return $this->translationCatalog?->fileFor('' !== $locale ? $locale : (string) $this->config['default_locale']);
     }
 
     /**
