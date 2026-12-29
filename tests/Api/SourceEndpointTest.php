@@ -181,4 +181,37 @@ final class SourceEndpointTest extends TestCase
 
         self::assertSame(403, $this->get($styleguide, '/styleguide/api/source/component/multi')->status);
     }
+
+    #[Test]
+    public function only_a_file_of_the_owning_root_is_published(): void
+    {
+        $dir = sys_get_temp_dir() . '/sg-source-' . bin2hex(random_bytes(5));
+        mkdir($dir . '/project/component/card', 0777, true);
+        mkdir($dir . '/project/component/linked', 0777, true);
+        mkdir($dir . '/kit/component/card', 0777, true);
+        file_put_contents($dir . '/project/component/card/card.twig', 'project template');
+        file_put_contents($dir . '/project/component/linked/linked.twig', 'project template');
+        file_put_contents($dir . '/kit/component/card/styleguide.twig', 'kit fixture');
+        file_put_contents($dir . '/kit/component/card/styleguide.wide.twig', 'kit variant');
+        file_put_contents($dir . '/outside.twig', 'outside');
+        symlink($dir . '/outside.twig', $dir . '/project/component/linked/styleguide.twig');
+
+        try {
+            foreach ([$dir . '/project', [$dir . '/project', $dir . '/kit']] as $templates) {
+                $styleguide = $this->styleguide(['show_source' => true], ['templates_path' => $templates]);
+
+                self::assertSame(404, $this->get($styleguide, '/styleguide/api/source/component/card')->status);
+                self::assertSame(404, $this->get($styleguide, '/styleguide/api/source/component/card?variant=wide')->status);
+                self::assertSame(404, $this->get($styleguide, '/styleguide/api/source/component/linked')->status);
+            }
+            unlink($dir . '/project/component/linked/styleguide.twig');
+            file_put_contents($dir . '/project/component/linked/styleguide.twig', 'project fixture');
+            clearstatcache(true);
+            $styleguide = $this->styleguide(['show_source' => true], ['templates_path' => $templates]);
+
+            self::assertStringContainsString('project fixture', (string) $this->get($styleguide, '/styleguide/api/source/component/linked')->body);
+        } finally {
+            (new \Symfony\Component\Filesystem\Filesystem())->remove($dir);
+        }
+    }
 }

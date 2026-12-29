@@ -202,9 +202,11 @@ final class CssInliner
      * Names are decoded and in lower case, addresses and strings are decoded.
      * `url` covers the quoted form too. `text` is what no caller looks at.
      *
+     * @param bool $isInsideUrl For {@see self::url()}, which counts brackets.
+     *
      * @return array{string, string, int}
      */
-    private function token(int $i): array
+    private function token(int $i, bool $isInsideUrl = false): array
     {
         $char = $this->css[$i];
 
@@ -222,6 +224,10 @@ final class CssInliner
 
             return ['at', $name, $end];
         }
+        // One token to a browser, which reads what follows as a new one.
+        if (substr($this->css, $i, 4) === '<!--') {
+            return ['text', '', $i + 4];
+        }
         // A number runs into its unit here, so `1url(` is no `url(`, which is
         // how a browser reads it as well.
         if ($this->isIdentAt($i)) {
@@ -230,7 +236,7 @@ final class CssInliner
                 return ['text', '', $end];
             }
 
-            return $name === 'url' ? $this->url($end + 1) : ['function', $name, $end + 1];
+            return $name === 'url' ? $this->url($end + 1, $isInsideUrl) : ['function', $name, $end + 1];
         }
 
         return ['char', $char, $i + 1];
@@ -239,16 +245,21 @@ final class CssInliner
     /**
      * @return array{string, string, int}
      */
-    private function url(int $i): array
+    private function url(int $i, bool $isInsideUrl): array
     {
         $i += strspn($this->css, self::WHITESPACE, $i);
         $quote = $this->css[$i] ?? '';
         if ($quote === '"' || $quote === "'") {
+            if ($isInsideUrl) {
+                // Only its bracket counts there. To read it whole would call
+                // this method once more for each level, until PHP crashes.
+                return ['function', 'url', $i];
+            }
             [$address, $end] = $this->string($i);
 
             // Modifiers may follow the string: `url("x" crossorigin(…))`.
             for ($depth = 1; $end < $this->length && $depth > 0;) {
-                [$type, $value, $end] = $this->token($end);
+                [$type, $value, $end] = $this->token($end, true);
                 if ($type === 'function' || $type === 'char' && $value === '(') {
                     $depth++;
                 } elseif ($type === 'char' && $value === ')') {

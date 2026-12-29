@@ -573,6 +573,74 @@ final class StyleguideKernelTest extends TestCase
         self::assertStringStartsWith($dir . '/', $this->kernelIn(\dirname($dir))->getCacheDir());
     }
 
+    /**
+     * @param int|null $above the mode of the directory above the temp directory
+     */
+    #[Test]
+    #[TestWith([0o700, null, false, null])]
+    #[TestWith([0o1777, null, false, null])]
+    #[TestWith([0o770, null, false, 'its group or its owner can replace the cache'])]
+    #[TestWith([0o700, 0o777, false, 'which has no sticky bit'])]
+    #[TestWith([0o700, 0o1777, false, null])]
+    #[TestWith([0o700, null, true, 'which the web server serves'])]
+    public function a_new_container_reports_a_temp_directory_that_is_not_safe(int $mode, ?int $above, bool $served, ?string $reason): void
+    {
+        $root = $this->tempRoot();
+        $temp = $root . '/temp';
+        mkdir($temp);
+        chmod($temp, $mode);
+        chmod($root, $above ?? 0o700);
+        $log = $this->tempRoot() . '/error.log';
+        $before = ini_set('error_log', $log);
+        $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+        $_SERVER['DOCUMENT_ROOT'] = $served ? $root : '/nowhere';
+
+        try {
+            // A name of its own: PHP keeps the container classes of a kernel
+            // that another test boots with the same name.
+            $environment = 'prod' . bin2hex(random_bytes(4));
+            foreach (['first', 'second'] as $request) {
+                $kernel = new TempDirKernel($environment, false, self::STATIC_DIR);
+                $kernel->temp = $temp;
+                $kernel->boot();
+                $kernel->shutdown();
+            }
+            $lines = array_values(array_filter(
+                is_file($log) ? (file($log) ?: []) : [],
+                static fn(string $line): bool => str_contains($line, 'not safe on a shared host'),
+            ));
+        } finally {
+            ini_set('error_log', (string) $before);
+            if ($documentRoot === null) {
+                unset($_SERVER['DOCUMENT_ROOT']);
+            } else {
+                $_SERVER['DOCUMENT_ROOT'] = $documentRoot;
+            }
+        }
+
+        // One line for the build, none for the request that finds the container.
+        self::assertCount($reason === null ? 0 : 1, $lines);
+        if ($reason !== null) {
+            self::assertStringContainsString($reason, $lines[0]);
+            self::assertStringContainsString('STYLEGUIDE_CACHE_DIR', $lines[0]);
+        }
+    }
+
+    /**
+     * Such a kernel never read the variable, so a wrong value does not stop it.
+     */
+    #[Test]
+    public function a_kernel_with_its_own_cache_directory_does_not_ask_for_the_temp_directory(): void
+    {
+        $_SERVER['STYLEGUIDE_CACHE_DIR'] = '/does/not/exist';
+        $kernel = new OwnCacheKernel('prod' . bin2hex(random_bytes(4)), false, self::STATIC_DIR);
+        $kernel->dir = $this->tempRoot() . '/own';
+
+        $kernel->boot();
+
+        self::assertDirectoryExists($kernel->dir);
+    }
+
     #[Test]
     public function a_cache_directory_is_not_created_where_everybody_can_replace_it(): void
     {
@@ -1246,6 +1314,19 @@ final class TempDirKernel extends StyleguideKernel
     protected function cacheVersion(): string
     {
         return $this->version;
+    }
+}
+
+/**
+ * A kernel of a project that keeps its cache where it wants.
+ */
+final class OwnCacheKernel extends StyleguideKernel
+{
+    public string $dir = '';
+
+    public function getCacheDir(): string
+    {
+        return $this->dir;
     }
 }
 

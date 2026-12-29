@@ -53,7 +53,7 @@ Optional keys (with their defaults):
 | `twig_extensions` | `[]` | List of `Twig\Extension\ExtensionInterface` objects added to the environment the package builds (since 1.31.0). Run-truth: `$overrides` only, refused in `bootstrap:`. `\InvalidArgumentException` at construction when it is not a list of such objects, or when it is set together with `twig`. Symfony bridge: the config key `styleguide.twig_extensions` takes service ids instead, and the container refuses a missing id or a class that is not an extension at compile time |
 | `typography_config` | `null` | Absolute path to a `typography.yml` for the bundled TypographyExtension. The extension is constructed as `new TypographyExtension($typography_config ?: '', fn (): string => $default_locale, escape_input: $autoescape)` — the second argument is a locale resolver read fresh from `$this->config['default_locale']` on every `\|typography` call |
 | `namespaces` | `[]` | Map of `<namespace> => <absolute path>` Twig namespaces beyond the conventional ones |
-| `auth` | `null` | Optional `callable(array<string,mixed> $route): bool` gate checked once per request in `dispatch()`, before any handler (SPA, render, JSON API, or asset). Returning `false` responds `403 Forbidden` (plain text) and skips dispatch entirely. Returning `true`, or omitting the key (`null`), preserves today's behaviour — no gating. A non-`null`, non-callable value throws `InvalidArgumentException` from the constructor instead of being silently treated as "allow everything". Allow entries by name, do not deny by name: on a file system that ignores case, `Card` and `card` are one folder |
+| `auth` | `null` | Optional `callable(array<string,mixed> $route): bool` gate checked once per request in `dispatch()`, before any handler (SPA, render, JSON API, or asset). Returning `false` responds `403 Forbidden` (plain text) and skips dispatch entirely. Returning `true`, or omitting the key (`null`), preserves today's behaviour — no gating. A non-`null`, non-callable value throws `InvalidArgumentException` from the constructor instead of being silently treated as "allow everything". Since 1.45.1 an entry answers only to the exact name of its folder, also on a file system that ignores case (`Card` for `card` is a `404`). Allowing entries by name is still the safer rule than denying them |
 | `source_locale` | `'en_US'` | Locale code of the language the msgids are written in. Listed by `availableLocales()` and resolvable by `?locale=` even without a `.mo`; every lookup against it returns the msgid. Resolved last: a discovered catalogue wins an exact match, a prefix match, and a case-insensitive name clash, so adding a source locale never makes a previously unique prefix ambiguous — and one the catalogues would answer instead (a bare `en` beside `en_GB.mo`) is omitted from `availableLocales()` rather than offered unreachably. Refused at construction time when it is not a code `Router::whitelistLocale()` accepts. Only read when `translations_path` is set; `null` or `''` opts out. Added in the next minor release. |
 | `translations_path` | `null` | Absolute path to a directory of compiled `.mo` catalogues, one per locale (`cs_CZ.mo`, `en_US.mo`, …). When set, `__()`/`_x()`/`_n()`/`_nx()` become real gettext-backed translators reading these catalogues instead of identity stubs — a consumer that pre-registers its own translator (e.g. WordPress's `__()`) still wins, unaffected by this key. See § Locale switching below. |
 | `autoescape` | `false` | Boolean. `true` sets Twig's `html` strategy on the environment the package builds and escapes the input of `\|typography`, which Twig's strategy does not reach. A template marks HTML with `\|raw` (`{{ body\|raw\|typography }}`). Project-truth: accepted in `bootstrap:`. `twig_options.autoescape` still wins for Twig's strategy, not for `\|typography`. `\InvalidArgumentException` at construction for a value that is not a boolean, or for `true` together with `twig`; a host environment needs `autoescape: 'html'` and its own `TypographyExtension` with `escape_input: true`, because the one the package adds there does not escape. `\|typography` does not belong in an attribute: it can turn an escaped quote back into a plain one. A `TypographyExtension` from `twig_extensions` replaces the bundled one and brings its own `escape_input`. `_xt()`, `__t()`, `_nt()` and `_nxt()` stay HTML-safe and do not escape their text: pass source strings, not CMS values |
@@ -797,9 +797,12 @@ example and stays.
 **404** (JSON `{"error": "No fixture source for this entry"}`) for a `kind`
 outside `component | page | doc`, a slug outside `[A-Za-z0-9_-]+`, an entry
 or variant without its fixture file, and an entry that renders its own
-`<slug>.twig` (no fixture). The file is looked up through the same `@project`
-Twig namespace the render endpoint renders from, so it is the file that
-rendered the tile.
+`<slug>.twig` (no fixture). The file is looked up as the render endpoint looks
+it up, so it is the file that rendered the tile: through the `@project` Twig
+namespace, or with a list of template roots in the root that owns the entry.
+Since 1.45.1 also **404** for a file outside that root, a link included, for a
+template that a Twig loader holds without a file, and for
+an entry under another spelling than its folder (`{"error": "Not in this catalogue"}`).
 
 ## URL surface — `@api`
 
@@ -914,8 +917,8 @@ shows an error banner during the one outage it exists for.
 `MaintenanceRenderer::selfContain()` makes it safe: every `@font-face` rule is
 removed, and every remaining `url()` that is not a `data:` URI becomes `none`.
 Since 1.45.1 an `@import` is removed in every form, an `image-set()` with an
-external address becomes `none` as a whole, an address written with CSS escapes
-counts, and `</style` in the CSS cannot end the element.
+external address becomes `none` as a whole, also with a value that the text
+does not show (`var()`), an address written with CSS escapes counts, and `</style` in the CSS cannot end the element.
 Background images, cursors and vendor spinners reach for the same unreachable
 server a font would. The shipped shell adds no script and no font of its own.
 
@@ -985,7 +988,7 @@ $html = (new MaintenanceRenderer(Styleguide::fromYaml($config)))
 | `template(): string` | Which shell this render uses — the project's, when it has one. |
 | `selfContain(string $css): string` | Static. Both of the below, and escapes `</style`, so the result can go into a `<style>` element. |
 | `stripFontFaces(string $css): string` | Static. Case-insensitive; scans the rule body, so a brace inside a quoted value cannot end it early. |
-| `stripExternalUrls(string $css): string` | Static. Rewrites an external `url()` or `image-set()` to `none` and removes every `@import`. Leaves `data:` URIs alone. |
+| `stripExternalUrls(string $css): string` | Static. Rewrites an external `url()` or `image-set()` to `none` and removes every `@import`. Leaves `data:` URIs alone, except in an `image-set()` that also uses `var()` or a function of the stylesheet. |
 | `PAGE_TEMPLATE`, `PACKAGE_TEMPLATE`, `PROJECT_TEMPLATE` | The three template names above. |
 | `OUTPUT_RELATIVE` | Default output path, relative to `templates_path`. |
 | `fingerprint(string $locale = ''): string` | 32 hex chars over the inputs above. An empty locale means `default_locale`. |

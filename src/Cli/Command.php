@@ -477,17 +477,22 @@ final class Command
         // file_put_contents() straight onto $out would truncate it first and
         // could then report a short write as success.
         //
-        // The temp name carries the pid: two renders of the same target would
-        // otherwise share one temp file, and the loser's unlink takes the
-        // winner's pending write with it.
-        $temp = sprintf('%s.%d.tmp', $out, getmypid());
-        $written = file_put_contents($temp, $html);
-        if ($written !== strlen($html)) {
-            @unlink($temp);
+        // Mode x creates a new file or fails, so a link that waits under the
+        // name is not written through, and a random name is not shared by two
+        // renders. From there on only the handle counts, never the path: whoever
+        // can write to the folder could swap the file for a link, and a chmod()
+        // would open what that points to. So no tempnam(), which needs one.
+        $temp = $outDir . '/.' . bin2hex(random_bytes(8)) . '.tmp';
+        $handle = @fopen($temp, 'xb');
+        $written = $handle === false ? false : @fwrite($handle, $html);
+        if ($handle === false || !fclose($handle) || $written !== strlen($html)) {
+            if ($handle !== false) {
+                @unlink($temp);
+            }
             fwrite($stderr, sprintf("Could not write %s.\n", $out));
             return 1;
         }
-        if (!rename($temp, $out)) {
+        if (!@rename($temp, $out)) {
             @unlink($temp);
             fwrite($stderr, sprintf("Could not replace %s.\n", $out));
             return 1;
@@ -640,13 +645,20 @@ final class Command
 
         // Written beside the target and renamed over it, so an interrupted or
         // short write never leaves a truncated front controller behind.
-        $temporary = @tempnam($dir, '.index.php.');
-        if ($temporary === false
-            || @file_put_contents($temporary, $contents) !== \strlen($contents)
-            // tempnam() creates 0600; the web server usually runs as another user.
-            || !@chmod($temporary, is_file($target) ? (fileperms($target) & 0o777) : 0o644)
+        // As in maintenance:render: a new file under a random name, and no chmod()
+        // on a path that somebody could swap. So the mode comes from the umask:
+        // that of the old file, or one that a web server under another user reads.
+        $temporary = $dir . '/.' . bin2hex(random_bytes(8)) . '.tmp';
+        $mode = is_file($target) ? (int) fileperms($target) & 0o777 : 0o644;
+        $umask = umask(0o777 & ~$mode);
+        $handle = @fopen($temporary, 'xb');
+        umask($umask);
+        $written = $handle === false ? false : @fwrite($handle, $contents);
+        if ($handle === false
+            || !fclose($handle)
+            || $written !== \strlen($contents)
             || !@rename($temporary, $target)) {
-            if (\is_string($temporary)) {
+            if ($handle !== false) {
                 @unlink($temporary);
             }
             fwrite($stderr, sprintf("Cannot write %s.\n", $target));

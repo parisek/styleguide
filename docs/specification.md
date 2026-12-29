@@ -170,7 +170,7 @@ Detail: ADR-0006, `docs/API.md` "Render errors", `SECURITY.md`.
 
 - R10.1 `show_source` decides whether fixture sources, markup and entry files are published. A boolean wins. Absent or `null`: on only when the `auth` callable is set (ADR-0006).
 - R10.2 No response carries an absolute server path, except a render error while `show_source` is on (R5.12).
-- R10.3 Every file path that comes from a request passes `PathGuard`. A path that leaves its root, also through a symlink, is refused.
+- R10.3 Every file path that comes from a request passes `PathGuard`. A path that leaves its root, also through a symlink, is refused. The one exception: with a single template root (a string), the render, and the HTML view that shows its result, follow a symlink that the project placed in its templates folder. The views of the source files never publish such a file.
 - R10.4 `AssetServer` serves files from `dist/` only. A hashed file name gets `immutable` cache headers. Every asset has an ETag and answers `304` to a matching `If-None-Match`.
 - R10.5 The package sends no data off the machine. It loads no remote asset (R5.6).
 - R10.6 A run-truth key in YAML fails loudly (R3.4), so a written `auth` is never ignored.
