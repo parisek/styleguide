@@ -1,9 +1,13 @@
 name: Stamp Release
 
 # Manual release entrypoint. Stamps `[Unreleased]` in CHANGELOG to the
-# given version + date and its link references, runs the full test/PHPStan suite as a guard,
-# commits, tags, and pushes. The tag push then triggers `release.yml`
-# which creates the GitHub Release with notes derived from CHANGELOG.
+# given version + date and its link references, commits, tags, and pushes. Then
+# it starts `release.yml`, which creates the GitHub Release with notes derived
+# from CHANGELOG.
+#
+# The job can write to main, so it installs nothing: code of a dependency could
+# read the token. The tests are those of `tests.yml`; the job wants a green run
+# of them on main for the same commit.
 
 on:
   workflow_dispatch:
@@ -13,10 +17,15 @@ on:
         required: true
         type: string
 
+# One release at a time. A second run waits, then finds that main moved, and fails.
+concurrency:
+  group: release-stamp
+  cancel-in-progress: false
+
 permissions:
   contents: write
-  # actions: write is required for the final `gh workflow run release.yml`
-  # dispatch. Without it the call returns HTTP 403 "Resource not accessible
+  # actions: write reads the Tests runs, and the final `gh workflow run
+  # release.yml` dispatch requires it. Without it the call returns HTTP 403 "Resource not accessible
   # by integration" and the GitHub Release has to be triggered by hand.
   actions: write
 
@@ -26,49 +35,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
-      - name: Validate inputs
+      - name: Check the version, the revision, its CI and the notes
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
           VERSION: ${{ inputs.version }}
         run: |
-          if ! printf '%s' "$VERSION" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
-            echo "::error::version must be semver X.Y.Z (without 'v' prefix); got: $VERSION"
-            exit 1
-          fi
-          if git rev-parse "v${VERSION}" >/dev/null 2>&1; then
-            echo "::error::tag v${VERSION} already exists"
-            exit 1
-          fi
-
-      - name: Validate CHANGELOG has [Unreleased] with content
-        run: |
-          if ! grep -q '^## \[Unreleased\]' CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no [Unreleased] section"
-            exit 1
-          fi
-          CONTENT=$(awk '
-            /^## \[Unreleased\]/{flag=1; next}
-            /^## \[/{flag=0}
-            flag
-          ' CHANGELOG.md | grep -v '^[[:space:]]*$' | head -1)
-          if [ -z "$CONTENT" ]; then
-            echo "::error::[Unreleased] section is empty — nothing to release"
-            exit 1
-          fi
-
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          php-version: '8.3'
-          coverage: none
-
-      - run: composer install --no-interaction --prefer-dist
-
-      - name: Run tests
-        run: composer test
-
-      - name: Run PHPStan
-        run: composer phpstan
+          RUNS="$RUNNER_TEMP/runs.json"
+          gh api "repos/${REPO}/actions/workflows/tests.yml/runs?head_sha=${SHA}&branch=main&per_page=100" > "$RUNS"
+          python3 scripts/release-guard.py stamp --version "$VERSION" --ref "$REF" --sha "$SHA" --runs "$RUNS"
 
       - name: Stamp CHANGELOG
         env:
@@ -107,13 +87,20 @@ jobs:
 
       - name: Commit, tag, push
         env:
+          SHA: ${{ github.sha }}
           VERSION: ${{ inputs.version }}
         run: |
           git add CHANGELOG.md
           git commit -m "Release ${VERSION}"
           git tag "v${VERSION}"
-          # Atomic: main never carries a stamped CHANGELOG without its tag.
-          git push --atomic origin HEAD:main "v${VERSION}"
+          python3 scripts/release-guard.py race --version "$VERSION" --sha "$SHA"
+          # Atomic: main never carries a stamped CHANGELOG without its tag. The
+          # lease refuses the push when main is not at SHA any more, also when it
+          # went back, so a withdrawn commit does not return.
+          git push --atomic --force-with-lease="refs/heads/main:${SHA}" origin HEAD:refs/heads/main "refs/tags/v${VERSION}" || {
+            echo "::error::the push was refused, so main and the tags are as before. If main moved, stamp again."
+            exit 1
+          }
 
       - name: Trigger release workflow
         # Tag pushes made by GITHUB_TOKEN don't fire downstream `on: push: tags`
