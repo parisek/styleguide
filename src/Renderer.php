@@ -482,6 +482,21 @@ final class Renderer
         return $this->renderInner($kind, $slug, $variant);
     }
 
+    /**
+     * @internal The files of an entry that can be its preview, best one first.
+     *
+     * @return list<string>
+     */
+    public static function entryFiles(string $slug, ?string $variant): array
+    {
+        $files = ['styleguide.twig', $slug . '.twig'];
+        if ($variant !== null && preg_match('/^[a-z0-9-]+$/', $variant) === 1) {
+            array_unshift($files, 'styleguide.' . $variant . '.twig');
+        }
+
+        return $files;
+    }
+
     private function renderInner(string $kind, string $slug, ?string $variant = null): ?string
     {
         // Twig turns a backslash into a slash, so a slug could name another
@@ -507,14 +522,8 @@ final class Renderer
             $namespace = '@' . TemplateRoots::rootNamespace($ownerIndex) . '/' . $kind . '/' . $slug;
         }
 
-        $candidates = [];
-        if ($variant !== null && preg_match('/^[a-z0-9-]+$/', $variant) === 1) {
-            $candidates[] = $namespace . '/styleguide.' . $variant . '.twig';
-        }
-        $candidates[] = $namespace . '/styleguide.twig';
-        $candidates[] = $namespace . '/' . $slug . '.twig';
-
-        foreach ($candidates as $path) {
+        foreach (self::entryFiles($slug, $variant) as $file) {
+            $path = $namespace . '/' . $file;
             if ($loader->exists($path)) {
                 // Overlay containment: the file Twig found must still sit
                 // inside the owning root after realpath(), so a symlink from a

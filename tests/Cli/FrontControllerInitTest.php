@@ -58,6 +58,20 @@ final class FrontControllerInitTest extends TestCase
     }
 
     #[Test]
+    public function the_umask_does_not_decide_the_mode_and_comes_back(): void
+    {
+        $umask = umask(0o077);
+        try {
+            $this->runCli(['front-controller:init', '--dir=' . $this->dir]);
+            self::assertSame(0o077, umask());
+        } finally {
+            umask($umask);
+        }
+
+        self::assertSame(0o644, fileperms($this->dir . '/index.php') & 0o777);
+    }
+
+    #[Test]
     public function it_finds_the_directory_through_the_config(): void
     {
         [$exit] = $this->runCli(['front-controller:init', '--config=' . $this->dir . '/styleguide.yaml']);

@@ -87,10 +87,35 @@ final class PathGuard
         return false;
     }
 
+    /** True when `$file`, links followed, is a file below `$root`. */
+    public static function isFileInside(string $root, string $file): bool
+    {
+        $realRoot = realpath($root);
+        $real = $file === '' ? false : realpath($file);
+
+        return $realRoot !== false && $real !== false && is_file($real) && self::isContained($real, $realRoot);
+    }
+
     /** True when `$name` can only be one entry of a folder. */
     public static function isPlainName(string $name): bool
     {
         return !in_array($name, ['', '.', '..'], true) && strpbrk($name, "/\\\0") === false;
+    }
+
+    /**
+     * True when `$dir` has a folder that answers to `$name` and is listed under
+     * another name: another letter case on a file system that ignores it, for
+     * example. A rule that judged `$name` has not judged that folder. A `$dir`
+     * that PHP cannot list gives no proof of the name, so it counts as well.
+     */
+    public static function isOtherSpelling(string $dir, string $name): bool
+    {
+        if (!is_dir($dir . '/' . $name)) {
+            return false;
+        }
+        $names = @scandir($dir);
+
+        return $names === false || !in_array($name, $names, true);
     }
 
     /**

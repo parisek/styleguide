@@ -100,6 +100,15 @@ final class MountPathThreadingTest extends TestCase
     }
 
     #[Test]
+    public function a_dollar_sign_in_the_mount_path_stays(): void
+    {
+        self::assertSame(
+            '<a href="/$1/\\1/x.js">',
+            Styleguide::absolutiseEntryAssets('<a href="./x.js">', '/$1/\\1/'),
+        );
+    }
+
+    #[Test]
     public function base_url_sets_the_mount(): void
     {
         $styleguide = new Styleguide([

@@ -219,6 +219,12 @@ final class MaintenanceRenderTest extends TestCase
     #[TestWith(['.a{background:image-set(--x-gradient() 1x)}', '.a{background:none}'])]
     #[TestWith(["@imp\0ort '/a.css';", "@imp\u{FFFD}ort '/a.css';"])]
     #[TestWith(['a/@import;*{}b{color:red}', 'a//**/*{}b{color:red}'])]
+    #[TestWith(['<!--url(a"){}.a{background:url(/a.png)}/*"*/', '<!--none{}.a{background:none}/*"*/'])]
+    #[TestWith(['.a{background:image("/a.png")}', '.a{background:none}'])]
+    #[TestWith(['.a{background:src("/a.png")}', '.a{background:none}'])]
+    #[TestWith([".a{content:\"x\n}.b{background:url(/a.png)}", ".a{content:\"x\n}.b{background:none}"])]
+    #[TestWith([".a{background:u\\72\r\nl(/a.png)}", '.a{background:none}'])]
+    #[TestWith(['.a{@import "/a.css"}.b{color:red}', '.a{}.b{color:red}'])]
     #[TestWith(['.a{background:u\72l(/a.png)}', '.a{background:none}'])]
     #[TestWith(['.a{background:url(/a\).png)}', '.a{background:none}'])]
     #[TestWith(['.a{background:url("/a).png")}', '.a{background:none}'])]
@@ -258,6 +264,7 @@ final class MaintenanceRenderTest extends TestCase
     #[TestWith(['image-set('])]
     #[TestWith(['image-set(linear-gradient('])]
     #[TestWith(['@import '])]
+    #[TestWith(['url("a" '])]
     public function deep_nesting_takes_no_quadratic_time(string $open): void
     {
         $css = '.a{background:' . str_repeat($open, 20_000);
@@ -266,6 +273,15 @@ final class MaintenanceRenderTest extends TestCase
         MaintenanceRenderer::selfContain($css);
 
         self::assertLessThan(5, (hrtime(true) - $start) / 1e9);
+    }
+
+    #[Test]
+    public function an_address_inside_an_address_ends_with_its_own_bracket(): void
+    {
+        self::assertSame(
+            '.a{background:none}.b{color:red}',
+            MaintenanceRenderer::selfContain('.a{background:url("/x" url( "/y" f(url(/z))))}.b{color:red}'),
+        );
     }
 
     #[Test]
@@ -475,6 +491,24 @@ final class MaintenanceRenderTest extends TestCase
 
         self::assertSame(1, $exit);
         self::assertStringContainsString('no fingerprint', $stderr);
+    }
+
+    #[Test]
+    public function a_link_beside_the_target_is_not_written_through(): void
+    {
+        $out = $this->tempDir . '/templates/' . MaintenanceRenderer::OUTPUT_RELATIVE;
+        mkdir(dirname($out), 0777, true);
+        file_put_contents($this->tempDir . '/victim', 'untouched');
+        symlink($this->tempDir . '/victim', $out . '.' . getmypid() . '.tmp');
+
+        [$exit] = $this->runCli(['maintenance:render', '--config=' . $this->tempDir . '/styleguide.yaml']);
+
+        self::assertSame(0, $exit);
+        self::assertSame('untouched', file_get_contents($this->tempDir . '/victim'));
+        self::assertFalse(is_link($out));
+        // The web server usually runs as another user.
+        self::assertSame(0666 & ~umask(), fileperms($out) & 0777);
+        self::assertSame(['.', '..', 'maintenance.html', 'maintenance.html.' . getmypid() . '.tmp'], scandir(dirname($out)));
     }
 
     #[Test]

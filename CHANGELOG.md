@@ -12,11 +12,20 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 - **The tools UI contract 0.2.0 holds the shadcn-vue theme** (#361). The new file `frontend/ui-contract/shadcn.css` is for a tool that uses stock shadcn-vue components, test-kit first. The chrome of the styleguide does not import it, so nothing changes in the catalogue.
 
+## [1.45.1] - 2026-12-29
+
 ### Fixed
 
 - **The outage screen loads nothing from outside in more cases** (#356). `maintenance:render` left an `@import "…"`, an `image-set("…")` and a `url()` written with CSS escapes in the inlined stylesheet, so a browser still asked for them. A brace in a comment inside `@font-face` left broken CSS, and `</style` in the CSS ended the stylesheet early. **The output can differ, so `maintenance:render --check` reports a committed screen as stale once: render it again.**
 - **A large data URI no longer empties the stylesheet of the outage screen** (#357). From about 1 MB on, the screen was written without its CSS and the command did not say so.
 - **A dollar sign or a backslash in the project name no longer breaks the catalogue** (#358). A name such as `Cost $0` stopped the page from loading, and `Price $10` lost its number. The same is true for every other text that the settings of the catalogue carry.
+- **An entry answers only to the exact name of its folder.** On a file system that ignores letter case, `Card` opened the component `card`, also past an `auth` callable that denies `card` by name. It is a 404 now, as on Linux. A folder and a template that differ in case (`Button/button.twig`) open under the name of the folder only, also when the list shows the name of the template.
+- **The "Code" view shows only a file of the entry's own templates folder.** With a list of template roots it could show the fixture of a second root. A link out of the templates folder is not shown any more, as in the views of the template, the CSS and the JS. The same is true for a fixture that Twig reads from another folder (a `project` entry in `namespaces`, or a host's own loader) or from no file at all. That includes a component folder that is itself such a link; it still renders.
+- **`maintenance:render` and `front-controller:init` write through no link** that waits beside the output file, and change the mode of no other file. `front-controller:init --force` keeps the read and write bits of an existing `index.php`, but not its execute bits; PHP needs none.
+
+### Changed
+
+- **The Symfony micro-kernel names a temp directory that it cannot vouch for** (#337). A new container writes one line to the PHP error log when a group or another user can write to that directory and it has no sticky bit (`/tmp` normally has one), when a directory above it is open to everybody, when PHP cannot read the mode, or when the web server serves the directory. The catalogue keeps working. The message for a directory that someone else owns now names `STYLEGUIDE_CACHE_DIR` as the way out.
 
 ## [1.45.0] - 2026-12-29
 
@@ -2159,7 +2168,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 - **DOKUMENTACE sidebar group** — collapsible sidebar section grouping Foundations, Overview, and doc entries. Controlled by a new `nav.docs` i18n key (cs: `Dokumentace`, en: `Documentation`). The group is always present in the sidebar; doc entries appear below foundations + overview when `templates/doc/` is populated.
 - **General `responsive` front-comment flag** — new optional boolean YAML metadata key applicable to component, page, and doc templates (default `true`). When set to `false`, the SPA hides the responsive-width toolbar for that entry, useful for docs or fixed-layout demos where viewport resizing has no meaning.
 
-[Unreleased]: https://github.com/parisek/styleguide/compare/v1.45.0...HEAD
+[Unreleased]: https://github.com/parisek/styleguide/compare/v1.45.1...HEAD
+[1.45.1]: https://github.com/parisek/styleguide/compare/v1.45.0...v1.45.1
 [1.45.0]: https://github.com/parisek/styleguide/compare/v1.44.2...v1.45.0
 [1.44.2]: https://github.com/parisek/styleguide/compare/v1.44.1...v1.44.2
 [1.44.1]: https://github.com/parisek/styleguide/compare/v1.44.0...v1.44.1
