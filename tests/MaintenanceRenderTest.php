@@ -215,8 +215,8 @@ final class MaintenanceRenderTest extends TestCase
     #[TestWith(['.a{background:url(/a.png)no-repeat}', '.a{background:none no-repeat}'])]
     #[TestWith(['.a{background:url(/a.png', '.a{background:none'])]
     #[TestWith(["/* don't */.a{background:url(/a.png)}", "/* don't */.a{background:none}"])]
-    #[TestWith(["@font-face{/*}*/src:url(/a.woff2)}.a{color:red}", '.a{color:red}'])]
-    #[TestWith(["@font-face{src:url(/a.woff2)", ''])]
+    #[TestWith(['@font-face{/*}*/src:url(/a.woff2)}.a{color:red}', '.a{color:red}'])]
+    #[TestWith(['@font-face{src:url(/a.woff2)', ''])]
     public function every_form_of_an_external_address_goes(string $css, string $expected): void
     {
         self::assertSame($expected, MaintenanceRenderer::selfContain($css));
