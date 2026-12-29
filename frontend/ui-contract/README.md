@@ -30,8 +30,24 @@ Do not copy catalog stores, routing, preview relays, or application state.
 
 An update is an explicit PR in each receiver. Review local deviations before
 copying. The receiver may keep an older contract. Neither installation nor the
-running application fetches files from the other package. A future sync tool
-must use a file whitelist and stop when a locally edited file would be replaced.
+running application fetches files from the other package.
+
+`scripts/ui-contract.py` does the copy, from a styleguide checkout next to the
+receiver:
+
+```bash
+git fetch origin
+python3 scripts/ui-contract.py check --to ../test-kit/frontend/ui-contract
+python3 scripts/ui-contract.py sync --to ../test-kit/frontend/ui-contract
+```
+
+`sync` copies `contract.json`, the files that it lists and the licence, writes
+`provenance.json` and removes files that the contract dropped. It takes a commit
+of `origin/main` only. The folder of the copy must have no uncommitted changes,
+so git can restore everything. `sync` writes nothing when the copy or its record
+differs from the recorded commit, when the receiver lists local changes, or when
+the contract changed without a higher version. `check` writes nothing at all. An
+older version passes; the output names the newer one.
 
 The source commit belongs in receiver metadata, not in this source manifest.
 This avoids a self-referencing commit hash. Build distributions independently.
