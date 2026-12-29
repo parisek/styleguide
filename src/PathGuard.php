@@ -87,6 +87,15 @@ final class PathGuard
         return false;
     }
 
+    /** True when `$file`, links followed, is a file below `$root`. */
+    public static function isFileInside(string $root, string $file): bool
+    {
+        $realRoot = realpath($root);
+        $real = $file === '' ? false : realpath($file);
+
+        return $realRoot !== false && $real !== false && is_file($real) && self::isContained($real, $realRoot);
+    }
+
     /** True when `$name` can only be one entry of a folder. */
     public static function isPlainName(string $name): bool
     {

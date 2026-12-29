@@ -797,9 +797,11 @@ example and stays.
 **404** (JSON `{"error": "No fixture source for this entry"}`) for a `kind`
 outside `component | page | doc`, a slug outside `[A-Za-z0-9_-]+`, an entry
 or variant without its fixture file, and an entry that renders its own
-`<slug>.twig` (no fixture). The file is looked up through the same `@project`
-Twig namespace the render endpoint renders from, so it is the file that
-rendered the tile.
+`<slug>.twig` (no fixture). The file is looked up as the render endpoint looks
+it up, so it is the file that rendered the tile: through the `@project` Twig
+namespace, or with a list of template roots in the root that owns the entry.
+Since 1.45.1 also **404** for a file outside that root, a link included, and for
+an entry under another spelling than its folder (`{"error": "Not in this catalogue"}`).
 
 ## URL surface — `@api`
 

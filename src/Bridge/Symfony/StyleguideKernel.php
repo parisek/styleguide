@@ -283,7 +283,11 @@ class StyleguideKernel extends Kernel
             throw new CacheDirectoryException(sprintf('StyleguideKernel: cannot write to the cache directory %s.', $dir));
         }
 
-        $this->reportUncheckedTempDir();
+        // Not for a subclass that names a cache directory of its own: then the
+        // temp directory does not matter, and asking for it could even throw.
+        if ($this->cacheDir !== null && str_starts_with($dir, $this->cacheDir)) {
+            $this->reportUncheckedTempDir();
+        }
 
         return parent::buildContainer();
     }

@@ -626,6 +626,21 @@ final class StyleguideKernelTest extends TestCase
         }
     }
 
+    /**
+     * Such a kernel never read the variable, so a wrong value does not stop it.
+     */
+    #[Test]
+    public function a_kernel_with_its_own_cache_directory_does_not_ask_for_the_temp_directory(): void
+    {
+        $_SERVER['STYLEGUIDE_CACHE_DIR'] = '/does/not/exist';
+        $kernel = new OwnCacheKernel('prod' . bin2hex(random_bytes(4)), false, self::STATIC_DIR);
+        $kernel->dir = $this->tempRoot() . '/own';
+
+        $kernel->boot();
+
+        self::assertDirectoryExists($kernel->dir);
+    }
+
     #[Test]
     public function a_cache_directory_is_not_created_where_everybody_can_replace_it(): void
     {
@@ -1299,6 +1314,19 @@ final class TempDirKernel extends StyleguideKernel
     protected function cacheVersion(): string
     {
         return $this->version;
+    }
+}
+
+/**
+ * A kernel of a project that keeps its cache where it wants.
+ */
+final class OwnCacheKernel extends StyleguideKernel
+{
+    public string $dir = '';
+
+    public function getCacheDir(): string
+    {
+        return $this->dir;
     }
 }
 

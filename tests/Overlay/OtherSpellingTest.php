@@ -85,4 +85,31 @@ final class OtherSpellingTest extends OverlayTestCase
         self::assertStringContainsString('Project card', (string) self::get($styleguide, '/styleguide/render/component/Card')->body);
         self::assertStringContainsString('Kit tile', (string) self::get($styleguide, '/styleguide/render/component/tile')->body);
     }
+
+    /**
+     * The same on a real disk, which a list of roots and the source files need.
+     */
+    #[Test]
+    public function a_disk_that_ignores_case_opens_no_other_spelling(): void
+    {
+        $project = $this->tempDir();
+        $kit = $this->tempDir();
+        self::put($project . '/component/card/card.twig', 'The card');
+        self::put($project . '/component/card/styleguide.twig', 'The card');
+        self::put($kit . '/component/note/note.twig', 'The note');
+        self::put($kit . '/component/note/styleguide.twig', 'The note');
+        if (!is_dir($project . '/component/CARD')) {
+            self::markTestSkipped('This disk knows the letter case.');
+        }
+
+        foreach ([[$project, ['card']], [[$project, $kit], ['card', 'note']]] as [$roots, $slugs]) {
+            $styleguide = $this->styleguide($roots, $this->tempDir(), [], "show_source: true\nsource_views: [data, twig, html]\n");
+            foreach (['render', 'api/source', 'api/markup', 'api/files'] as $route) {
+                foreach ($slugs as $slug) {
+                    self::assertSame(200, self::get($styleguide, "/styleguide/{$route}/component/{$slug}")->status);
+                    self::assertSame(404, self::get($styleguide, "/styleguide/{$route}/component/" . ucfirst($slug))->status);
+                }
+            }
+        }
+    }
 }

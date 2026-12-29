@@ -192,6 +192,7 @@ final class SourceEndpointTest extends TestCase
         file_put_contents($dir . '/project/component/card/card.twig', 'project template');
         file_put_contents($dir . '/project/component/linked/linked.twig', 'project template');
         file_put_contents($dir . '/kit/component/card/styleguide.twig', 'kit fixture');
+        file_put_contents($dir . '/kit/component/card/styleguide.wide.twig', 'kit variant');
         file_put_contents($dir . '/outside.twig', 'outside');
         symlink($dir . '/outside.twig', $dir . '/project/component/linked/styleguide.twig');
 
@@ -200,6 +201,7 @@ final class SourceEndpointTest extends TestCase
                 $styleguide = $this->styleguide(['show_source' => true], ['templates_path' => $templates]);
 
                 self::assertSame(404, $this->get($styleguide, '/styleguide/api/source/component/card')->status);
+                self::assertSame(404, $this->get($styleguide, '/styleguide/api/source/component/card?variant=wide')->status);
                 self::assertSame(404, $this->get($styleguide, '/styleguide/api/source/component/linked')->status);
             }
             unlink($dir . '/project/component/linked/styleguide.twig');

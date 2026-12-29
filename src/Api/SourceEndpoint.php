@@ -53,9 +53,14 @@ final class SourceEndpoint
             $root = $this->roots->all()[$index];
         }
         $name = $namespace . $file;
+        if (!$this->loader->exists($name)) {
+            return self::notFound();
+        }
         // The same rule as FilesEndpoint: a link out of the templates folder is
-        // not a component file, and its text is not published.
-        if (!$this->loader->exists($name) || PathGuard::resolvePath($root, $file) === null) {
+        // not a component file, and its text is not published. Asked of the file
+        // that the loader read, which a host's own loader may take from elsewhere.
+        $source = $this->loader->getSourceContext($name);
+        if (!PathGuard::isFileInside($root, $source->getPath())) {
             return self::notFound();
         }
 
@@ -65,7 +70,7 @@ final class SourceEndpoint
                 'slug' => $slug,
                 'variant' => $variant,
                 'file' => $file,
-                'source' => self::stripLeadingComment($this->loader->getSourceContext($name)->getCode()),
+                'source' => self::stripLeadingComment($source->getCode()),
             ],
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
         ));
