@@ -800,7 +800,8 @@ or variant without its fixture file, and an entry that renders its own
 `<slug>.twig` (no fixture). The file is looked up as the render endpoint looks
 it up, so it is the file that rendered the tile: through the `@project` Twig
 namespace, or with a list of template roots in the root that owns the entry.
-Since 1.45.1 also **404** for a file outside that root, a link included, and for
+Since 1.45.1 also **404** for a file outside that root, a link included, for a
+template that a Twig loader holds without a file, and for
 an entry under another spelling than its folder (`{"error": "Not in this catalogue"}`).
 
 ## URL surface — `@api`

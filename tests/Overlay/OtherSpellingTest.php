@@ -7,6 +7,10 @@ namespace Parisek\Styleguide\Tests\Overlay;
 use Parisek\Styleguide\Tests\Support\IgnoreCaseStream;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
+use Twig\Environment;
+use Twig\Loader\FilesystemLoader;
+use Twig\Loader\LoaderInterface;
+use Twig\Source;
 
 /**
  * An entry answers to the name of its folder only, also on a file system that
@@ -47,6 +51,66 @@ final class OtherSpellingTest extends OverlayTestCase
             $result = self::get($styleguide, sprintf($uri, $slug));
             self::assertSame(404, $result->status, $slug);
             self::assertStringNotContainsString('The ', (string) $result->body);
+        }
+    }
+
+    /** `namespaces` can add a folder to `@project` beside the templates folder. */
+    #[Test]
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function another_letter_case_is_no_entry_in_an_extra_folder(bool $isHiddenLoader): void
+    {
+        IgnoreCaseStream::$root = $this->tempDir();
+        self::put(IgnoreCaseStream::$root . '/component/card/card.twig', 'The card');
+        self::put(IgnoreCaseStream::$root . '/component/news/styleguide.twig', 'The news');
+        self::put(IgnoreCaseStream::$root . '/component/news/styleguide.big.twig', 'The big news');
+        $extra = IgnoreCaseStream::SCHEME . '://' . IgnoreCaseStream::$root;
+        $templates = $this->tempDir();
+        self::put($templates . '/component/own/own.twig', 'The own one');
+        mkdir($templates . '/component/News');
+        $config = ['namespaces' => ['project' => $extra]];
+        if ($isHiddenLoader) {
+            $files = new FilesystemLoader();
+            $files->addPath($extra, 'project');
+            $config = ['twig' => new Environment(new class ($files) implements LoaderInterface {
+                public function __construct(private readonly FilesystemLoader $files) {}
+
+                public function getSourceContext(string $name): Source
+                {
+                    return $this->files->getSourceContext($name);
+                }
+
+                public function getCacheKey(string $name): string
+                {
+                    return $this->files->getCacheKey($name);
+                }
+
+                public function isFresh(string $name, int $time): bool
+                {
+                    return $this->files->isFresh($name, $time);
+                }
+
+                public function exists(string $name): bool
+                {
+                    return $this->files->exists($name);
+                }
+            })];
+        }
+        $styleguide = $this->styleguide($templates, $this->tempDir(), $config + [
+            'auth' => static fn(array $route): bool => ($route['slug'] ?? '') !== 'card',
+        ], "show_source: true\nsource_views: [html]\n");
+
+        foreach (['render', 'api/markup'] as $route) {
+            $uri = "/styleguide/{$route}/component/";
+            self::assertSame(403, self::get($styleguide, $uri . 'card')->status);
+            self::assertStringContainsString('The own one', (string) self::get($styleguide, $uri . 'own')->body);
+            self::assertStringContainsString('The news', (string) self::get($styleguide, $uri . 'news')->body);
+            self::assertStringContainsString('The big news', (string) self::get($styleguide, $uri . 'news?variant=big')->body);
+            foreach (['Card', 'CARD', 'NEWS', 'NEWS?variant=big'] as $slug) {
+                $result = self::get($styleguide, $uri . $slug);
+                self::assertSame(404, $result->status, $slug);
+                self::assertStringNotContainsString('The ', (string) $result->body);
+            }
         }
     }
 

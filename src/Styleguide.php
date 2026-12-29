@@ -3519,7 +3519,7 @@ final class Styleguide
     }
 
     /**
-     * @internal Read by {@see MaintenanceRenderer}: the folders of a Twig
+     * @internal Read by {@see MaintenanceRenderer} too: the folders of a Twig
      *           namespace in the order Twig searches them. Empty for a loader
      *           that reads no folders.
      *
@@ -3708,9 +3708,47 @@ final class Styleguide
         }
         // Only the root that owns the entry counts. A weaker one may hold the
         // same entry in another letter case, and a stronger one an empty folder.
-        $root = $this->roots->isSingle() ? $this->roots->first() : $this->roots->ownerRoot($kind, $slug);
+        if (!$this->roots->isSingle()) {
+            $root = $this->roots->ownerRoot($kind, $slug);
 
-        return $root !== null && PathGuard::isOtherSpelling(rtrim($root, '/') . '/' . $kind, $slug);
+            return $root !== null && PathGuard::isOtherSpelling($root . '/' . $kind, $slug);
+        }
+        $first = rtrim($this->roots->first(), '/');
+        // The files endpoint reads the one root. The others ask the loader, which
+        // can have more folders under `@project`: from `namespaces`, or a host's.
+        if (($route['endpoint'] ?? null) === 'files') {
+            return PathGuard::isOtherSpelling($first . '/' . $kind, $slug);
+        }
+
+        return $this->isOtherSpellingForLoader($first, $kind, $slug, isset($route['variant']) ? (string) $route['variant'] : null);
+    }
+
+    /**
+     * Judges the folder of the file that {@see Renderer::render()} opens for a
+     * single root: the same names in the same order.
+     */
+    private function isOtherSpellingForLoader(string $first, string $kind, string $slug, ?string $variant): bool
+    {
+        $directories = $this->templateDirectories('project');
+        $loader = $this->twig->getLoader();
+        foreach (Renderer::entryFiles($slug, $variant) as $file) {
+            // The folder as the loader spells it, not the path that it returns:
+            // that one has its links followed, and a link has a name of its own.
+            foreach ($directories as $directory) {
+                if (is_file($directory . '/' . $kind . '/' . $slug . '/' . $file)) {
+                    return PathGuard::isOtherSpelling($directory . '/' . $kind, $slug);
+                }
+            }
+            // A loader that does not tell its folders: the path is all there is.
+            $name = '@project/' . $kind . '/' . $slug . '/' . $file;
+            if ($loader->exists($name)) {
+                $path = $loader->getSourceContext($name)->getPath();
+
+                return $path !== '' && PathGuard::isOtherSpelling(dirname($path, 2), $slug);
+            }
+        }
+
+        return PathGuard::isOtherSpelling($first . '/' . $kind, $slug);
     }
 
     /**
