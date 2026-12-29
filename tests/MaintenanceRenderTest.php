@@ -551,6 +551,16 @@ final class MaintenanceRenderTest extends TestCase
         yield 'project shell' => [$catalogue, ['lang/en_US.mo' => ''], 'templates/maintenance-document.twig'];
         yield 'configured catalogue' => [$catalogue, [], 'lang/en_US.mo'];
         yield 'component in another folder' => [$catalogue . "  namespaces: { component: parts }\n", ['lang/en_US.mo' => ''], 'parts/maintenance/maintenance.yaml'];
+        yield 'usual component beside a configured one' => [
+            $catalogue . "  namespaces: { component: parts }\n",
+            ['lang/en_US.mo' => '', 'parts/maintenance/maintenance.twig' => 'Other'],
+            'templates/component/maintenance/maintenance.twig',
+        ];
+        yield 'usual title beside a configured one' => [
+            $catalogue . "  namespaces: { project: theme }\n",
+            ['lang/en_US.mo' => '', 'theme/maintenance-title.twig' => 'Other'],
+            'templates/maintenance-title.twig',
+        ];
         yield 'folder with brackets' => [$catalogue . "  namespaces: { page: 'pages[1]' }\n", ['lang/en_US.mo' => ''], 'pages[1]/maintenance/maintenance.twig'];
     }
 
@@ -606,6 +616,8 @@ final class MaintenanceRenderTest extends TestCase
         $renderer = $this->rendererWithCatalogues('cs_CZ', ['translations/cs_CZ.mo' => 'cs', 'lang/cs_CZ.mo' => 'other'], $folder);
 
         self::assertSame($renderer->fingerprint('cs_CZ'), $renderer->fingerprint());
+        // The documented PHP example names no templates folder; the command checks its file.
+        self::assertSame($renderer->fingerprint(), (new MaintenanceRenderer(Styleguide::fromYaml($this->tempDir . '/catalogues.yaml')))->fingerprint());
         self::assertNotSame($renderer->fingerprint('en_US'), $renderer->fingerprint());
     }
 
@@ -643,12 +655,18 @@ final class MaintenanceRenderTest extends TestCase
      * must not make the committed screen read as current.
      */
     #[Test]
-    public function a_configured_template_folder_that_is_gone_is_a_change(): void
+    #[TestWith(['page'])]
+    #[TestWith(['component'])]
+    public function a_configured_template_folder_that_is_gone_is_a_change(string $namespace): void
     {
         $config = $this->tempDir . '/styleguide.yaml';
-        file_put_contents($config, str_replace("bootstrap:\n", "bootstrap:\n  namespaces: { page: pages }\n", (string) file_get_contents($config)));
-        mkdir($this->tempDir . '/pages/maintenance', 0777, true);
-        copy($this->tempDir . '/templates/page/maintenance/maintenance.twig', $this->tempDir . '/pages/maintenance/maintenance.twig');
+        file_put_contents($config, str_replace("bootstrap:\n", "bootstrap:\n  namespaces: { $namespace: pages }\n", (string) file_get_contents($config)));
+        foreach ([$this->tempDir . '/pages/maintenance', $this->tempDir . "/templates/$namespace/maintenance"] as $folder) {
+            if (!is_dir($folder)) {
+                mkdir($folder, 0777, true);
+            }
+            file_put_contents($folder . '/maintenance.twig', 'same');
+        }
         $renderer = fn(): MaintenanceRenderer => new MaintenanceRenderer(Styleguide::fromYaml($config), $this->tempDir . '/templates');
         $before = $renderer()->fingerprint();
         rename($this->tempDir . '/pages', $this->tempDir . '/gone');
@@ -707,6 +725,21 @@ final class MaintenanceRenderTest extends TestCase
         self::assertSame($before, $fingerprint('One'));
         file_put_contents($this->tempDir . '/theme/maintenance/partial.twig', 'new');
         self::assertNotSame($before, $fingerprint('One'));
+    }
+
+    #[Test]
+    public function every_folder_of_a_list_is_covered(): void
+    {
+        $config = $this->tempDir . '/styleguide.yaml';
+        file_put_contents($config, preg_replace('/^  templates_path: .*$/m', '  templates_path: [brand, templates]', (string) file_get_contents($config)));
+        mkdir($this->tempDir . '/brand/page/maintenance', 0777, true);
+        $fingerprint = static fn(): string => (new MaintenanceRenderer(Styleguide::fromYaml($config)))->fingerprint();
+        $before = $fingerprint();
+
+        file_put_contents($this->tempDir . '/templates/page/maintenance/maintenance.twig', 'edited');
+        self::assertNotSame($before, $base = $fingerprint());
+        file_put_contents($this->tempDir . '/brand/page/maintenance/maintenance.twig', 'stronger');
+        self::assertNotSame($base, $fingerprint());
     }
 
     #[Test]

@@ -3472,6 +3472,15 @@ final class Styleguide
     }
 
     /**
+     * @internal Read by {@see MaintenanceRenderer}: the templates folder, the
+     *           strongest one of a list.
+     */
+    public function firstTemplatesPath(): string
+    {
+        return $this->roots->first();
+    }
+
+    /**
      * @internal Read by {@see MaintenanceRenderer}: the source behind a name,
      *           or null when there is none. It walks the loaders in the order
      *           of Twig but reads the folders itself, because a folder loader
@@ -3541,7 +3550,7 @@ final class Styleguide
     {
         $locale = '' !== $locale ? $locale : (string) $this->config['default_locale'];
         if ($this->translationCatalog === null) {
-            return '' !== $hostFolder ? $hostFolder . '/' . $locale . '.mo' : '';
+            return $hostFolder . '/' . $locale . '.mo';
         }
 
         try {

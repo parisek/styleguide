@@ -126,35 +126,18 @@ final class MaintenanceRenderer
      */
     private function fingerprintInputs(string $locale): array
     {
-        $root   = rtrim($this->templatesPath, '/');
+        $root   = rtrim('' !== $this->templatesPath ? $this->templatesPath : $this->styleguide->firstTemplatesPath(), '/');
         $hashes = [];
 
-        // Without a page the render fails, so nothing may stand in for it.
-        $hasPage = null !== $this->styleguide->templateSource(self::PAGE_TEMPLATE);
-
         foreach (['component', 'page'] as $namespace) {
-            // A host loader can serve a template without a folder. Its other
-            // files are most likely in the templates folder.
+            // A host loader can serve a template without a folder.
             $main = $this->styleguide->templateSource('@' . $namespace . '/maintenance/maintenance.twig');
             if (null !== $main) {
                 $hashes[$namespace . '/maintenance/maintenance.twig'] = hash('sha256', $main);
             }
-            $dirs = $this->styleguide->templateDirectories($namespace);
-            if ([] === $dirs && $hasPage && '' !== $root) {
-                $dirs = [$root . '/' . $namespace];
-            }
             // Strongest folder first, as Twig searches them.
-            foreach ($dirs as $dir) {
-                // Not glob(): it would read brackets in a folder name as a pattern.
-                $folder = $dir . '/maintenance';
-                foreach (is_dir($folder) ? (scandir($folder) ?: []) : [] as $file) {
-                    // The rendered .html lives in one of these directories and
-                    // is the thing being checked — hashing it into its own
-                    // fingerprint would make every file agree with itself.
-                    if (preg_match('/^[^.].*\.(twig|yaml|yml)$/', $file) === 1) {
-                        $hashes[$namespace . '/maintenance/' . $file] ??= self::hashOf($folder . '/' . $file);
-                    }
-                }
+            foreach ($this->styleguide->templateDirectories($namespace) as $dir) {
+                $hashes += self::folderHashes($dir, $namespace);
             }
         }
 
@@ -169,14 +152,43 @@ final class MaintenanceRenderer
             $hashes['title'] = hash('sha256', $title);
         }
 
+        // The conventional files count too when another file replaces them: a
+        // template can still include them by path. The label differs, so they
+        // cannot stand in for a configured file that is gone.
+        $conventional = self::folderHashes($root . '/component', 'component')
+            + self::folderHashes($root . '/page', 'page')
+            + ['shell' => self::hashOf($root . '/maintenance-document.twig'), 'title' => self::hashOf($root . '/maintenance-title.twig')];
+        foreach ($conventional as $label => $hash) {
+            if ('absent' !== $hash && ($hashes[$label] ?? null) !== $hash) {
+                $hashes['conventional/' . $label] = $hash;
+            }
+        }
+
         // Without a configured folder the host translates: the conventional
         // one is the best guess there is.
-        $hashes['catalogue'] = self::hashOf($this->styleguide->catalogueFile(
-            $locale,
-            '' !== $root ? $root . '/../translations' : '',
-        ));
+        $hashes['catalogue'] = self::hashOf($this->styleguide->catalogueFile($locale, $root . '/../translations'));
 
         ksort($hashes);
+
+        return $hashes;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function folderHashes(string $dir, string $namespace): array
+    {
+        // Not glob(): it would read brackets in a folder name as a pattern.
+        $folder = $dir . '/maintenance';
+        $hashes = [];
+        foreach (is_dir($folder) ? (scandir($folder) ?: []) : [] as $file) {
+            // The rendered .html lives in one of these directories and is the
+            // thing being checked — hashing it into its own fingerprint would
+            // make every file agree with itself.
+            if (preg_match('/^[^.].*\.(twig|yaml|yml)$/', $file) === 1) {
+                $hashes[$namespace . '/maintenance/' . $file] = self::hashOf($folder . '/' . $file);
+            }
+        }
 
         return $hashes;
     }
