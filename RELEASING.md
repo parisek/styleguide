@@ -55,20 +55,24 @@ It runs on `main` only, one run at a time. Before it changes anything,
 
 - a version `X.Y.Z` above every released one,
 - notes under `[Unreleased]`,
-- a green `Tests` run for the push of exactly this commit to `main`: PHP, the
-  frontend, the browser suite and `dist/`. While that run is still going, Stamp
-  Release fails; wait and start it again. The job repeats no test and installs
-  nothing, because it holds a token that can write to `main`.
+- a green `Tests` run on `main` for exactly this commit, with all its jobs. While
+  that run is still going, Stamp Release fails; wait and start it again. The job
+  repeats no test and installs nothing, because it holds a token that can write
+  to `main`.
+
+The merge of a Dependabot pull request can start no `Tests` run. Then, or when the
+last run is old, start one: Actions tab → **Tests** → Run workflow on `main`.
 
 Then it stamps `[Unreleased]` → `[X.Y.Z] - DATE`, commits `Release X.Y.Z`, tags
 `vX.Y.Z`, pushes, and dispatches `release.yml` — which builds the GitHub Release
-from the tag's CHANGELOG section.
+from the tag's CHANGELOG section. The green run belongs to the parent of the release
+commit, which changes only `CHANGELOG.md`.
 
 The workflow also writes the compare links at the bottom of `CHANGELOG.md`
 (`scripts/changelog-links.py sync`): `[Unreleased]` moves to the new tag, and
 `[X.Y.Z]` gets the range from the newest earlier tag. It fails if the reference
-block is missing. If `main` moved in the meantime, nothing is pushed: start the
-run again. Do not edit the links by hand. The `Tests` workflow and
+block is missing. If `main` moved in the meantime, nothing is pushed: use
+Run workflow again, because Re-run jobs keeps the old commit. Do not edit the links by hand. The `Tests` workflow and
 `composer check` run `scripts/changelog-links.py check` and fail on drift; run
 `python3 scripts/changelog-links.py sync` to repair it.
 
@@ -89,13 +93,14 @@ against a feature (e.g. `parisek/definition-kit` requires `^1.7` for
 `git tag vX.Y.Z && git push origin vX.Y.Z` works — `release.yml` triggers on the
 tag — and this repo's AGENTS.md documented exactly that until 2026-07, from
 before `release-stamp.yml` existed. It skips the guards
-of step 3, above all the green `Tests` run of the tagged commit. `release.yml`
+of step 3, above all the green `Tests` run of the stamped commit. `release.yml`
 refuses a tag that is not `vX.Y.Z`, whose commit is not on `main`, or that has no
 notes in its own `CHANGELOG.md`, but by then the tag is public. Prefer step 3.
 
 ## Regenerate a release
 
-Actions tab → **Release** → Run workflow → an existing tag. The notes come from
+Actions tab → **Release** → Run workflow → a tag that is on `main` and has notes
+in its own `CHANGELOG.md`. The notes come from
 the `CHANGELOG.md` of that tag. The list of pull requests and the compare link
 start at the highest lower version in the history of the tag, also when newer
 releases exist. The first release has neither.

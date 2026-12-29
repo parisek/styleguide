@@ -11,8 +11,8 @@ version above every released one, notes under `[Unreleased]`, and a green Tests
 run for exactly SHA. FILE is the answer of the GitHub API for the runs of
 tests.yml (`workflow_runs`). It also does the checks of `race`.
 
-`race` asks the remote again right before the push: `main` is still at SHA and
-the tag is not there.
+`race` asks the remote again right before the push: `main` is still at SHA, and
+the version is above every release there.
 
 `resolve` checks a tag that exists: its form, its commit on `main`, its notes.
 It prints `tag=` and `prev_tag=` for $GITHUB_OUTPUT. The previous
@@ -60,8 +60,11 @@ def parse(version: str) -> Version | None:
 
 def released(repo: Path, *filters: str) -> dict[Version, str]:
     """The vX.Y.Z tags; a tag of another form is not a release."""
-    tags = git(repo, "tag", "--list", "v*", *filters).split()
-    return {version: tag for tag in tags if (version := parse(tag[1:])) is not None}
+    return releases(git(repo, "tag", "--list", "v*", *filters).split("\n"))
+
+
+def releases(tags: list[str]) -> dict[Version, str]:
+    return {version: tag for tag in tags if tag.startswith("v") and (version := parse(tag[1:])) is not None}
 
 
 def section(text: str, heading: str) -> str:
@@ -89,25 +92,29 @@ def check_ci(runs_file: str, sha: str) -> None:
         runs = [
             run
             for run in data["workflow_runs"]
-            if run["head_sha"] == sha and run["head_branch"] == "main" and run["event"] == "push"
+            if run["head_sha"] == sha and run["head_branch"] == "main" and run["event"] in ("push", "workflow_dispatch")
         ]
         newest = max(runs, key=lambda run: run["run_number"], default=None)
         state = newest and (newest["conclusion"] or newest["status"])
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise Failure(f"cannot read the Tests runs: {error!r}")
     if state is None:
-        raise Failure(f"no Tests run for the push of {sha} to main. Wait for it, then stamp again.")
+        raise Failure(f"no Tests run on main for {sha}. If none starts, run the Tests workflow on main by hand. Then stamp again.")
     if state != "success":
         raise Failure(f"the Tests run of {sha} is not green but `{state}`. Wait for it or repair main, then stamp again.")
 
 
-def check_race(repo: Path, tag: str, sha: str) -> None:
+def check_race(repo: Path, version: Version, sha: str) -> None:
     remote = {}
-    for line in git(repo, "ls-remote", "origin", "refs/heads/main", f"refs/tags/{tag}").splitlines():
+    # The tags come from the remote: one may be newer than this checkout.
+    for line in filter(None, git(repo, "ls-remote", "origin", "refs/heads/main", "refs/tags/v*").split("\n")):
         target, name = line.split("\t")
         remote[name] = target
-    if f"refs/tags/{tag}" in remote:
-        raise Failure(f"tag {tag} already exists.")
+    tags = releases([name.removeprefix("refs/tags/") for name in remote])
+    if version in tags:
+        raise Failure(f"tag {tags[version]} already exists.")
+    if tags and version < max(tags):
+        raise Failure(f"{'.'.join(map(str, version))} is not above the newest release {tags[max(tags)]}.")
     main = remote.get("refs/heads/main")
     if main != sha:
         raise Failure(f"main moved: this run is for {sha}, main is at {main}. Nothing was pushed; stamp again.")
@@ -120,10 +127,7 @@ def stamp(repo: Path, args: argparse.Namespace) -> None:
     head = git(repo, "rev-parse", "HEAD").strip()
     if head != args.sha:
         raise Failure(f"the checkout is at {head}, not at {args.sha}.")
-    check_race(repo, f"v{args.version}", args.sha)
-    tags = released(repo)
-    if tags and version <= max(tags):
-        raise Failure(f"{args.version} is not above the newest release {tags[max(tags)]}.")
+    check_race(repo, version, args.sha)
     section((repo / "CHANGELOG.md").read_text(encoding="utf-8"), "Unreleased")
     check_ci(args.runs, args.sha)
     print(f"{args.version} can be stamped on {args.sha}.")
@@ -180,8 +184,7 @@ def main() -> int:
         if args.command == "stamp":
             stamp(args.repo, args)
         elif args.command == "race":
-            version_of(args.version)
-            check_race(args.repo, f"v{args.version}", args.sha)
+            check_race(args.repo, version_of(args.version), args.sha)
         elif args.command == "resolve":
             resolve(args.repo, args.tag)
         else:

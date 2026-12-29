@@ -7,6 +7,7 @@ namespace Parisek\Styleguide\Tests;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * scripts/release-guard.py holds the checks of the two release workflows. Each
@@ -138,6 +139,15 @@ final class ReleaseGuardTest extends TestCase
     }
 
     #[Test]
+    public function a_tests_run_by_hand_on_main_counts(): void
+    {
+        $sha = $this->unreleased();
+
+        self::assertSame(0, $this->stamp('1.1.0', $sha, [self::ci($sha, ['event' => 'workflow_dispatch'])])[0]);
+        self::assertRefused('no Tests run', $this->stamp('1.1.0', $sha, [self::ci($sha, ['event' => 'workflow_dispatch', 'head_branch' => 'feature'])]));
+    }
+
+    #[Test]
     public function the_first_release_can_be_stamped(): void
     {
         $sha = $this->unreleased();
@@ -250,6 +260,97 @@ final class ReleaseGuardTest extends TestCase
 
         $this->git('checkout', '-q', $sha);
         self::assertRefused('main moved', $this->stamp('1.2.0', $sha, [self::ci($sha)]));
+    }
+
+    /** Another release line, or a tag by hand, while this run was going. */
+    #[Test]
+    public function a_higher_release_that_only_the_remote_has_is_refused(): void
+    {
+        $this->release('1.0.0');
+        $sha = $this->unreleased();
+        $this->git('push', '-q', 'origin', 'HEAD:refs/tags/v2.0.0');
+
+        self::assertRefused('not above the newest release v2.0.0', $this->guard('race', '--version', '1.1.0', '--sha', $sha));
+        self::assertRefused('not above the newest release v2.0.0', $this->stamp('1.1.0', $sha, [self::ci($sha)]));
+        self::assertSame(0, $this->guard('race', '--version', '2.1.0', '--sha', $sha)[0]);
+    }
+
+    #[Test]
+    public function a_tag_name_with_a_space_character_is_not_two_tags(): void
+    {
+        $this->release('1.0.0');
+        $this->git('tag', "vodd\u{00A0}x1.0.5");
+        $this->release('1.1.0');
+        $this->push();
+
+        self::assertSame([0, "tag=v1.1.0\nprev_tag=v1.0.0\n", ''], $this->guard('resolve', '--tag', 'v1.1.0'));
+    }
+
+    /** @return array<string, array<string, mixed>> the steps of a workflow with one job, by name or action */
+    private static function steps(string $workflow): array
+    {
+        $data = Yaml::parseFile(__DIR__ . "/../.github/workflows/$workflow");
+        self::assertIsArray($data);
+        self::assertCount(1, $data['jobs']);
+        $steps = [];
+        foreach (current($data['jobs'])['steps'] as $step) {
+            $steps[$step['name'] ?? explode('@', $step['uses'])[0]] = $step;
+        }
+
+        return $steps;
+    }
+
+    #[Test]
+    public function the_workflows_ask_the_guard_before_they_write_and_install_nothing(): void
+    {
+        $steps = self::steps('release-stamp.yml');
+        $names = array_keys($steps);
+        self::assertSame(['actions/checkout', 'Check the version, the revision, its CI and the notes'], array_slice($names, 0, 2));
+        self::assertSame('${{ github.sha }}', $steps['actions/checkout']['with']['ref']);
+        self::assertStringContainsString('release-guard.py stamp ', $steps[$names[1]]['run']);
+        self::assertSame(['Resolve tag and previous tag'], array_slice(array_keys(self::steps('release.yml')), 1, 1));
+        self::assertStringContainsString('release-guard.py resolve ', self::steps('release.yml')['Resolve tag and previous tag']['run']);
+        foreach ([$steps, self::steps('release.yml')] as $all) {
+            self::assertCount(1, array_filter($all, static fn(array $step) => isset($step['uses'])), 'Only the checkout is an action.');
+            self::assertDoesNotMatchRegularExpression('/\b(composer|npm|npx|pip|apt-get)\b/', implode("\n", array_column($all, 'run')));
+        }
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function mainAtThePush(): iterable
+    {
+        yield 'still there' => ['', true];
+        yield 'gone back' => ['git push -q -f origin HEAD~2:refs/heads/main', false];
+        yield 'gone on' => ['git push -q origin $(git commit-tree -p HEAD~1 -m other HEAD~1^{tree}):refs/heads/main', false];
+        yield 'the tag came' => ['git push -q origin HEAD~1:refs/tags/v1.1.0', false];
+    }
+
+    /** Runs the real push step; the last moment before the push is ours. */
+    #[Test]
+    #[DataProvider('mainAtThePush')]
+    public function the_push_lands_only_on_the_checked_commit(string $moment, bool $lands): void
+    {
+        $this->release('1.0.0');
+        $sha = $this->unreleased();
+        file_put_contents($this->repo . '/CHANGELOG.md', 'stamped');
+        $bin = $this->dir . '/bin';
+        mkdir($bin);
+        file_put_contents("$bin/python3", "#!/bin/sh\nset -e\necho \"\$@\" > '{$this->dir}/guard'\n$moment\n");
+        chmod("$bin/python3", 0755);
+        $refs = fn(): string => $this->exec(['git', '-C', $this->dir . '/remote.git', 'show-ref'])[1];
+        $run = self::steps('release-stamp.yml')['Commit, tag, push']['run'];
+
+        // The shell that GitHub uses for a run step.
+        [$code, $stdout, $stderr] = $this->exec(['env', "PATH=$bin:" . getenv('PATH'), 'VERSION=1.1.0', "SHA=$sha", 'bash', '-e', '-c', "cd '{$this->repo}'\n$run"]);
+
+        self::assertSame("scripts/release-guard.py race --version 1.1.0 --sha $sha\n", file_get_contents($this->dir . '/guard'));
+        $release = $this->git('rev-parse', 'HEAD');
+        self::assertSame($lands, $code === 0, $stderr);
+        self::assertSame($lands, str_contains($refs(), "$release refs/heads/main"));
+        self::assertSame($lands, str_contains($refs(), "$release refs/tags/v1.1.0"));
+        if (!$lands) {
+            self::assertStringContainsString('::error::the push was refused', $stdout);
+        }
     }
 
     #[Test]
