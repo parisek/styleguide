@@ -209,6 +209,12 @@ final class MaintenanceRenderTest extends TestCase
     #[TestWith(['.a{background:image-set("/a.png" 1x, "/b.png" 2x)}', '.a{background:none}'])]
     #[TestWith(['.a{background:-webkit-image-set(url(/a.png) 1x)}', '.a{background:none}'])]
     #[TestWith(['.a{--i:"/a.png";background:image-set(var(--i) 1x)}', '.a{--i:"/a.png";background:none}'])]
+    #[TestWith(['.a{background:image-set(--f() 1x)}', '.a{background:none}'])]
+    #[TestWith(['.a{background:image-set(linear-gradient(red,red) 1x, "/a.png" 2x)}', '.a{background:none}'])]
+    #[TestWith(["b{background:url(\0data:x)}", 'b{background:none}'])]
+    #[TestWith(['.a{background:u@import;rl(/a.png)}', '.a{background:u/**/rl(/a.png)}'])]
+    #[TestWith(['@imp@import;ort "/a.css";', '@imp/**/ort "/a.css";'])]
+    #[TestWith(['a/@import;*{}b{color:red}', 'a//**/*{}b{color:red}'])]
     #[TestWith(['.a{background:u\72l(/a.png)}', '.a{background:none}'])]
     #[TestWith(['.a{background:url(/a\).png)}', '.a{background:none}'])]
     #[TestWith(['.a{background:url("/a).png")}', '.a{background:none}'])]
@@ -226,6 +232,7 @@ final class MaintenanceRenderTest extends TestCase
     #[TestWith(['.a{background:url(DATA:image/png;base64,AA==)}'])]
     #[TestWith(['.a{background:url( "data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\'/>" )}'])]
     #[TestWith(['.a{background:image-set("data:image/png;base64,AA==" type("image/png") 1x)}'])]
+    #[TestWith(['.a{background:image-set(linear-gradient(red,var(--c)) 1x, linear-gradient(red,red) calc(1x * 2))}'])]
     #[TestWith(['.a{content:"url(/a.png) @import"}/* url(/a.png) */'])]
     #[TestWith(['.url\(x\){color:red}.a{width:calc(1px + var(--x))}'])]
     #[TestWith(['@font-feature-values X{@styleset{a:1}}'])]
@@ -241,6 +248,20 @@ final class MaintenanceRenderTest extends TestCase
             '.a{content:"<\/style><b>"}/* <\/style> */',
             MaintenanceRenderer::selfContain('.a{content:"</STYLE><b>"}/* </style> */'),
         );
+    }
+
+    #[Test]
+    #[TestWith(['image-set('])]
+    #[TestWith(['image-set(linear-gradient('])]
+    #[TestWith(['@import '])]
+    public function deep_nesting_takes_no_quadratic_time(string $open): void
+    {
+        $css = '.a{background:' . str_repeat($open, 20_000);
+        $start = hrtime(true);
+
+        MaintenanceRenderer::selfContain($css);
+
+        self::assertLessThan(5, (hrtime(true) - $start) / 1e9);
     }
 
     #[Test]

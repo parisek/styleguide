@@ -22,10 +22,14 @@ final class CssInliner
     private const IMAGE_FUNCTIONS = ['image-set', '-webkit-image-set', 'image', 'src'];
 
     /**
-     * Functions whose value is not in the text, so nobody can tell here if an
-     * image function gets an address from them.
+     * What an image function may hold beside a gradient and still be read here.
+     * The value of any other function is not in the text (`var()`, a function
+     * that the stylesheet defines), so it may be an address.
      */
-    private const SUBSTITUTIONS = ['var', 'env', 'attr'];
+    private const KNOWN_FUNCTIONS = [
+        ...self::IMAGE_FUNCTIONS,
+        'cross-fade', '-webkit-cross-fade', 'calc', 'min', 'max', 'clamp',
+    ];
 
     private const CLOSERS = ['(' => ')', '[' => ']', '{' => '}'];
 
@@ -67,9 +71,9 @@ final class CssInliner
             } elseif ($addresses && $type === 'function' && in_array($value, self::IMAGE_FUNCTIONS, true)) {
                 $close = $this->endOfBlock($end - 1);
                 if ($this->readsAddress($end, $close)) {
-                    $end = $close;
                     $replacement = 'none';
                 }
+                $end = $close;
             }
 
             if ($replacement !== null) {
@@ -78,7 +82,11 @@ final class CssInliner
                 if ($replacement !== '' && $end < $this->length && $this->isIdentAt($end)) {
                     $replacement .= ' ';
                 }
-                $out .= substr($this->css, $copied, $i - $copied) . $replacement;
+                $out .= substr($this->css, $copied, $i - $copied);
+                if ($replacement === '' && $this->wouldJoin($out, $end)) {
+                    $replacement = '/**/';
+                }
+                $out .= $replacement;
                 $copied = $end;
             }
             $i = $end;
@@ -88,17 +96,37 @@ final class CssInliner
     }
 
     /**
+     * Whether the text before a removed rule and the text after it would make
+     * one name, or start a comment. `u@import;rl(x)` is no address, and must
+     * not become one.
+     */
+    private function wouldJoin(string $before, int $after): bool
+    {
+        $last = substr($before, -1);
+        $next = $this->css[$after] ?? '';
+
+        return $last === '/' && $next === '*'
+            || preg_match('/[\w@#\\\\\x80-\xff-]/', $last) === 1 && ($next === '(' || $this->isIdentAt($after));
+    }
+
+    /**
      * Whether the arguments of an image function hold an external address.
      */
     private function readsAddress(int $from, int $to): bool
     {
+        $gradientEnd = $from;
         for ($i = $from; $i < $to;) {
             [$type, $value, $end] = $this->token($i);
             if ($type === 'function' && $value === 'type') {
                 // `type("image/avif")` names a format.
                 $end = $this->endOfBlock($end - 1);
-            } elseif ($type === 'function' && in_array($value, self::SUBSTITUTIONS, true)) {
-                return true;
+            } elseif ($type === 'function' && $i >= $gradientEnd) {
+                if (str_ends_with($value, '-gradient')) {
+                    // Holds colours and lengths, so a variable is one of them.
+                    $gradientEnd = $this->endOfBlock($end - 1);
+                } elseif (!in_array($value, self::KNOWN_FUNCTIONS, true)) {
+                    return true;
+                }
             } elseif (($type === 'url' || $type === 'string') && !self::isData($value)) {
                 return true;
             }
@@ -110,7 +138,8 @@ final class CssInliner
 
     private static function isData(string $address): bool
     {
-        return strncasecmp(ltrim($address, "\x00..\x20"), 'data:', 5) === 0;
+        // Not a NUL: CSS reads it as U+FFFD, and the address is a relative one.
+        return strncasecmp(ltrim($address, "\x01..\x20"), 'data:', 5) === 0;
     }
 
     /**
