@@ -65,7 +65,7 @@ final class UiContractFilesTest extends TestCase
         }
     }
 
-    /** Text that a stock component can put on a color of the theme: WCAG 2.1, 1.4.3 asks for 4.5:1. */
+    /** Each text color on its own backgrounds: WCAG 2.1, 1.4.3 asks for 4.5:1. The README names what this does not cover. */
     #[Test]
     public function each_text_color_is_readable_on_its_backgrounds(): void
     {

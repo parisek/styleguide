@@ -64,6 +64,9 @@ Normal text needs 4.5:1 (WCAG 2.1, 1.4.3). The stock light `--muted-foreground`,
 4.61:1 on them and 5.08:1 on white. The dark value is the stock value, with
 5.66:1.
 
+The focused destructive item of a stock menu is not covered. It draws
+`--destructive` on a 10% tint of the same color, with 3.99:1 in the light theme.
+
 ## Synchronization
 
 Copy only `tokens.css`, `shadcn.css` and `contract.json` from one reviewed source commit.
