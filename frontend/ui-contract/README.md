@@ -41,12 +41,13 @@ python3 scripts/ui-contract.py check --to ../test-kit/frontend/ui-contract
 python3 scripts/ui-contract.py sync --to ../test-kit/frontend/ui-contract
 ```
 
-`sync` copies `contract.json`, the files that it lists and the licence, and
-writes `provenance.json`. It takes a commit of `origin/main` only. It writes
-nothing when the copy or its record differs from the recorded commit, when the
-receiver lists local changes, or when the contract changed without a higher
-version. `check` writes nothing at all. An older version passes; the output
-names the newer one.
+`sync` copies `contract.json`, the files that it lists and the licence, writes
+`provenance.json` and removes files that the contract dropped. It takes a commit
+of `origin/main` only. The folder of the copy must have no uncommitted changes,
+so git can restore everything. `sync` writes nothing when the copy or its record
+differs from the recorded commit, when the receiver lists local changes, or when
+the contract changed without a higher version. `check` writes nothing at all. An
+older version passes; the output names the newer one.
 
 The source commit belongs in receiver metadata, not in this source manifest.
 This avoids a self-referencing commit hash. Build distributions independently.

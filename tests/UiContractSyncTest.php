@@ -22,10 +22,11 @@ final class UiContractSyncTest extends TestCase
     {
         $this->dir = sys_get_temp_dir() . '/ui-contract-' . bin2hex(random_bytes(4));
         $this->repo = $this->dir . '/source';
-        $this->copy = $this->dir . '/copy';
+        $this->copy = $this->dir . '/receiver/copy';
         mkdir($this->copy, 0777, true);
         mkdir($this->repo . '/frontend/ui-contract', 0777, true);
         $this->exec(['git', 'init', '-q', '-b', 'main', $this->repo]);
+        $this->exec(['git', 'init', '-q', '-b', 'main', $this->dir . '/receiver']);
         file_put_contents($this->repo . '/LICENSE', "MIT\n");
     }
 
@@ -46,6 +47,8 @@ final class UiContractSyncTest extends TestCase
             $env["GIT_{$role}_NAME"] = 'Test';
             $env["GIT_{$role}_EMAIL"] = 'test@example.com';
         }
+        // A git hook that runs the suite names its own repository here.
+        unset($env['GIT_DIR'], $env['GIT_WORK_TREE'], $env['GIT_INDEX_FILE']);
         $proc = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
         self::assertIsResource($proc);
         $stdout = (string) stream_get_contents($pipes[1]);
@@ -90,8 +93,15 @@ final class UiContractSyncTest extends TestCase
         return $this->exec(['python3', '-I', __DIR__ . '/../scripts/ui-contract.py', '--repo', $this->repo, $command, '--to', $this->copy, ...array_values($args)]);
     }
 
+    private function saveCopy(): void
+    {
+        $this->exec(['git', '-C', $this->dir . '/receiver', 'add', '-A']);
+        $this->exec(['git', '-C', $this->dir . '/receiver', 'commit', '-q', '-m', 'copy']);
+    }
+
     private function sync(string ...$args): void
     {
+        $this->saveCopy();
         [$code, , $stderr] = $this->tool('sync', ...$args);
         self::assertSame(0, $code, $stderr);
     }
@@ -109,6 +119,7 @@ final class UiContractSyncTest extends TestCase
 
     private function assertStops(string $message, string $command = 'sync', string ...$args): void
     {
+        $this->saveCopy();
         $before = $this->copied();
         [$code, $stdout, $stderr] = $this->tool($command, ...$args);
         self::assertSame(1, $code, $stdout);
@@ -166,7 +177,9 @@ final class UiContractSyncTest extends TestCase
         self::assertSame(0, $code, 'An older version is allowed.');
         self::assertStringContainsString('0.2.0 is available', $stdout);
 
-        $this->sync();
+        $this->saveCopy();
+        self::assertStringContainsString('0.1.0 -> 0.2.0', $said = $this->tool('sync')[1]);
+        self::assertStringContainsString('removed old.css', $said);
         $files = $this->copied();
         self::assertSame(['LICENSE', 'contract.json', 'new.css', 'own.css', 'provenance.json', 'tokens.css'], array_keys($files));
         self::assertSame('b', $files['tokens.css']);
@@ -229,6 +242,60 @@ final class UiContractSyncTest extends TestCase
     }
 
     #[Test]
+    public function a_new_file_does_not_replace_one_of_the_receiver(): void
+    {
+        $this->contract('0.1.0', ['tokens.css' => 'a']);
+        $this->sync();
+        $this->contract('0.2.0', ['tokens.css' => 'b', 'own.css' => 'new']);
+        foreach (['mine', 'new'] as $content) {
+            file_put_contents($this->copy . '/own.css', $content);
+            $this->assertStops('already there and not from the source: own.css');
+        }
+    }
+
+    #[Test]
+    public function a_name_that_changes_its_case_only_is_refused(): void
+    {
+        $this->contract('0.1.0', ['tokens.css' => 'a']);
+        $this->sync();
+        $this->git('mv', 'frontend/ui-contract/tokens.css', 'frontend/ui-contract/Tokens.css');
+        $this->contract('0.2.0', [], ['Tokens.css']);
+        $this->assertStops('only the case');
+    }
+
+    #[Test]
+    public function a_copy_that_git_cannot_bring_back_is_not_touched(): void
+    {
+        $this->contract('0.1.0', ['tokens.css' => 'a']);
+        $this->sync();
+        $this->saveCopy();
+        $this->contract('0.2.0', ['tokens.css' => 'b']);
+        $copy = $this->copied();
+
+        file_put_contents($this->copy . '/draft', 'x');
+        self::assertStringContainsString('uncommitted changes', $this->tool('sync')[2]);
+        unlink($this->copy . '/draft');
+        $this->exec(['git', '-C', $this->copy, 'rm', '-q', '--cached', 'tokens.css']);
+        file_put_contents($this->dir . '/receiver/.gitignore', "tokens.css\n");
+        $this->saveCopy();
+        self::assertStringContainsString('ls-files failed', $this->tool('sync')[2]);
+        $this->exec(['rm', '-rf', $this->dir . '/receiver/.git']);
+        self::assertStringContainsString('status failed', $this->tool('sync')[2]);
+        self::assertSame($copy, $this->copied());
+    }
+
+    #[Test]
+    public function only_the_named_checkout_and_its_real_commits_are_read(): void
+    {
+        $commit = $this->contract('0.1.0', ['tokens.css' => 'a']);
+        $this->git('replace', $commit, $this->contract('0.1.0', ['tokens.css' => 'draft'], null, false));
+        $this->saveCopy();
+        [$code, , $stderr] = $this->exec(['env', 'GIT_DIR=' . $this->dir . '/none', 'python3', '-I', __DIR__ . '/../scripts/ui-contract.py', '--repo', $this->repo, 'sync', '--to', $this->copy]);
+        self::assertSame(0, $code, $stderr);
+        self::assertSame('a', $this->copied()['tokens.css']);
+    }
+
+    #[Test]
     public function another_name_of_a_replaced_file_keeps_its_content(): void
     {
         $this->contract('0.1.0', ['tokens.css' => 'a']);
@@ -273,6 +340,7 @@ final class UiContractSyncTest extends TestCase
         $this->editProvenance(['localChanges' => ['a wider pill']]);
         $this->contract('0.2.0', ['tokens.css' => 'b']);
         $this->assertStops('local changes');
+        $this->assertStops('local changes', 'check');
     }
 
     #[Test]
@@ -286,10 +354,14 @@ final class UiContractSyncTest extends TestCase
     }
 
     #[Test]
-    public function a_first_copy_that_broke_off_is_completed_by_the_next_run(): void
+    public function an_update_that_broke_off_can_be_restored_with_git(): void
     {
-        $this->contract('0.1.0', ['tokens.css' => 'a', 'z.css' => 'z']);
-        // The disk is full at the last file, which must be the record.
+        $this->contract('0.1.0', ['tokens.css' => 'a', 'old.css' => 'old']);
+        $this->sync();
+        $this->saveCopy();
+        $before = $this->copied();
+        $this->contract('0.2.0', ['tokens.css' => 'b', 'z.css' => 'z']);
+        // The disk fails at the last file, which must be the record.
         $script = realpath(__DIR__ . '/../scripts/ui-contract.py');
         $run = <<<'PY'
             import importlib.util, os, sys
@@ -307,15 +379,22 @@ final class UiContractSyncTest extends TestCase
             PY;
         [$code, , $stderr] = $this->exec(['python3', '-I', '-B', '-c', $run, (string) $script, '--repo', $this->repo, 'sync', '--to', $this->copy]);
         self::assertSame([1, "ui-contract: full\n"], [$code, $stderr]);
-        self::assertSame(['LICENSE', 'contract.json', 'tokens.css', 'z.css'], array_keys($this->copied()));
+        self::assertSame($before['provenance.json'], $this->copied()['provenance.json']);
+        self::assertSame('b', $this->copied()['tokens.css']);
 
+        [$code, , $stderr] = $this->tool('sync');
+        self::assertSame(1, $code);
+        self::assertStringContainsString('uncommitted changes', $stderr);
+        $this->exec(['git', '-C', $this->copy, 'checkout', '-q', '.']);
+        $this->exec(['git', '-C', $this->copy, 'clean', '-qfd', '.']);
+        self::assertSame($before, $this->copied());
         $this->sync();
-        self::assertSame(0, $this->tool('check')[0]);
     }
 
     /** @return iterable<string, array{array<string, mixed>, string}> */
     public static function badRecords(): iterable
     {
+        yield 'a key of the receiver' => [['note' => 'mine'], 'would drop: note'];
         yield 'another source' => [['repository' => 'https://example.com/x'], 'another source'];
         yield 'a short commit' => [['commit' => 'abc1234'], 'no full commit'];
         yield 'another version' => [['contractVersion' => '0.0.9'], 'does not match commit'];
