@@ -478,6 +478,24 @@ final class MaintenanceRenderTest extends TestCase
     }
 
     #[Test]
+    public function a_link_beside_the_target_is_not_written_through(): void
+    {
+        $out = $this->tempDir . '/templates/' . MaintenanceRenderer::OUTPUT_RELATIVE;
+        mkdir(dirname($out), 0777, true);
+        file_put_contents($this->tempDir . '/victim', 'untouched');
+        symlink($this->tempDir . '/victim', $out . '.' . getmypid() . '.tmp');
+
+        [$exit] = $this->runCli(['maintenance:render', '--config=' . $this->tempDir . '/styleguide.yaml']);
+
+        self::assertSame(0, $exit);
+        self::assertSame('untouched', file_get_contents($this->tempDir . '/victim'));
+        self::assertFalse(is_link($out));
+        // The web server usually runs as another user.
+        self::assertSame(0666 & ~umask(), fileperms($out) & 0777);
+        self::assertSame(['.', '..', 'maintenance.html', 'maintenance.html.' . getmypid() . '.tmp'], scandir(dirname($out)));
+    }
+
+    #[Test]
     public function a_project_without_the_page_fails_without_writing(): void
     {
         unlink($this->tempDir . '/templates/page/maintenance/maintenance.twig');

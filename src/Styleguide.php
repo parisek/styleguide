@@ -3669,7 +3669,10 @@ final class Styleguide
         // it. The API endpoints check the slug themselves.
         $isAmbiguous = $route['type'] !== 'api' && isset($route['slug']) && !PathGuard::isPlainName((string) $route['slug']);
 
-        if ($isAmbiguous || $this->isHiddenEntryRoute($route)) {
+        // The same for a slug in another letter case than the folder, which a file
+        // system may open all the same. On one that does not, it is no entry.
+        // dispatchApi() asks the same once it knows that the endpoint is on.
+        if ($isAmbiguous || ($route['type'] === 'render' && $this->isOtherSpelling($route)) || $this->isHiddenEntryRoute($route)) {
             // `components.include` and `pages.include`: an entry outside the list
             // is not in this catalogue. The check is on the request only; a
             // listed component that calls a hidden one still renders it.
@@ -3688,6 +3691,26 @@ final class Styleguide
             'api' => $this->dispatchApi($route),
             default => $this->dispatchSpa($route),
         };
+    }
+
+    /**
+     * True when a request for content names an entry in another spelling than
+     * its folder, see {@see PathGuard::isOtherSpelling()}.
+     *
+     * @param array<string, mixed> $route
+     */
+    private function isOtherSpelling(array $route): bool
+    {
+        $kind = (string) ($route['kind'] ?? '');
+        $slug = (string) ($route['slug'] ?? '');
+        if (!in_array($kind, ['component', 'page', 'doc'], true) || !PathGuard::isPlainName($slug)) {
+            return false;
+        }
+        // Only the root that owns the entry counts. A weaker one may hold the
+        // same entry in another letter case, and a stronger one an empty folder.
+        $root = $this->roots->isSingle() ? $this->roots->first() : $this->roots->ownerRoot($kind, $slug);
+
+        return $root !== null && PathGuard::isOtherSpelling(rtrim($root, '/') . '/' . $kind, $slug);
     }
 
     /**
@@ -4504,21 +4527,34 @@ final class Styleguide
         // the browser, and the answer does not say that it could. The same
         // for a view `source_views` leaves out.
         $views = $this->showSource() ? $this->sourceViews : [];
-        if ($route['endpoint'] === 'source' && in_array('data', $views, true)) {
-            return (new Api\SourceEndpoint($this->twig->getLoader()))->handle(
+        $isOn = match ($route['endpoint']) {
+            'source' => in_array('data', $views, true),
+            'markup' => in_array('html', $views, true),
+            'files' => array_intersect(['twig', 'css', 'js'], $views) !== [],
+            default => false,
+        };
+        if ($isOn && $this->isOtherSpelling($route)) {
+            return Http\Result::text(
+                (string) json_encode(['error' => 'Not in this catalogue']),
+                404,
+                ['Content-Type' => 'application/json; charset=utf-8'],
+            );
+        }
+        if ($isOn && $route['endpoint'] === 'source') {
+            return (new Api\SourceEndpoint($this->twig->getLoader(), $this->roots))->handle(
                 (string) ($route['kind'] ?? ''),
                 (string) ($route['slug'] ?? ''),
                 isset($route['variant']) ? (string) $route['variant'] : null,
             );
         }
-        if ($route['endpoint'] === 'markup' && in_array('html', $views, true)) {
+        if ($isOn && $route['endpoint'] === 'markup') {
             return (new Api\MarkupEndpoint($this->renderer))->handle(
                 (string) ($route['kind'] ?? ''),
                 (string) ($route['slug'] ?? ''),
                 isset($route['variant']) ? (string) $route['variant'] : null,
             );
         }
-        if ($route['endpoint'] === 'files' && array_intersect(['twig', 'css', 'js'], $views) !== []) {
+        if ($isOn && $route['endpoint'] === 'files') {
             return (new Api\FilesEndpoint($this->roots, $views))->handle(
                 (string) ($route['kind'] ?? ''),
                 (string) ($route['slug'] ?? ''),

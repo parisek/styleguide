@@ -477,17 +477,22 @@ final class Command
         // file_put_contents() straight onto $out would truncate it first and
         // could then report a short write as success.
         //
-        // The temp name carries the pid: two renders of the same target would
-        // otherwise share one temp file, and the loser's unlink takes the
-        // winner's pending write with it.
-        $temp = sprintf('%s.%d.tmp', $out, getmypid());
-        $written = file_put_contents($temp, $html);
-        if ($written !== strlen($html)) {
-            @unlink($temp);
+        // Mode x creates a new file or fails, so a link that waits under the
+        // name is not written through, and a random name is not shared by two
+        // renders. From there on only the handle counts, never the path: whoever
+        // can write to the folder could swap the file for a link, and a chmod()
+        // would open what that points to. So no tempnam(), which needs one.
+        $temp = $outDir . '/.' . bin2hex(random_bytes(8)) . '.tmp';
+        $handle = @fopen($temp, 'xb');
+        $written = $handle === false ? false : @fwrite($handle, $html);
+        if ($handle === false || !fclose($handle) || $written !== strlen($html)) {
+            if ($handle !== false) {
+                @unlink($temp);
+            }
             fwrite($stderr, sprintf("Could not write %s.\n", $out));
             return 1;
         }
-        if (!rename($temp, $out)) {
+        if (!@rename($temp, $out)) {
             @unlink($temp);
             fwrite($stderr, sprintf("Could not replace %s.\n", $out));
             return 1;

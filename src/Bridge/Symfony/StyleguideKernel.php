@@ -283,7 +283,77 @@ class StyleguideKernel extends Kernel
             throw new CacheDirectoryException(sprintf('StyleguideKernel: cannot write to the cache directory %s.', $dir));
         }
 
+        $this->reportUncheckedTempDir();
+
         return parent::buildContainer();
+    }
+
+    /**
+     * Writes one line to the PHP error log for a temp directory that the kernel
+     * accepts and cannot vouch for. Such hosts are common and worked before, so
+     * the catalogue keeps working. Here and not in getCacheDir(), because a
+     * container is built once and requests are many.
+     */
+    private function reportUncheckedTempDir(): void
+    {
+        // Windows has no such mode, and shows 0777 for every directory.
+        if (\PHP_OS_FAMILY === 'Windows') {
+            return;
+        }
+
+        $tempDir = $this->tempDir();
+        $uid = self::effectiveUid($tempDir);
+        $real = @realpath($tempDir) ?: $tempDir;
+        $reasons = [];
+
+        if (@fileperms($tempDir) === false) {
+            $reasons[] = 'PHP cannot read its mode, perhaps because of open_basedir';
+        } elseif (!self::staysInPlace(self::privateDirectory($tempDir, $uid), $uid)) {
+            $reasons[] = 'its group or its owner can replace the cache';
+        }
+
+        // Both ways down: a link on the way can be replaced too.
+        $above = [];
+        foreach (array_unique([rtrim($tempDir, '/'), $real]) as $path) {
+            while ($path !== \dirname($path)) {
+                $path = \dirname($path);
+                $above[$path] = @fileperms($path);
+            }
+        }
+        foreach ($above as $path => $mode) {
+            if ($mode !== false && ($mode & 0o1002) === 0o002) {
+                $reasons[] = sprintf('everybody can write to %s, which has no sticky bit', $path);
+            }
+        }
+
+        foreach ($this->servedDirectories() as $served) {
+            // "/" says nothing: a server in a chroot sets it, for example.
+            if (rtrim($served, '/') !== '' && self::isInside($real, $served)) {
+                $reasons[] = sprintf('it is inside %s, which the web server serves', $served);
+            }
+        }
+
+        if ($reasons !== []) {
+            error_log(sprintf(
+                'StyleguideKernel: the cache is in %s, which is not safe on a shared host: %s. Name a directory in %s that nobody else can replace.',
+                $tempDir,
+                implode('; ', $reasons),
+                self::CACHE_DIR_VARIABLE,
+            ));
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function servedDirectories(): array
+    {
+        $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+
+        return array_values(array_unique(array_filter(
+            [$this->staticDir, \is_string($documentRoot) ? $documentRoot : ''],
+            static fn(string $dir): bool => $dir !== '',
+        )));
     }
 
     /**
@@ -457,9 +527,10 @@ class StyleguideKernel extends Kernel
             throw new CacheDirectoryException(sprintf(
                 'StyleguideKernel: refusing the cache directory %s. It must be a real directory owned by '
                 . 'uid %d with mode 0700; another local user may have created or changed it. Find out who did, '
-                . 'then remove it and retry.',
+                . 'then remove it and retry, or name another directory in %s.',
                 $dir,
                 $uid,
+                self::CACHE_DIR_VARIABLE,
             ));
         }
 
@@ -703,11 +774,7 @@ class StyleguideKernel extends Kernel
         // the kernel empties a private directory that others could read.
         $uid = self::effectiveUid($root);
         $private = self::privateDirectory($root, $uid);
-        $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
-        foreach ([$this->staticDir, $documentRoot] as $served) {
-            if (!\is_string($served) || $served === '') {
-                continue;
-            }
+        foreach ($this->servedDirectories() as $served) {
             if (self::isInside($root, $served) || self::isInside(@realpath($served) ?: $served, $private)) {
                 throw new CacheDirectoryException(sprintf(
                     'StyleguideKernel: %s must be outside %s, which the web server serves, and its private '

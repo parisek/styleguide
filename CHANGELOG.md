@@ -13,6 +13,13 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 - **The outage screen loads nothing from outside in more cases** (#356). `maintenance:render` left an `@import "…"`, an `image-set("…")` and a `url()` written with CSS escapes in the inlined stylesheet, so a browser still asked for them. A brace in a comment inside `@font-face` left broken CSS, and `</style` in the CSS ended the stylesheet early. **The output can differ, so `maintenance:render --check` reports a committed screen as stale once: render it again.**
 - **A large data URI no longer empties the stylesheet of the outage screen** (#357). From about 1 MB on, the screen was written without its CSS and the command did not say so.
 - **A dollar sign or a backslash in the project name no longer breaks the catalogue** (#358). A name such as `Cost $0` stopped the page from loading, and `Price $10` lost its number. The same is true for every other text that the settings of the catalogue carry.
+- **An entry answers only to the exact name of its folder.** On a file system that ignores letter case, `Card` opened the component `card`, also past an `auth` callable that denies `card` by name. It is a 404 now, as on Linux. A folder and a template that differ in case (`Button/button.twig`) open under the name of the folder only.
+- **The "Code" view shows only a file of the entry's own templates folder.** With a list of template roots it could show the fixture of a second root. A link out of the templates folder is not shown any more, as in the other code views. That includes a component folder that is itself such a link; it still renders.
+- **`maintenance:render` writes through no link** that waits beside the output file.
+
+### Changed
+
+- **The Symfony micro-kernel names a temp directory that it cannot vouch for** (#337). A new container writes one line to the PHP error log when a group or another user can replace the cache, when a directory above is open to everybody, when PHP cannot read the mode, or when the web server serves the directory. The catalogue keeps working. The message for a directory that someone else owns now names `STYLEGUIDE_CACHE_DIR` as the way out.
 
 ## [1.45.0] - 2026-12-29
 

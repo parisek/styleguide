@@ -127,4 +127,23 @@ final class PathGuardTest extends TestCase
 
         self::assertSame($short, PathGuard::stripAssetBase(Renderer::resolveAssetUrl($short, $base), $base));
     }
+
+    public function testAFolderThatCannotBeListedIsAnotherSpelling(): void
+    {
+        $dir = sys_get_temp_dir() . '/sg-spelling-' . bin2hex(random_bytes(4));
+        mkdir($dir . '/card', 0777, true);
+
+        try {
+            self::assertFalse(PathGuard::isOtherSpelling($dir, 'card'));
+            self::assertFalse(PathGuard::isOtherSpelling($dir, 'other'));
+            if (posix_geteuid() !== 0) {
+                chmod($dir, 0311);
+                self::assertTrue(PathGuard::isOtherSpelling($dir, 'card'));
+            }
+        } finally {
+            chmod($dir, 0755);
+            rmdir($dir . '/card');
+            rmdir($dir);
+        }
+    }
 }

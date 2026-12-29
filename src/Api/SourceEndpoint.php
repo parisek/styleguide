@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Parisek\Styleguide\Api;
 
 use Parisek\Styleguide\Http\Result;
+use Parisek\Styleguide\PathGuard;
+use Parisek\Styleguide\TemplateRoots;
 use Twig\Loader\LoaderInterface;
 
 /**
@@ -26,7 +28,7 @@ final class SourceEndpoint
 {
     private const KINDS = ['component', 'page', 'doc'];
 
-    public function __construct(private LoaderInterface $loader) {}
+    public function __construct(private LoaderInterface $loader, private TemplateRoots $roots) {}
 
     public function handle(string $kind, string $slug, ?string $variant): Result
     {
@@ -37,10 +39,23 @@ final class SourceEndpoint
         }
 
         $file = $kind . '/' . $slug . '/' . ($variant === null ? 'styleguide.twig' : 'styleguide.' . $variant . '.twig');
-        // The same `@project` lookup Renderer::renderInner() renders through,
-        // so the source shown is the file that rendered the tile.
-        $name = '@project/' . $file;
-        if (!$this->loader->exists($name)) {
+        // The same lookup Renderer::renderInner() renders through, so the
+        // source shown is the file that rendered the tile: with a list of
+        // roots only the owner's file counts.
+        $namespace = '@project/';
+        $root = $this->roots->first();
+        if (!$this->roots->isSingle()) {
+            $index = $this->roots->ownerIndex($kind, $slug);
+            if ($index === null) {
+                return self::notFound();
+            }
+            $namespace = '@' . TemplateRoots::rootNamespace($index) . '/';
+            $root = $this->roots->all()[$index];
+        }
+        $name = $namespace . $file;
+        // The same rule as FilesEndpoint: a link out of the templates folder is
+        // not a component file, and its text is not published.
+        if (!$this->loader->exists($name) || PathGuard::resolvePath($root, $file) === null) {
             return self::notFound();
         }
 

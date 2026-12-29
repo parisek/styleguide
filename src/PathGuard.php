@@ -94,6 +94,22 @@ final class PathGuard
     }
 
     /**
+     * True when `$dir` has a folder that answers to `$name` and is listed under
+     * another name: another letter case on a file system that ignores it, for
+     * example. A rule that judged `$name` has not judged that folder. A `$dir`
+     * that PHP cannot list gives no proof of the name, so it counts as well.
+     */
+    public static function isOtherSpelling(string $dir, string $name): bool
+    {
+        if (!is_dir($dir . '/' . $name)) {
+            return false;
+        }
+        $names = @scandir($dir);
+
+        return $names === false || !in_array($name, $names, true);
+    }
+
+    /**
      * True for protocol-relative (`//host/...`), absolute-scheme
      * (`https://...`), or bare-scheme (`data:...`, `javascript:...`) URIs —
      * anything carrying a scheme prefix, with or without the `//` authority
