@@ -8,6 +8,10 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+### Added
+
+- **The tools UI contract 0.2.0 holds the shadcn-vue theme** (#361). The new file `frontend/ui-contract/shadcn.css` is for a tool that uses stock shadcn-vue components, test-kit first. The chrome of the styleguide does not import it, so nothing changes in the catalogue.
+
 ### Fixed
 
 - **The outage screen loads nothing from outside in more cases** (#356). `maintenance:render` left an `@import "…"`, an `image-set("…")` and a `url()` written with CSS escapes in the inlined stylesheet, so a browser still asked for them. A brace in a comment inside `@font-face` left broken CSS, and `</style` in the CSS ended the stylesheet early. **The output can differ, so `maintenance:render --check` reports a committed screen as stale once: render it again.**

@@ -1,4 +1,4 @@
-# Tools UI contract 0.1.0
+# Tools UI contract 0.2.0
 
 The contract names existing styleguide chrome values. It does not restyle project
 components inside preview iframes. The receiving tool uses Tailwind 4 and imports
@@ -21,9 +21,32 @@ dark, and system preference, storage fallback, focus behavior, and semantics.
 Text labels remain visible. A receiving tool defines its own diagnostic meanings.
 A report class must not depend on a color token.
 
+## The shadcn-vue theme
+
+`shadcn.css` holds the theme of shadcn-vue under its own names (`--background`,
+`--primary`, `--ring`, `--radius`), style `new-york-v4` with zinc colors. It is
+for a receiver that uses stock components of shadcn-vue. The receiver imports it
+after `tokens.css`. The `--ui-*` names keep their values, and both sets can stay
+side by side while a tool moves from one to the other.
+
+Import it only when the tool uses stock components. The file sets the radius
+scale, so `rounded-sm` to `rounded-4xl` change in the whole tool. The styleguide
+does not import it yet.
+
+The values are the stock values. One differs: `--ring`. A stock control draws its
+focus ring at half opacity, and WCAG 2.1 (1.4.11) asks for 3:1.
+
+| Theme | Stock value | Contrast | Value here | Contrast |
+| --- | --- | --- | --- | --- |
+| Light, on white | zinc-400 | 1.55:1 | zinc-900 | 3.38:1 |
+| Dark, on zinc-950 | zinc-500 | 1.84:1 | zinc-300 | 3.94:1 |
+
+The stock `destructive` button and an invalid field draw their own ring from
+`--destructive` and not from `--ring`. This table does not cover them.
+
 ## Synchronization
 
-Copy only `tokens.css` and `contract.json` from one reviewed source commit.
+Copy only `tokens.css`, `shadcn.css` and `contract.json` from one reviewed source commit.
 Record the source repository, full commit, contract version, file hashes, and MIT
 licence in receiver metadata. Include the licence in the receiving repository.
 Do not copy catalog stores, routing, preview relays, or application state.
