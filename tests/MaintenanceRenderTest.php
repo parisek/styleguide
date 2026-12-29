@@ -514,7 +514,7 @@ final class MaintenanceRenderTest extends TestCase
 
         // Both ways to build the renderer: the command names the templates
         // folder, the documented PHP example does not.
-        $fingerprints = fn (): array => [
+        $fingerprints = fn(): array => [
             (new MaintenanceRenderer(Styleguide::fromYaml($config), $this->tempDir . '/templates'))->fingerprint('en_US'),
             (new MaintenanceRenderer(Styleguide::fromYaml($config)))->fingerprint(),
         ];
