@@ -280,6 +280,21 @@ final class SpaConfigTest extends TestCase
     }
 
     #[Test]
+    public function a_dollar_sign_and_a_backslash_in_the_project_name_survive(): void
+    {
+        $name = 'Cost $0 or $10, ${1} in C:\0\\\\1';
+        $config = $this->distRoot . '/dollar.yaml';
+        file_put_contents($config, \Symfony\Component\Yaml\Yaml::dump(['project' => ['name' => $name]]));
+        $this->writeIndexHtml('<html><head><script id="sg-config" type="application/json">{}</script></head><body></body></html>');
+
+        [$exit, $stdout, $stderr] = $this->runStyleguide(configYaml: $config);
+
+        self::assertSame(0, $exit, "stderr: $stderr");
+        self::assertSame(1, preg_match('/<script id="sg-config" type="application\/json">(.*?)<\/script>/s', $stdout, $m));
+        self::assertSame($name, json_decode($m[1], true, flags: JSON_THROW_ON_ERROR)['projectName']);
+    }
+
+    #[Test]
     public function escapes_script_breakout_attempts_in_project_name(): void
     {
         // A project.name containing a literal `</script>` must not survive

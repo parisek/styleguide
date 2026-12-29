@@ -3870,9 +3870,13 @@ final class Styleguide
         // their < / > forms, which JSON.parse() decodes back to the
         // original characters, so every legitimate value round-trips
         // unchanged while the breakout is closed.
-        $html = (string) preg_replace(
+        //
+        // A callback, not a replacement string: preg_replace() reads a
+        // dollar sign and a backslash in the latter as its own syntax, and the
+        // values are the project's.
+        $html = (string) preg_replace_callback(
             CorruptBuildException::INJECTION_POINT_PATTERN,
-            '<script id="sg-config" type="application/json">' . $configJson . '</script>',
+            static fn(): string => '<script id="sg-config" type="application/json">' . $configJson . '</script>',
             $html,
             1,
             $count,

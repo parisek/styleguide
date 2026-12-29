@@ -8,6 +8,12 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+### Fixed
+
+- **The outage screen loads nothing from outside in more cases** (#356). `maintenance:render` left an `@import "…"`, an `image-set("…")` and a `url()` written with CSS escapes in the inlined stylesheet, so a browser still asked for them. A brace in a comment inside `@font-face` left broken CSS, and `</style` in the CSS ended the stylesheet early. **The output can differ, so `maintenance:render --check` reports a committed screen as stale once: render it again.**
+- **A large data URI no longer empties the stylesheet of the outage screen** (#357). From about 1 MB on, the screen was written without its CSS and the command did not say so.
+- **A dollar sign or a backslash in the project name no longer breaks the catalogue** (#358). A name such as `Cost $0` stopped the page from loading, and `Price $10` lost its number. The same is true for every other text that the settings of the catalogue carry.
+
 ## [1.45.0] - 2026-12-29
 
 ### Added

@@ -202,6 +202,81 @@ final class MaintenanceRenderTest extends TestCase
     }
 
     #[Test]
+    #[TestWith(['@import "https://x.test/a.css";.a{color:red}', '.a{color:red}'])]
+    #[TestWith(['@IMPORT url(/a.css) screen;.a{color:red}', '.a{color:red}'])]
+    #[TestWith(['@\69mport "/a.css";.a{color:red}', '.a{color:red}'])]
+    #[TestWith(['@import url("data:text/css,b{}");.a{color:red}', '.a{color:red}'])]
+    #[TestWith(['.a{background:image-set("/a.png" 1x, "/b.png" 2x)}', '.a{background:none}'])]
+    #[TestWith(['.a{background:-webkit-image-set(url(/a.png) 1x)}', '.a{background:none}'])]
+    #[TestWith(['.a{--i:"/a.png";background:image-set(var(--i) 1x)}', '.a{--i:"/a.png";background:none}'])]
+    #[TestWith(['.a{background:image-set(--f() 1x)}', '.a{background:none}'])]
+    #[TestWith(['.a{background:image-set(linear-gradient(red,red) 1x, "/a.png" 2x)}', '.a{background:none}'])]
+    #[TestWith(["b{background:url(\0data:x)}", 'b{background:none}'])]
+    #[TestWith(['.a{background:u@import;rl(/a.png)}', '.a{background:u/**/rl(/a.png)}'])]
+    #[TestWith(['@imp@import;ort "/a.css";', '@imp/**/ort "/a.css";'])]
+    #[TestWith(['.a{background:u\72@import; l(/a.png)}', '.a{background:u\72/**/ l(/a.png)}'])]
+    #[TestWith(['.a{background:u\72 @import;l(/a.png)}', '.a{background:u\72 /**/l(/a.png)}'])]
+    #[TestWith(['.a{background:image-set(--x-gradient() 1x)}', '.a{background:none}'])]
+    #[TestWith(["@imp\0ort '/a.css';", "@imp\u{FFFD}ort '/a.css';"])]
+    #[TestWith(['a/@import;*{}b{color:red}', 'a//**/*{}b{color:red}'])]
+    #[TestWith(['.a{background:u\72l(/a.png)}', '.a{background:none}'])]
+    #[TestWith(['.a{background:url(/a\).png)}', '.a{background:none}'])]
+    #[TestWith(['.a{background:url("/a).png")}', '.a{background:none}'])]
+    #[TestWith(['.a{background:url(/a.png)no-repeat}', '.a{background:none no-repeat}'])]
+    #[TestWith(['.a{background:url(/a.png', '.a{background:none'])]
+    #[TestWith(["/* don't */.a{background:url(/a.png)}", "/* don't */.a{background:none}"])]
+    #[TestWith(['@font-face{/*}*/src:url(/a.woff2)}.a{color:red}', '.a{color:red}'])]
+    #[TestWith(['@font-face{src:url(/a.woff2)', ''])]
+    public function every_form_of_an_external_address_goes(string $css, string $expected): void
+    {
+        self::assertSame($expected, MaintenanceRenderer::selfContain($css));
+    }
+
+    #[Test]
+    #[TestWith(['.a{background:url(DATA:image/png;base64,AA==)}'])]
+    #[TestWith(['.a{background:url( "data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\'/>" )}'])]
+    #[TestWith(['.a{background:image-set("data:image/png;base64,AA==" type("image/png") 1x)}'])]
+    #[TestWith(['.a{background:image-set(linear-gradient(red,var(--c)) 1x, linear-gradient(red,red) calc(1x * 2))}'])]
+    #[TestWith(['.a{content:"url(/a.png) @import"}/* url(/a.png) */'])]
+    #[TestWith(['.url\(x\){color:red}.a{width:calc(1px + var(--x))}'])]
+    #[TestWith(['@font-feature-values X{@styleset{a:1}}'])]
+    public function css_without_an_external_address_stays_as_it_is(string $css): void
+    {
+        self::assertSame($css, MaintenanceRenderer::selfContain($css));
+    }
+
+    #[Test]
+    public function the_stylesheet_cannot_close_its_element(): void
+    {
+        self::assertSame(
+            '.a{content:"<\/style><b>"}/* <\/style> */',
+            MaintenanceRenderer::selfContain('.a{content:"</STYLE><b>"}/* </style> */'),
+        );
+    }
+
+    #[Test]
+    #[TestWith(['image-set('])]
+    #[TestWith(['image-set(linear-gradient('])]
+    #[TestWith(['@import '])]
+    public function deep_nesting_takes_no_quadratic_time(string $open): void
+    {
+        $css = '.a{background:' . str_repeat($open, 20_000);
+        $start = hrtime(true);
+
+        MaintenanceRenderer::selfContain($css);
+
+        self::assertLessThan(5, (hrtime(true) - $start) / 1e9);
+    }
+
+    #[Test]
+    public function a_data_uri_of_megabytes_does_not_empty_the_stylesheet(): void
+    {
+        $css = '.a{background:url("data:image/png;base64,' . str_repeat('QUJD', 1_000_000) . '")}.b{color:red}';
+
+        self::assertTrue($css === MaintenanceRenderer::selfContain($css));
+    }
+
+    #[Test]
     public function the_rendered_document_requests_nothing(): void
     {
         // The whole point of the file: served by a drop-in with no server
@@ -808,7 +883,8 @@ final class MaintenanceRenderTest extends TestCase
 
     /**
      * The value itself: a screen that a project committed must not read as
-     * stale because the package builds the same fingerprint another way.
+     * stale because the package builds the same fingerprint another way. A new
+     * `RENDERER_VERSION` changes it on purpose.
      */
     #[Test]
     public function the_fingerprint_of_an_unchanged_project_shell_stays(): void
@@ -816,7 +892,7 @@ final class MaintenanceRenderTest extends TestCase
         file_put_contents($this->tempDir . '/templates/maintenance-document.twig', "<title>Own shell</title>\n");
         $renderer = new MaintenanceRenderer(Styleguide::fromYaml($this->tempDir . '/styleguide.yaml'), $this->tempDir . '/templates');
 
-        self::assertSame('135fa4680e51c5ca52d68e60dbaab202', $renderer->fingerprint('en_US'));
+        self::assertSame('f62f6a01897d80d8e3308a3708f9a61b', $renderer->fingerprint('en_US'));
     }
 
     /**

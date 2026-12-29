@@ -1264,8 +1264,8 @@ The file is served by a drop-in with no web server behind it worth trusting, so
 it may reach for nothing:
 
 - the stylesheet is inlined;
-- every `@font-face` rule is stripped, and every remaining `url()` that is not a
-  `data:` URI becomes `none` — a background image or a vendor spinner reaches
+- every `@font-face` rule and every `@import` is stripped, and every remaining
+  `url()` or `image-set()` that is not a `data:` URI becomes `none` — a background image or a vendor spinner reaches
   for the same unreachable server a font would;
 - the packaged shell carries no script, no font, and its own layout rules
   (a template inside a Composer package is not scanned by the project's Tailwind

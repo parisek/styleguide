@@ -13,6 +13,12 @@
         -->
         <ignored-regex>#^\[BC\] SKIPPED: Roave\\BetterReflection\\Reflection\\ReflectionClass "Symfony\\Component\\[A-Za-z\\]+" could not be found in the located source$#</ignored-regex>
         <!--
+            A version number that is there to change: docs/API.md says to bump it
+            when the output of the class changes, so that a committed outage
+            screen reads as stale. The constant itself stays public.
+        -->
+        <ignored-regex>#^\[BC\] CHANGED: Value of constant Parisek\\Styleguide\\MaintenanceRenderer::RENDERER_VERSION changed from \d+ to \d+$#</ignored-regex>
+        <!--
             A deliberate break of the public API goes here as one more
             ignored-regex, with a comment that names the CHANGELOG entry and the
             release that carries it.
