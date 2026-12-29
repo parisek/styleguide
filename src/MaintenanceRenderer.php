@@ -74,7 +74,7 @@ final class MaintenanceRenderer
      * exact miss happened once (1.13.0 moved the shell's layout inline), which
      * is why the version is part of the input rather than an afterthought.
      */
-    public const RENDERER_VERSION = 1;
+    public const RENDERER_VERSION = 2;
 
     /**
      * How the fingerprint is written into the rendered file, and found again.
@@ -277,171 +277,42 @@ final class MaintenanceRenderer
     /**
      * Makes a stylesheet safe to inline into a page served during an outage.
      *
-     * Two passes, because a page with no server behind it must issue no
-     * request at all:
+     * A page with no server behind it must issue no request at all, so what
+     * {@see self::stripFontFaces()} and {@see self::stripExternalUrls()}
+     * remove goes.
      *
-     * 1. every `@font-face` rule goes — each names a file this document
-     *    cannot fetch, and a request guaranteed to fail delays the first
-     *    paint of the one screen that must appear at once;
-     * 2. every remaining `url()` that is not a `data:` URI becomes `none` —
-     *    background images, cursors and the odd vendor spinner reach for the
-     *    same unreachable server. `none` is valid wherever an image is, and
-     *    the declarations that carried them are decoration on a page whose
-     *    job is one heading and one sentence.
+     * The stylesheet lands in a `<style>` element, which ends at the first
+     * `</style`, in a string or a comment as well. A backslash before the slash
+     * is the same text to CSS and no end tag to HTML.
      */
     public static function selfContain(string $css): string
     {
-        return self::stripExternalUrls(self::stripFontFaces($css));
+        return str_ireplace('</style', '<\\/style', CssInliner::strip($css, ['font-face', 'import'], true));
     }
 
     /**
      * Removes every `@font-face` rule from a stylesheet.
      *
-     * Case-insensitive: `@FONT-FACE` is the same at-rule to a browser, and a
-     * case-sensitive match let one through into a shipped artefact.
-     *
-     * The rule body is scanned rather than matched to the first `}`, because
-     * a `src:` value can carry a quoted data URI containing a brace — where
-     * a non-greedy match cuts the rule in half and leaves its tail behind as
-     * stray CSS.
+     * Each names a file the document cannot fetch, and a request guaranteed
+     * to fail delays the first paint of the one screen that must appear at
+     * once.
      */
     public static function stripFontFaces(string $css): string
     {
-        $out = '';
-        $offset = 0;
-        while (($start = self::findAtRule($css, '@font-face', $offset)) !== null) {
-            $brace = strpos($css, '{', $start);
-            if ($brace === false) {
-                break;
-            }
-            $end = self::endOfBlock($css, $brace);
-            if ($end === null) {
-                break;
-            }
-            $out .= substr($css, $offset, $start - $offset);
-            $offset = $end + 1;
-        }
-
-        return $out . substr($css, $offset);
+        return CssInliner::strip($css, ['font-face'], false);
     }
 
     /**
-     * Rewrites every non-`data:` `url()` value to `none`.
+     * Removes every address outside the stylesheet.
      *
-     * The quoting forms all appear in minified output: `url(x)`, `url('x')`,
-     * `url("x")`. A `data:` URI is left alone — it is the payload, not a
-     * request.
+     * A `url()` becomes `none`, which is valid wherever an image is. An
+     * `image-set()` with an external address becomes `none` as a whole: with
+     * `none` inside, it is not valid. An `@import` goes in every form, since
+     * even a `data:` stylesheet may load more. A `data:` URI is left alone: it
+     * is the payload, not a request.
      */
     public static function stripExternalUrls(string $css): string
     {
-        return (string) preg_replace_callback(
-            '/url\(\s*(["\']?)(.*?)\1\s*\)/is',
-            static fn(array $m): string => str_starts_with(ltrim($m[2]), 'data:') ? $m[0] : 'none',
-            $css,
-        );
-    }
-
-    /**
-     * Offset of an at-rule name, matched case-insensitively, or null.
-     *
-     * Comments and quoted strings are skipped, so the name only matches where
-     * a browser would read it as an at-rule. A plain `stripos()` also matched
-     * it inside a CSS comment — and the caller then took the next opening brace
-     * it could find, which belongs to an unrelated rule, and deleted that rule
-     * instead. The default `--css` inlines the unminified stylesheet, which is
-     * exactly the one that still carries comments.
-     */
-    private static function findAtRule(string $css, string $name, int $offset): ?int
-    {
-        $length = strlen($css);
-        $needle = strlen($name);
-        $quote = null;
-        for ($i = $offset; $i < $length; $i++) {
-            $char = $css[$i];
-            if ($quote !== null) {
-                if ($char === '\\') {
-                    $i++;
-                } elseif ($char === $quote) {
-                    $quote = null;
-                }
-                continue;
-            }
-            // Comments are tested BEFORE quotes, and the order is the whole
-            // point: a comment is opaque, so an apostrophe inside one ("the
-            // browser's own default", "don't rely on this") is prose, not a
-            // string delimiter. Testing quotes first opened a string that
-            // never closed and swallowed the rest of the stylesheet, so every
-            // later @font-face went unseen — the exact inversion of the bug
-            // this scanner was written to fix. A real Tailwind build carries
-            // such a comment; the fixtures did not.
-            if ($char === '/' && substr($css, $i, 2) === '/*') {
-                $close = strpos($css, '*/', $i + 2);
-                if ($close === false) {
-                    return null;
-                }
-                $i = $close + 1;
-                continue;
-            }
-            // Outside a string, a backslash escapes the next character —
-            // CSS's own identifier-escape rule. Tailwind leans on it hard:
-            // `content-[""]` compiles to the selector
-            // `.before\:content-\[\"\"\]`, where the quotes are escaped
-            // characters, not delimiters. Skipping the escape is what stops
-            // one of them opening a string that runs to the end of the file
-            // and hides every @font-face after it.
-            if ($char === '\\') {
-                $i++;
-                continue;
-            }
-            if ($char === '"' || $char === "'") {
-                $quote = $char;
-                continue;
-            }
-            if ($char === '@' && strncasecmp(substr($css, $i, $needle), $name, $needle) === 0) {
-                return $i;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Offset of the `}` closing the block that opens at `$brace`.
-     *
-     * Skips over quoted strings so a brace inside a value cannot end the
-     * block early, and honours escapes outside them for the same reason
-     * {@see self::findAtRule()} does — an escaped quote in a selector must
-     * not open a string. Returns null when the stylesheet is truncated.
-     */
-    private static function endOfBlock(string $css, int $brace): ?int
-    {
-        $depth = 0;
-        $quote = null;
-        $length = strlen($css);
-        for ($i = $brace; $i < $length; $i++) {
-            $char = $css[$i];
-            if ($quote !== null) {
-                if ($char === '\\') {
-                    $i++;
-                } elseif ($char === $quote) {
-                    $quote = null;
-                }
-                continue;
-            }
-            if ($char === '\\') {
-                $i++;
-            } elseif ($char === '"' || $char === "'") {
-                $quote = $char;
-            } elseif ($char === '{') {
-                $depth++;
-            } elseif ($char === '}') {
-                $depth--;
-                if ($depth === 0) {
-                    return $i;
-                }
-            }
-        }
-
-        return null;
+        return CssInliner::strip($css, ['import'], true);
     }
 }

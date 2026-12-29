@@ -158,7 +158,7 @@ Detail: `docs/API.md`, "CLI"; `README.md`, "Command-line catalogue (CLI)".
 Detail: `docs/API.md`, "Offline outage render"; `README.md`, "Outage screen".
 
 - R9.1 `maintenance:render` renders `@page/maintenance/maintenance.twig` to one HTML file next to the component.
-- R9.2 The file is self-contained: the stylesheet is inlined, `@font-face` rules are removed, every `url()` that is not a `data:` URI becomes `none`, and the packaged shell holds no script.
+- R9.2 The file is self-contained: the stylesheet is inlined, `@font-face` rules are removed, every `@import` too, every address that is not a `data:` URI becomes `none` (`url()`, `image-set()`), and the packaged shell holds no script.
 - R9.3 One file holds one language. `--locale` and `--out` render another.
 - R9.4 `--check` reports a file that is stale against its sources.
 

@@ -913,6 +913,9 @@ shows an error banner during the one outage it exists for.
 **Self-containment is the contract.** The stylesheet arrives inlined, and
 `MaintenanceRenderer::selfContain()` makes it safe: every `@font-face` rule is
 removed, and every remaining `url()` that is not a `data:` URI becomes `none`.
+Since 1.45.1 an `@import` is removed in every form, an `image-set()` with an
+external address becomes `none` as a whole, an address written with CSS escapes
+counts, and `</style` in the CSS cannot end the element.
 Background images, cursors and vendor spinners reach for the same unreachable
 server a font would. The shipped shell adds no script and no font of its own.
 
@@ -980,9 +983,9 @@ $html = (new MaintenanceRenderer(Styleguide::fromYaml($config)))
 |---|---|
 | `render(string $css, string $langcode, string $locale = ''): string` | Strips `@font-face`, renders the shell. Throws `\RuntimeException` when the project has no maintenance page. `$locale` only names the catalogue in the fingerprint. The text uses `default_locale`, so for another language build the `Styleguide` with that `default_locale`, as the command does. |
 | `template(): string` | Which shell this render uses — the project's, when it has one. |
-| `selfContain(string $css): string` | Static. Strips `@font-face`, then rewrites external `url()` to `none`. |
+| `selfContain(string $css): string` | Static. Both of the below, and escapes `</style`, so the result can go into a `<style>` element. |
 | `stripFontFaces(string $css): string` | Static. Case-insensitive; scans the rule body, so a brace inside a quoted value cannot end it early. |
-| `stripExternalUrls(string $css): string` | Static. Leaves `data:` URIs alone. |
+| `stripExternalUrls(string $css): string` | Static. Rewrites an external `url()` or `image-set()` to `none` and removes every `@import`. Leaves `data:` URIs alone. |
 | `PAGE_TEMPLATE`, `PACKAGE_TEMPLATE`, `PROJECT_TEMPLATE` | The three template names above. |
 | `OUTPUT_RELATIVE` | Default output path, relative to `templates_path`. |
 | `fingerprint(string $locale = ''): string` | 32 hex chars over the inputs above. An empty locale means `default_locale`. |
