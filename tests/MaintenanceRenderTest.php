@@ -556,6 +556,13 @@ final class MaintenanceRenderTest extends TestCase
             ['lang/en_US.mo' => '', 'parts/maintenance/maintenance.twig' => 'Other'],
             'templates/component/maintenance/maintenance.twig',
         ];
+        yield 'usual shell beside a configured one' => [
+            $catalogue . "  namespaces: { project: theme }\n",
+            ['lang/en_US.mo' => '', 'theme/maintenance-document.twig' => 'Other'],
+            'templates/maintenance-document.twig',
+        ];
+        yield 'usual catalogue beside a configured one' => [$catalogue, ['lang/en_US.mo' => ''], 'translations/en_US.mo'];
+        yield 'yml file' => [$catalogue, ['lang/en_US.mo' => ''], 'templates/component/maintenance/maintenance.yml'];
         yield 'usual title beside a configured one' => [
             $catalogue . "  namespaces: { project: theme }\n",
             ['lang/en_US.mo' => '', 'theme/maintenance-title.twig' => 'Other'],
@@ -654,6 +661,25 @@ final class MaintenanceRenderTest extends TestCase
      * The render fails without the folder, so a copy in the conventional place
      * must not make the committed screen read as current.
      */
+    /**
+     * A page in the configured folder can include the usual file by path.
+     */
+    #[Test]
+    public function a_usual_file_that_is_gone_is_a_change_beside_an_equal_configured_one(): void
+    {
+        $config = $this->tempDir . '/styleguide.yaml';
+        file_put_contents($config, str_replace("bootstrap:\n", "bootstrap:\n  namespaces: { page: pages }\n", (string) file_get_contents($config)));
+        mkdir($this->tempDir . '/pages/maintenance', 0777, true);
+        foreach (['pages', 'templates/page'] as $folder) {
+            file_put_contents($this->tempDir . "/$folder/maintenance/note.twig", 'same');
+        }
+        $fingerprint = static fn(): string => (new MaintenanceRenderer(Styleguide::fromYaml($config)))->fingerprint();
+        $before = $fingerprint();
+        unlink($this->tempDir . '/templates/page/maintenance/note.twig');
+
+        self::assertNotSame($before, $fingerprint());
+    }
+
     #[Test]
     #[TestWith(['page'])]
     #[TestWith(['component'])]
@@ -727,6 +753,30 @@ final class MaintenanceRenderTest extends TestCase
         self::assertNotSame($before, $fingerprint('One'));
     }
 
+    /**
+     * Twig counts the folder from the root of the loader and does not tell that
+     * root, so only the templates folder leads to the file.
+     */
+    #[Test]
+    #[TestWith(['maintenance-title.twig'])]
+    #[TestWith(['maintenance-document.twig'])]
+    public function a_usual_file_is_covered_when_the_host_names_its_folder_relatively(string $file): void
+    {
+        $loader = new FilesystemLoader([], $this->tempDir);
+        $loader->addPath('templates', 'project');
+        $renderer = new MaintenanceRenderer(new Styleguide([
+            'twig' => new Environment($loader),
+            'templates_path' => $this->tempDir . '/templates',
+            'static_path' => $this->tempDir,
+            'config_yaml' => $this->tempDir . '/styleguide.yaml',
+        ]));
+        file_put_contents($this->tempDir . '/templates/' . $file, 'One');
+        $before = $renderer->fingerprint();
+        file_put_contents($this->tempDir . '/templates/' . $file, 'Two');
+
+        self::assertNotSame($before, $renderer->fingerprint());
+    }
+
     #[Test]
     public function every_folder_of_a_list_is_covered(): void
     {
@@ -767,6 +817,24 @@ final class MaintenanceRenderTest extends TestCase
         $renderer = new MaintenanceRenderer(Styleguide::fromYaml($this->tempDir . '/styleguide.yaml'), $this->tempDir . '/templates');
 
         self::assertSame('135fa4680e51c5ca52d68e60dbaab202', $renderer->fingerprint('en_US'));
+    }
+
+    /**
+     * The same for the packaged shell, whose hash changes with the package.
+     */
+    #[Test]
+    public function the_fingerprint_of_a_usual_project_is_made_of_its_files(): void
+    {
+        $page = $this->tempDir . '/templates/page/maintenance/maintenance.twig';
+        $expected = implode("\n", [
+            'renderer:' . MaintenanceRenderer::RENDERER_VERSION,
+            'catalogue:absent',
+            'page/maintenance/maintenance.twig:' . hash_file('sha256', $page),
+            'shell:' . hash_file('sha256', __DIR__ . '/../templates/' . MaintenanceRenderer::PACKAGE_TEMPLATE),
+        ]);
+        $renderer = new MaintenanceRenderer(Styleguide::fromYaml($this->tempDir . '/styleguide.yaml'), $this->tempDir . '/templates');
+
+        self::assertSame(substr(hash('sha256', $expected), 0, 32), $renderer->fingerprint('en_US'));
     }
 
     #[Test]

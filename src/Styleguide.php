@@ -3539,22 +3539,22 @@ final class Styleguide
     }
 
     /**
-     * @internal Read by {@see MaintenanceRenderer}: the `.mo` file behind a
-     *           locale, `default_locale` for an empty one. Empty when there is
-     *           none.
-     *
-     * @param string $hostFolder where to look when no `translations_path` is
-     *                           set. A configured folder never falls back to it.
+     * @internal Read by {@see MaintenanceRenderer}.
      */
-    public function catalogueFile(string $locale, string $hostFolder): string
+    public function defaultLocale(): string
     {
-        $locale = '' !== $locale ? $locale : (string) $this->config['default_locale'];
-        if ($this->translationCatalog === null) {
-            return $hostFolder . '/' . $locale . '.mo';
-        }
+        return (string) $this->config['default_locale'];
+    }
 
+    /**
+     * @internal Read by {@see MaintenanceRenderer}: the `.mo` file that
+     *           `translations_path` has for a locale, empty when it has none.
+     *           Null without a configured folder.
+     */
+    public function catalogueFile(string $locale): ?string
+    {
         try {
-            return $this->translationCatalog->fileFor($locale) ?? '';
+            return $this->translationCatalog === null ? null : $this->translationCatalog->fileFor($locale) ?? '';
         } catch (\RuntimeException) {
             // An ambiguous code. A screen that translates something fails in its
             // render; one that translates nothing must keep working.

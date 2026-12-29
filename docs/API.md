@@ -946,14 +946,14 @@ for the rendered locale, the document shell, and `MaintenanceRenderer`'s own
 `RENDERER_VERSION`, plus the `autoescape` key when it is on.
 Since 1.45.0 each file is read where the render finds it: a folder of
 `bootstrap.namespaces` and `bootstrap.translations_path` count too. The
-maintenance files in the templates folder still count when a configured folder
-replaces them. A template that one of these files includes from any other folder
+maintenance files in the templates folder, and the catalogue in `translations/`
+beside it, still count when a configured folder replaces them. A template that one of these files includes from any other folder
 does not.
 Neither does a relative folder that a host's own Twig loader counts from a root
 of its own. Without `translations_path` the catalogue is looked for beside the
-templates folder. Render once in each process, as the command does: Twig and the
-catalogue read a file once, so a later `render()` in the same process shows the
-old files and still names the new ones in its fingerprint.
+templates folder. Render or check once in each process, as the command does:
+Twig and the catalogue read a file once, so a later `render()` in the same
+process shows the old files and still names the new ones in its fingerprint.
 It deliberately does **not** cover the compiled stylesheet
 the file inlines — a fingerprint over the output would go stale on every
 unrelated CSS change and make the check a chore every pull request pays.
@@ -978,7 +978,7 @@ $html = (new MaintenanceRenderer(Styleguide::fromYaml($config)))
 
 | Member | Purpose |
 |---|---|
-| `render(string $css, string $langcode): string` | Strips `@font-face`, renders the shell. Throws `\RuntimeException` when the project has no maintenance page. |
+| `render(string $css, string $langcode, string $locale = ''): string` | Strips `@font-face`, renders the shell. Throws `\RuntimeException` when the project has no maintenance page. `$locale` only names the catalogue in the fingerprint. The text uses `default_locale`, so for another language build the `Styleguide` with that `default_locale`, as the command does. |
 | `template(): string` | Which shell this render uses — the project's, when it has one. |
 | `selfContain(string $css): string` | Static. Strips `@font-face`, then rewrites external `url()` to `none`. |
 | `stripFontFaces(string $css): string` | Static. Case-insensitive; scans the rule body, so a brace inside a quoted value cannot end it early. |

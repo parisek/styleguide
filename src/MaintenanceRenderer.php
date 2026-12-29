@@ -128,6 +128,7 @@ final class MaintenanceRenderer
     {
         $root   = rtrim('' !== $this->templatesPath ? $this->templatesPath : $this->styleguide->firstTemplatesPath(), '/');
         $hashes = [];
+        $read   = [];
 
         foreach (['component', 'page'] as $namespace) {
             // A host loader can serve a template without a folder.
@@ -137,8 +138,14 @@ final class MaintenanceRenderer
             }
             // Strongest folder first, as Twig searches them.
             foreach ($this->styleguide->templateDirectories($namespace) as $dir) {
-                $hashes += self::folderHashes($dir, $namespace);
+                $read += self::folderFiles($dir, $namespace);
             }
+        }
+        foreach ($read as $label => $path) {
+            $hashes[$label] ??= self::hashOf($path);
+        }
+        foreach ($this->styleguide->templateDirectories('project') as $dir) {
+            $read += self::shellFiles($dir);
         }
 
         $hashes['shell'] = hash('sha256', $this->styleguide->templateSource(self::PROJECT_TEMPLATE)
@@ -152,21 +159,30 @@ final class MaintenanceRenderer
             $hashes['title'] = hash('sha256', $title);
         }
 
-        // The conventional files count too when another file replaces them: a
-        // template can still include them by path. The label differs, so they
-        // cannot stand in for a configured file that is gone.
-        $conventional = self::folderHashes($root . '/component', 'component')
-            + self::folderHashes($root . '/page', 'page')
-            + ['shell' => self::hashOf($root . '/maintenance-document.twig'), 'title' => self::hashOf($root . '/maintenance-title.twig')];
-        foreach ($conventional as $label => $hash) {
-            if ('absent' !== $hash && ($hashes[$label] ?? null) !== $hash) {
+        // The conventional files count too when the render reads another file in
+        // their place: a template can still include them by path. The label
+        // differs, so they cannot stand in for a configured file that is gone.
+        $conventional = self::folderFiles($root . '/component', 'component')
+            + self::folderFiles($root . '/page', 'page')
+            + self::shellFiles($root);
+        foreach ($conventional as $label => $path) {
+            $hash = self::hashOf($path);
+            $same = isset($read[$label]) && realpath($read[$label]) === realpath($path);
+            if (!$same || $hashes[$label] !== $hash) {
                 $hashes['conventional/' . $label] = $hash;
             }
         }
 
         // Without a configured folder the host translates: the conventional
-        // one is the best guess there is.
-        $hashes['catalogue'] = self::hashOf($this->styleguide->catalogueFile($locale, $root . '/../translations'));
+        // one is the best guess there is. Beside a configured one a host can
+        // still read it, so it counts like the files above.
+        $locale     = '' !== $locale ? $locale : $this->styleguide->defaultLocale();
+        $usual      = $root . '/../translations/' . $locale . '.mo';
+        $configured = $this->styleguide->catalogueFile($locale);
+        $hashes['catalogue'] = self::hashOf($configured ?? $usual);
+        if (null !== $configured && is_file($usual) && realpath($configured) !== realpath($usual)) {
+            $hashes['conventional/catalogue'] = self::hashOf($usual);
+        }
 
         ksort($hashes);
 
@@ -174,23 +190,34 @@ final class MaintenanceRenderer
     }
 
     /**
-     * @return array<string, string>
+     * @return array<string, string> label => path
      */
-    private static function folderHashes(string $dir, string $namespace): array
+    private static function folderFiles(string $dir, string $namespace): array
     {
         // Not glob(): it would read brackets in a folder name as a pattern.
         $folder = $dir . '/maintenance';
-        $hashes = [];
+        $files  = [];
         foreach (is_dir($folder) ? (scandir($folder) ?: []) : [] as $file) {
             // The rendered .html lives in one of these directories and is the
             // thing being checked — hashing it into its own fingerprint would
             // make every file agree with itself.
             if (preg_match('/^[^.].*\.(twig|yaml|yml)$/', $file) === 1) {
-                $hashes[$namespace . '/maintenance/' . $file] = self::hashOf($folder . '/' . $file);
+                $files[$namespace . '/maintenance/' . $file] = $folder . '/' . $file;
             }
         }
 
-        return $hashes;
+        return $files;
+    }
+
+    /**
+     * @return array<string, string> label => path
+     */
+    private static function shellFiles(string $dir): array
+    {
+        return array_filter([
+            'shell' => $dir . '/maintenance-document.twig',
+            'title' => $dir . '/maintenance-title.twig',
+        ], is_file(...));
     }
 
     private static function hashOf(string $path): string
