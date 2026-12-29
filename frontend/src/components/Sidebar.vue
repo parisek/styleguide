@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useCatalogStore } from '../stores/catalog.js';
 import { useUiStore } from '../stores/ui.js';
@@ -111,6 +111,9 @@ function select(type, slug, variant = null) {
     // No-op on desktop where the sidebar is a persistent column.
     if (window.matchMedia('(max-width: 1023px)').matches) {
         ui.sidebarOpen = false;
+        // The chosen link is hidden now: the focus goes to what opens the
+        // sidebar again. The target page may draw its toolbar first.
+        nextTick(() => document.getElementById('sg-sidebar-toggle')?.focus());
     }
 }
 

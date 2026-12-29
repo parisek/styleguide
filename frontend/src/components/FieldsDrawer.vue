@@ -43,7 +43,7 @@ const tree = computed(() => flattenFieldsTree(props.fields));
     <div class="border-b border-zinc-200 bg-zinc-100/60 dark:border-zinc-800 dark:bg-zinc-900/40">
         <button type="button" @click="open = !open"
                 :aria-expanded="open ? 'true' : 'false'"
-                class="w-full flex items-center gap-2 px-4 py-2 text-xs text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors">
+                class="w-full flex items-center gap-2 px-4 py-2 text-xs text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors focus-visible:-outline-offset-2">
             <svg aria-hidden="true" focusable="false" class="w-3 h-3 transition-transform" :class="open && 'rotate-90'" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
             <span class="uppercase tracking-wider font-semibold">{{ i18n.t('nav.fields') }}</span>
             <span class="font-mono text-ui-muted">{{ tree.length }}</span>

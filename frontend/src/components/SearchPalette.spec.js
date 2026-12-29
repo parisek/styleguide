@@ -283,4 +283,19 @@ describe('SearchPalette', () => {
             expect(wrapper.find('[data-testid="search-row-alias"]').exists()).toBe(false);
         });
     });
+
+    // WebKit repeats the last mouse position as a new event after a scroll.
+    it('picks a row for a pointer that moved, not for one that only reported its place', async () => {
+        ({ wrapper } = await mountPalette());
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }));
+        await flushPromises();
+        await wrapper.find('input').setValue('o');
+        const row = wrapper.findAll('[role="option"]')[1];
+        const at = (screenX) => row.trigger('mousemove', { screenX, screenY: 20 });
+        await at(10);
+        await at(10);
+        expect(row.attributes('aria-selected')).toBe('false');
+        await at(11);
+        expect(row.attributes('aria-selected')).toBe('true');
+    });
 });

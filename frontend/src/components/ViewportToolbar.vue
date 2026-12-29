@@ -288,7 +288,7 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                  reads as "close/dismiss" rather than "menu" -- misleading
                  next to the sidebar's own close affordances. aria-expanded
                  carries the state instead. -->
-            <button @click="ui.toggleSidebar()" :aria-expanded="ui.sidebarOpen ? 'true' : 'false'" class="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 shrink-0" :title="i18n.t('toolbar.toggle_sidebar')" :aria-label="i18n.t('toolbar.toggle_sidebar')">
+            <button id="sg-sidebar-toggle" @click="ui.toggleSidebar()" :aria-expanded="ui.sidebarOpen ? 'true' : 'false'" class="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 shrink-0" :title="i18n.t('toolbar.toggle_sidebar')" :aria-label="i18n.t('toolbar.toggle_sidebar')">
                 <span class="sg-hbg" aria-hidden="true">
                     <span class="sg-hbg-bar sg-hbg-bar-top"></span>
                     <span class="sg-hbg-bar sg-hbg-bar-mid"></span>

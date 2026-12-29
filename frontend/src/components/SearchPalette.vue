@@ -20,10 +20,13 @@ const isOpen = ref(false);
 const query = ref('');
 const activeIndex = ref(0);
 const inputRef = ref(null);
+const listRef = ref(null);
 // Where the focus goes on close: the element that had it, else the trigger of
 // the menu it was in. A menu closes when the palette takes its focus, and a
 // hidden element cannot take the focus back.
 let returnFocusTo = [];
+// Where the pointer was over the results; null until it was seen there.
+let pointerAt = null;
 
 function menuTriggerOf(el) {
     for (let node = el?.parentElement; node && node !== document.body; node = node.parentElement) {
@@ -81,6 +84,7 @@ function open() {
     isOpen.value = true;
     query.value = '';
     activeIndex.value = 0;
+    pointerAt = null;
     nextTick(() => inputRef.value?.focus());
 }
 
@@ -100,6 +104,16 @@ function move(delta) {
     // +n before % wraps a negative delta (ArrowUp from index 0) back around
     // to the last row instead of going negative.
     activeIndex.value = (activeIndex.value + delta + n) % n;
+    nextTick(() => document.getElementById(`sg-palette-row-${activeIndex.value}`)?.scrollIntoView?.({ block: 'nearest' }));
+}
+
+// The browser also sends pointer events when the list opens or scrolls under a
+// pointer at rest. Only a pointer that changed its place picks a row, or the
+// arrow keys would jump back to the row under it.
+function onRowPointer(e, row) {
+    const moved = pointerAt !== null && (e.screenX !== pointerAt.x || e.screenY !== pointerAt.y);
+    pointerAt = { x: e.screenX, y: e.screenY };
+    if (moved) activeIndex.value = flatRows.value.indexOf(row);
 }
 
 function commit(row) {
@@ -113,6 +127,8 @@ function commit(row) {
 function onGlobalKeydown(e) {
     if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
+        // Behind an open modal the palette could not take the focus.
+        if (document.querySelector('dialog[open]')) return;
         // Second press toggles closed rather than being a no-op -- matches
         // the "same shortcut opens and closes" pattern most command
         // palettes use (Slack, Linear, VS Code), so an accidental extra
@@ -133,8 +149,12 @@ function onGlobalKeydown(e) {
 
 // Every query edit invalidates whatever the cursor was pointing at (the
 // result set itself changed shape), so snap back to the top match rather
-// than risk it landing on an unrelated row or past the new, shorter list.
-watch(query, () => { activeIndex.value = 0; });
+// than risk it landing on an unrelated row or past the new, shorter list. The
+// list keeps its scroll position across the edit, so it goes to the top too.
+watch(query, () => {
+    activeIndex.value = 0;
+    nextTick(() => { if (listRef.value) listRef.value.scrollTop = 0; });
+});
 
 // A shortcut pressed while the interface is still covered and inert (see
 // App.vue) opens the palette, but its input cannot take focus yet: focus it
@@ -179,7 +199,7 @@ function highlightSegments(text, q) {
         role="dialog"
         aria-modal="true"
         :aria-label="i18n.t('search.label')"
-        class="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 pt-24 px-4"
+        class="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 pt-24 px-4 pb-4"
         @click.self="close"
     >
         <!-- Open transition: scale(0.98)->1 + fade, ~120ms, via the
@@ -191,7 +211,7 @@ function highlightSegments(text, q) {
              DOM after Escape/second Cmd+K, which callers -- and this
              component's own tests -- expect to remove it synchronously).
              Gated behind prefers-reduced-motion:no-preference in the CSS. -->
-        <div class="sg-palette-in w-full max-w-lg rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 overflow-hidden">
+        <div class="sg-palette-in flex max-h-full flex-col w-full max-w-lg rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 overflow-hidden">
             <input
                 ref="inputRef"
                 v-model="query"
@@ -203,12 +223,12 @@ function highlightSegments(text, q) {
                 :aria-activedescendant="flatRows.length > 0 ? `sg-palette-row-${activeIndex}` : undefined"
                 :aria-label="i18n.t('search.label')"
                 :placeholder="i18n.t('search.placeholder')"
-                class="w-full px-4 py-3 text-sm bg-transparent border-b border-zinc-200 dark:border-zinc-700 outline-none focus:border-ui-focus text-zinc-900 dark:text-zinc-100 placeholder-ui-muted"
+                class="w-full shrink-0 px-4 py-3 text-sm bg-transparent border-b border-zinc-200 dark:border-zinc-700 outline-none focus:border-ui-focus text-zinc-900 dark:text-zinc-100 placeholder-ui-muted"
             >
             <div v-if="query.trim() && flatRows.length === 0" role="status" class="px-4 py-6 text-center text-sm text-ui-muted">
                 {{ i18n.t('search.no_results') }}
             </div>
-            <ul v-else-if="flatRows.length > 0" id="sg-palette-results" role="listbox" :aria-label="i18n.t('search.label')" class="max-h-96 overflow-y-auto py-1.5">
+            <ul v-else-if="flatRows.length > 0" ref="listRef" id="sg-palette-results" role="listbox" :aria-label="i18n.t('search.label')" class="max-h-96 min-h-0 overflow-y-auto py-1.5">
                 <template v-for="group in groups" :key="group.key">
                     <li role="presentation" class="px-4 pt-2 pb-1 text-[10px] uppercase tracking-wider font-bold text-ui-muted">{{ i18n.t(group.labelKey) }}</li>
                     <li
@@ -220,7 +240,7 @@ function highlightSegments(text, q) {
                         :data-active="isActiveRow(row)"
                         class="mx-1.5 cursor-pointer rounded-lg px-3 py-2 text-sm transition-colors"
                         :class="isActiveRow(row) ? 'bg-red-600/10 text-red-700 dark:bg-red-400/15 dark:text-ui-text' : 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700'"
-                        @mouseenter="activeIndex = flatRows.indexOf(row)"
+                        @mousemove="onRowPointer($event, row)"
                         @click="commit(row)"
                     >
                         <span data-testid="search-row-name" class="block"><span
@@ -240,7 +260,7 @@ function highlightSegments(text, q) {
                     </li>
                 </template>
             </ul>
-            <div class="flex justify-end gap-3 border-t border-zinc-200 dark:border-zinc-700 px-4 py-2 text-[11px] text-ui-muted">
+            <div class="flex shrink-0 justify-end gap-3 border-t border-zinc-200 dark:border-zinc-700 px-4 py-2 text-[11px] text-ui-muted">
                 <span>{{ i18n.t('search.hint_navigate') }}</span>
                 <span>{{ i18n.t('search.hint_close') }}</span>
             </div>
