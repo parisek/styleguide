@@ -46,9 +46,9 @@ the import of Tailwind. Else these utilities and the colors can disagree.
 @custom-variant dark (&:where(.dark, .dark *));
 ```
 
-The values are the stock values. One differs: `--ring`. `--sidebar-ring` follows
-it. A stock control draws its focus ring at half opacity, and WCAG 2.1 (1.4.11)
-asks for 3:1.
+The values are the stock values. Two differ: `--ring`, which `--sidebar-ring`
+follows, and the light `--muted-foreground`. A stock control draws its focus ring
+at half opacity, and WCAG 2.1 (1.4.11) asks for 3:1.
 
 | Theme | Stock value | Contrast | Value here | Contrast |
 | --- | --- | --- | --- | --- |
@@ -57,6 +57,12 @@ asks for 3:1.
 
 The stock `destructive` button and an invalid field draw their own ring from
 `--destructive` and not from `--ring`. This table does not cover them.
+
+Normal text needs 4.5:1 (WCAG 2.1, 1.4.3). The stock light `--muted-foreground`,
+`oklch(0.552 0.016 285.938)`, has 4.39:1 on `--muted`, `--secondary` and
+`--accent`, which share one value. The value here, with the lightness 0.54, has
+4.61:1 on them and 5.08:1 on white. The dark value is the stock value, with
+5.66:1.
 
 ## Synchronization
 
