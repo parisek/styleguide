@@ -81,6 +81,13 @@ final class MaintenanceRenderer
      */
     public const FINGERPRINT_MARKER = '@screen-fingerprint';
 
+    /**
+     * The fingerprint of the first render, by locale.
+     *
+     * @var array<string, string>
+     */
+    private array $rendered = [];
+
     public function __construct(private Styleguide $styleguide, private string $templatesPath = '') {}
 
     /**
@@ -129,7 +136,7 @@ final class MaintenanceRenderer
         $hashes = [];
 
         foreach (['component', 'page'] as $namespace) {
-            $dirs = $this->styleguide->templateDirectories($namespace);
+            $dirs = $this->styleguide->templateDirectories($namespace, 'maintenance/maintenance.twig');
             // A host loader that reads no folder names none.
             if ([] === $dirs && '' !== $root) {
                 $dirs = [$root . '/' . $namespace];
@@ -199,6 +206,11 @@ final class MaintenanceRenderer
             ));
         }
 
+        // Twig and the catalogue read a file once, so a second render still
+        // shows the files of the first one. It must not carry the fingerprint
+        // of newer files, or an old screen would read as current.
+        $fingerprint = $this->rendered[$locale] ??= $this->fingerprint($locale);
+
         $html = $this->styleguide->renderTemplate($this->template(), [
             'stylesheet' => self::selfContain($css),
             'langcode' => $langcode,
@@ -211,7 +223,7 @@ final class MaintenanceRenderer
         return rtrim($html, "\n") . sprintf(
             "\n<!-- %s %s -->\n",
             self::FINGERPRINT_MARKER,
-            $this->fingerprint($locale),
+            $fingerprint,
         );
     }
 

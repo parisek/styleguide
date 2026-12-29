@@ -947,6 +947,9 @@ for the rendered locale, the document shell, and `MaintenanceRenderer`'s own
 Since 1.45.0 each file is read where the render finds it: a folder of
 `bootstrap.namespaces` and `bootstrap.translations_path` count too. A template
 that one of these files includes from another folder does not.
+Render in a new process after a change, as the command does: Twig and the
+catalogue read a file once, so a second `render()` of one `MaintenanceRenderer`
+repeats the old screen, with the old fingerprint.
 It deliberately does **not** cover the compiled stylesheet
 the file inlines — a fingerprint over the output would go stale on every
 unrelated CSS change and make the check a chore every pull request pays.
