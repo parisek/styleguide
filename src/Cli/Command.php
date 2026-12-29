@@ -645,13 +645,20 @@ final class Command
 
         // Written beside the target and renamed over it, so an interrupted or
         // short write never leaves a truncated front controller behind.
-        $temporary = @tempnam($dir, '.index.php.');
-        if ($temporary === false
-            || @file_put_contents($temporary, $contents) !== \strlen($contents)
-            // tempnam() creates 0600; the web server usually runs as another user.
-            || !@chmod($temporary, is_file($target) ? (fileperms($target) & 0o777) : 0o644)
+        // As in maintenance:render: a new file under a random name, and no chmod()
+        // on a path that somebody could swap. So the mode comes from the umask:
+        // that of the old file, or one that a web server under another user reads.
+        $temporary = $dir . '/.' . bin2hex(random_bytes(8)) . '.tmp';
+        $mode = is_file($target) ? (int) fileperms($target) & 0o777 : 0o644;
+        $umask = umask(0o777 & ~$mode);
+        $handle = @fopen($temporary, 'xb');
+        umask($umask);
+        $written = $handle === false ? false : @fwrite($handle, $contents);
+        if ($handle === false
+            || !fclose($handle)
+            || $written !== \strlen($contents)
             || !@rename($temporary, $target)) {
-            if (\is_string($temporary)) {
+            if ($handle !== false) {
                 @unlink($temporary);
             }
             fwrite($stderr, sprintf("Cannot write %s.\n", $target));

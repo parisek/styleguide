@@ -4229,7 +4229,11 @@ final class Styleguide
      */
     public static function absolutiseEntryAssets(string $html, string $assetsUrl): string
     {
-        return (string) preg_replace('~(\s(?:src|href)=")\./(?!/)~', '$1' . $assetsUrl, $html);
+        return (string) preg_replace_callback(
+            '~(\s(?:src|href)=")\./(?!/)~',
+            static fn(array $match): string => $match[1] . $assetsUrl,
+            $html,
+        );
     }
 
     /**

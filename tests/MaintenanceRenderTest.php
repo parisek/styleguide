@@ -264,6 +264,7 @@ final class MaintenanceRenderTest extends TestCase
     #[TestWith(['image-set('])]
     #[TestWith(['image-set(linear-gradient('])]
     #[TestWith(['@import '])]
+    #[TestWith(['url("a" '])]
     public function deep_nesting_takes_no_quadratic_time(string $open): void
     {
         $css = '.a{background:' . str_repeat($open, 20_000);
@@ -272,6 +273,15 @@ final class MaintenanceRenderTest extends TestCase
         MaintenanceRenderer::selfContain($css);
 
         self::assertLessThan(5, (hrtime(true) - $start) / 1e9);
+    }
+
+    #[Test]
+    public function an_address_inside_an_address_ends_with_its_own_bracket(): void
+    {
+        self::assertSame(
+            '.a{background:none}.b{color:red}',
+            MaintenanceRenderer::selfContain('.a{background:url("/x" url( "/y" f(url(/z))))}.b{color:red}'),
+        );
     }
 
     #[Test]
