@@ -10,7 +10,7 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ### Added
 
-- **A project can supply the tab title of the outage screen** (#310). The optional template `maintenance-title.twig` in the templates folder holds it, so the project's own string tools see the text. Before, the title was a string that only the package contained: an extractor that removes unused entries dropped its translation, and the next `maintenance:render` gave a translated page with an English title. Without the file the title is the same as before; a file with that name in the templates folder is now the title. **The packaged shell changed, so `maintenance:render --check` reports a committed screen as stale once: render it again.** A project with its own `maintenance-document.twig` and no title file sees no change.
+- **A project can supply the tab title of the outage screen** (#310). The optional template `maintenance-title.twig` in the templates folder holds it, so the project's own string tools see the text. Before, the title was a string that only the package contained: an extractor that removes unused entries dropped its translation, and the next `maintenance:render` gave a translated page with an English title. Without the file the title is the same as before; a file with that name in the templates folder is now the title. **The packaged shell changed, so `maintenance:render --check` reports a committed screen as stale once: render it again.** A project with its own `maintenance-document.twig` and no title file sees no change from this.
 
 ### Fixed
 
@@ -21,6 +21,7 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 - **A link in a variant's description opens, from the keyboard too, and no longer selects the variant.** The whole tile header was one button around it. Now only the name is. The link has an underline, as in the description bar.
 - **The list of problems opens when the sidebar is closed on a wide screen.** The warning mark of a tile opened a window without a size, and the page took no clicks until Escape.
 - **In the overview, a used component that the catalogue does not have is plain text.** It was a button that did nothing.
+- **`maintenance:render --check` sees a change in a configured folder** (#345). It looked for the templates and the catalogue in the conventional folders only. With `bootstrap.namespaces` or `bootstrap.translations_path` set to another folder, it called a changed screen current. The same is true for a short locale code (`--locale=cs` for `cs_CZ.mo`) and for the PHP API without a templates folder or without a locale. **Such a project can get one "stale" after the update: render the screen again.**
 
 ## [1.44.2] - 2026-12-26
 

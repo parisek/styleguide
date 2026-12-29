@@ -15,6 +15,7 @@ use Twig\Extension\EscaperExtension;
 use Twig\Extension\OptimizerExtension;
 use Twig\Loader\ChainLoader;
 use Twig\Loader\FilesystemLoader;
+use Twig\Loader\LoaderInterface;
 use Twig\RuntimeLoader\FactoryRuntimeLoader;
 use Twig\TwigFilter;
 use Twig\TwigFunction;
@@ -3468,6 +3469,97 @@ final class Styleguide
     public function hasTemplate(string $name): bool
     {
         return $this->twig->getLoader()->exists($name);
+    }
+
+    /**
+     * @internal Read by {@see MaintenanceRenderer}: the templates folder, the
+     *           strongest one of a list.
+     */
+    public function firstTemplatesPath(): string
+    {
+        return $this->roots->first();
+    }
+
+    /**
+     * @internal Read by {@see MaintenanceRenderer}: the source behind a name,
+     *           or null when there is none. It walks the loaders in the order
+     *           of Twig but reads the folders itself, because a folder loader
+     *           remembers a miss and a later render would not see a new file.
+     */
+    public function templateSource(string $name): ?string
+    {
+        [$namespace, $file] = str_starts_with($name, '@')
+            ? explode('/', substr($name, 1), 2)
+            : [FilesystemLoader::MAIN_NAMESPACE, $name];
+
+        $read = static function (LoaderInterface $loader) use (&$read, $name, $namespace, $file): ?string {
+            if ($loader instanceof ChainLoader) {
+                foreach ($loader->getLoaders() as $inner) {
+                    if (null !== $source = $read($inner)) {
+                        return $source;
+                    }
+                }
+
+                return null;
+            }
+            if ($loader instanceof FilesystemLoader) {
+                foreach ($loader->getPaths($namespace) as $path) {
+                    if (is_file($path . '/' . $file)) {
+                        return (string) file_get_contents($path . '/' . $file);
+                    }
+                }
+
+                return null;
+            }
+
+            return $loader->exists($name) ? $loader->getSourceContext($name)->getCode() : null;
+        };
+
+        return $read($this->twig->getLoader());
+    }
+
+    /**
+     * @internal Read by {@see MaintenanceRenderer}: the folders of a Twig
+     *           namespace in the order Twig searches them. Empty for a loader
+     *           that reads no folders.
+     *
+     * @return list<string>
+     */
+    public function templateDirectories(string $namespace): array
+    {
+        $collect = static function (LoaderInterface $loader) use (&$collect, $namespace): array {
+            return match (true) {
+                $loader instanceof FilesystemLoader => $loader->getPaths($namespace),
+                $loader instanceof ChainLoader => array_merge([], ...array_map($collect, array_values($loader->getLoaders()))),
+                default => [],
+            };
+        };
+
+        return array_values($collect($this->twig->getLoader()));
+    }
+
+    /**
+     * @internal Read by {@see MaintenanceRenderer}.
+     */
+    public function defaultLocale(): string
+    {
+        return (string) $this->config['default_locale'];
+    }
+
+    /**
+     * @internal Read by {@see MaintenanceRenderer}: the `.mo` file that
+     *           `translations_path` has for a locale, empty when it has none.
+     *           Null without a configured folder.
+     */
+    public function catalogueFile(string $locale): ?string
+    {
+        try {
+            return $this->translationCatalog === null ? null : $this->translationCatalog->fileFor($locale) ?? '';
+        } catch (\RuntimeException) {
+            // An ambiguous code. A screen that translates something fails in its
+            // render; one that translates nothing must keep working.
+            return '';
+        }
     }
 
     /**

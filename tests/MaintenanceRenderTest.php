@@ -7,9 +7,14 @@ namespace Parisek\Styleguide\Tests;
 use Parisek\Styleguide\Cli\Command;
 use Parisek\Styleguide\MaintenanceRenderer;
 use Parisek\Styleguide\Styleguide;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use Twig\Environment;
+use Twig\Loader\ArrayLoader;
+use Twig\Loader\ChainLoader;
+use Twig\Loader\FilesystemLoader;
 
 /**
  * Covers the offline outage render: `MaintenanceRenderer` and the
@@ -445,9 +450,14 @@ final class MaintenanceRenderTest extends TestCase
         self::assertStringContainsString('<title>The site is briefly unavailable</title>', $renderer->render('', 'en'));
         unlink($this->tempDir . '/templates/page/maintenance/title.twig');
 
-        $before = $this->runCli(['lint', $this->tempDir . '/templates']);
+        $lint = ['lint', '--no-render', '--templates=' . $this->tempDir . '/templates'];
+        $before = $this->runCli($lint);
         file_put_contents($this->tempDir . '/templates/maintenance-title.twig', "Back soon\n");
-        self::assertSame($before, $this->runCli(['lint', $this->tempDir . '/templates']));
+        self::assertSame($before, $this->runCli($lint));
+
+        // The page folder is where lint does look: the comparison can fail.
+        file_put_contents($this->tempDir . '/templates/page/maintenance/title.twig', "Back soon\n");
+        self::assertNotSame($before, $this->runCli($lint));
     }
 
     /**
@@ -487,22 +497,384 @@ final class MaintenanceRenderTest extends TestCase
         self::assertStringContainsString('<h1>Ours</h1>', $html);
     }
 
+    /**
+     * Every file the screen is made of, in every place the configuration can
+     * put it: an edit must change the fingerprint.
+     *
+     * @param array<string, string> $files
+     */
     #[Test]
-    public function an_edit_of_the_title_file_is_a_change_with_any_shell(): void
+    #[DataProvider('editedInputs')]
+    public function an_edit_of_any_input_is_a_change(string $bootstrap, array $files, string $edited): void
     {
-        $templates = $this->tempDir . '/templates';
-        $renderer = new MaintenanceRenderer(Styleguide::fromYaml($this->tempDir . '/styleguide.yaml'), $templates);
-        $title = $templates . '/maintenance-title.twig';
-
-        foreach ([null, "{% include 'maintenance-document.twig' %}"] as $shell) {
-            if ($shell !== null) {
-                file_put_contents($templates . '/maintenance-document.twig', $shell);
+        $config = $this->tempDir . '/styleguide.yaml';
+        file_put_contents($config, str_replace("bootstrap:\n", "bootstrap:\n" . $bootstrap, (string) file_get_contents($config)));
+        foreach ($files + [$edited => 'One'] as $file => $content) {
+            if (!is_dir(dirname($this->tempDir . '/' . $file))) {
+                mkdir(dirname($this->tempDir . '/' . $file), 0777, true);
             }
-            file_put_contents($title, 'One');
-            $one = $renderer->fingerprint();
-            file_put_contents($title, 'Two');
-            self::assertNotSame($one, $renderer->fingerprint());
+            file_put_contents($this->tempDir . '/' . $file, $content);
         }
+
+        // Both ways to build the renderer: the command names the templates
+        // folder, the documented PHP example does not.
+        $fingerprints = fn(): array => [
+            (new MaintenanceRenderer(Styleguide::fromYaml($config), $this->tempDir . '/templates'))->fingerprint('en_US'),
+            (new MaintenanceRenderer(Styleguide::fromYaml($config)))->fingerprint(),
+        ];
+        [$command, $api] = $fingerprints();
+        self::assertSame($command, $api);
+
+        file_put_contents($this->tempDir . '/' . $edited, 'Two');
+        [$commandAfter, $apiAfter] = $fingerprints();
+
+        self::assertNotSame($command, $commandAfter);
+        self::assertNotSame($api, $apiAfter);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, string>, string}>
+     */
+    public static function editedInputs(): iterable
+    {
+        $catalogue = "  translations_path: lang\n";
+        yield 'page' => [$catalogue, ['lang/en_US.mo' => ''], 'templates/page/maintenance/maintenance.twig'];
+        yield 'page in another folder' => [$catalogue . "  namespaces: { page: pages }\n", ['lang/en_US.mo' => ''], 'pages/maintenance/maintenance.twig'];
+        yield 'component' => [$catalogue, ['lang/en_US.mo' => ''], 'templates/component/maintenance/maintenance.twig'];
+        yield 'title' => [$catalogue, ['lang/en_US.mo' => ''], 'templates/maintenance-title.twig'];
+        yield 'title in another folder' => [$catalogue . "  namespaces: { project: theme }\n", ['lang/en_US.mo' => ''], 'theme/maintenance-title.twig'];
+        yield 'title beside a project shell' => [
+            $catalogue,
+            ['lang/en_US.mo' => '', 'templates/maintenance-document.twig' => "{% include 'maintenance-document.twig' %}"],
+            'templates/maintenance-title.twig',
+        ];
+        yield 'project shell' => [$catalogue, ['lang/en_US.mo' => ''], 'templates/maintenance-document.twig'];
+        yield 'configured catalogue' => [$catalogue, [], 'lang/en_US.mo'];
+        yield 'component in another folder' => [$catalogue . "  namespaces: { component: parts }\n", ['lang/en_US.mo' => ''], 'parts/maintenance/maintenance.yaml'];
+        yield 'usual component beside a configured one' => [
+            $catalogue . "  namespaces: { component: parts }\n",
+            ['lang/en_US.mo' => '', 'parts/maintenance/maintenance.twig' => 'Other'],
+            'templates/component/maintenance/maintenance.twig',
+        ];
+        yield 'usual shell beside a configured one' => [
+            $catalogue . "  namespaces: { project: theme }\n",
+            ['lang/en_US.mo' => '', 'theme/maintenance-document.twig' => 'Other'],
+            'templates/maintenance-document.twig',
+        ];
+        yield 'usual catalogue beside a configured one' => [$catalogue, ['lang/en_US.mo' => ''], 'translations/en_US.mo'];
+        yield 'yml file' => [$catalogue, ['lang/en_US.mo' => ''], 'templates/component/maintenance/maintenance.yml'];
+        yield 'usual title beside a configured one' => [
+            $catalogue . "  namespaces: { project: theme }\n",
+            ['lang/en_US.mo' => '', 'theme/maintenance-title.twig' => 'Other'],
+            'templates/maintenance-title.twig',
+        ];
+        yield 'folder with brackets' => [$catalogue . "  namespaces: { page: 'pages[1]' }\n", ['lang/en_US.mo' => ''], 'pages[1]/maintenance/maintenance.twig'];
+    }
+
+    /**
+     * @param array<string, string> $catalogues
+     */
+    private function rendererWithCatalogues(string $locale, array $catalogues, ?string $folder = 'lang'): MaintenanceRenderer
+    {
+        $config = $this->tempDir . '/catalogues.yaml';
+        $set = "default_locale: $locale\n" . ($folder !== null ? "  translations_path: $folder\n" : '');
+        file_put_contents($config, str_replace("default_locale: en_US\n", $set, (string) file_get_contents($this->tempDir . '/styleguide.yaml')));
+        foreach ($catalogues as $file => $content) {
+            if (!is_dir(dirname($this->tempDir . '/' . $file))) {
+                mkdir(dirname($this->tempDir . '/' . $file));
+            }
+            file_put_contents($this->tempDir . '/' . $file, $content);
+        }
+
+        return new MaintenanceRenderer(Styleguide::fromYaml($config), $this->tempDir . '/templates');
+    }
+
+    #[Test]
+    public function the_catalogue_is_the_one_of_the_named_locale(): void
+    {
+        $files = ['lang/en_US.mo' => 'en', 'lang/cs_CZ.mo' => 'cs'];
+        $before = $this->rendererWithCatalogues('en_US', $files);
+        [$english, $czech] = [$before->fingerprint('en_US'), $before->fingerprint('cs_CZ')];
+
+        $after = $this->rendererWithCatalogues('en_US', ['lang/cs_CZ.mo' => 'cs, edited']);
+
+        self::assertSame($english, $after->fingerprint('en_US'));
+        self::assertNotSame($czech, $after->fingerprint('cs_CZ'));
+        self::assertSame($after->fingerprint('cs_CZ'), $after->fingerprint('cs'));
+    }
+
+    /**
+     * The render does not look in the conventional folder either.
+     */
+    #[Test]
+    public function a_configured_folder_does_not_fall_back_to_the_conventional_one(): void
+    {
+        $before = $this->rendererWithCatalogues('cs_CZ', ['lang/cs_CZ.mo' => 'cs', 'translations/cs_CZ.mo' => 'cs'])->fingerprint('cs_CZ');
+        unlink($this->tempDir . '/lang/cs_CZ.mo');
+
+        self::assertNotSame($before, $this->rendererWithCatalogues('cs_CZ', [])->fingerprint('cs_CZ'));
+    }
+
+    #[Test]
+    #[TestWith(['lang'])]
+    #[TestWith([null])]
+    public function an_empty_locale_is_the_default_one(?string $folder): void
+    {
+        $renderer = $this->rendererWithCatalogues('cs_CZ', ['translations/cs_CZ.mo' => 'cs', 'lang/cs_CZ.mo' => 'other'], $folder);
+
+        self::assertSame($renderer->fingerprint('cs_CZ'), $renderer->fingerprint());
+        // The documented PHP example names no templates folder; the command checks its file.
+        self::assertSame($renderer->fingerprint(), (new MaintenanceRenderer(Styleguide::fromYaml($this->tempDir . '/catalogues.yaml')))->fingerprint());
+        self::assertNotSame($renderer->fingerprint('en_US'), $renderer->fingerprint());
+    }
+
+    #[Test]
+    public function an_ambiguous_locale_does_not_stop_a_screen_that_translates_nothing(): void
+    {
+        file_put_contents($this->tempDir . '/templates/maintenance-document.twig', "<title>Own shell</title>\n");
+        $renderer = $this->rendererWithCatalogues('pt', ['lang/pt_BR.mo' => 'br', 'lang/pt_PT.mo' => 'pt']);
+
+        self::assertStringContainsString('<title>Own shell</title>', $renderer->render('', 'pt', 'pt'));
+    }
+
+    /**
+     * Asking for the fingerprint must not change what a later render finds.
+     */
+    #[Test]
+    public function a_fingerprint_does_not_hide_a_file_that_is_added_before_the_render(): void
+    {
+        $config = $this->tempDir . '/styleguide.yaml';
+        $renderer = new MaintenanceRenderer(Styleguide::fromYaml($config));
+        $before = $renderer->fingerprint();
+        file_put_contents($this->tempDir . '/templates/maintenance-title.twig', 'Back soon');
+        file_put_contents($this->tempDir . '/templates/maintenance-document.twig', "Own shell {% include 'maintenance-document.twig' %}");
+
+        self::assertNotSame($before, $renderer->fingerprint());
+        $html = $renderer->render('', 'en');
+
+        self::assertStringContainsString('Own shell', $html);
+        self::assertStringContainsString('<title>Back soon</title>', $html);
+        self::assertSame((new MaintenanceRenderer(Styleguide::fromYaml($config)))->fingerprint(), MaintenanceRenderer::fingerprintOf($html));
+    }
+
+    /**
+     * The render fails without the folder, so a copy in the conventional place
+     * must not make the committed screen read as current.
+     */
+    /**
+     * A page in the configured folder can include the usual file by path.
+     */
+    #[Test]
+    public function a_usual_file_that_is_gone_is_a_change_beside_an_equal_configured_one(): void
+    {
+        $config = $this->tempDir . '/styleguide.yaml';
+        file_put_contents($config, str_replace("bootstrap:\n", "bootstrap:\n  namespaces: { page: pages }\n", (string) file_get_contents($config)));
+        mkdir($this->tempDir . '/pages/maintenance', 0777, true);
+        foreach (['pages', 'templates/page'] as $folder) {
+            file_put_contents($this->tempDir . "/$folder/maintenance/note.twig", 'same');
+        }
+        $fingerprint = static fn(): string => (new MaintenanceRenderer(Styleguide::fromYaml($config)))->fingerprint();
+        $before = $fingerprint();
+        unlink($this->tempDir . '/templates/page/maintenance/note.twig');
+
+        self::assertNotSame($before, $fingerprint());
+    }
+
+    #[Test]
+    #[TestWith(['page'])]
+    #[TestWith(['component'])]
+    public function a_configured_template_folder_that_is_gone_is_a_change(string $namespace): void
+    {
+        $config = $this->tempDir . '/styleguide.yaml';
+        file_put_contents($config, str_replace("bootstrap:\n", "bootstrap:\n  namespaces: { $namespace: pages }\n", (string) file_get_contents($config)));
+        foreach ([$this->tempDir . '/pages/maintenance', $this->tempDir . "/templates/$namespace/maintenance"] as $folder) {
+            if (!is_dir($folder)) {
+                mkdir($folder, 0777, true);
+            }
+            file_put_contents($folder . '/maintenance.twig', 'same');
+        }
+        $renderer = fn(): MaintenanceRenderer => new MaintenanceRenderer(Styleguide::fromYaml($config), $this->tempDir . '/templates');
+        $before = $renderer()->fingerprint();
+        rename($this->tempDir . '/pages', $this->tempDir . '/gone');
+
+        self::assertNotSame($before, $renderer()->fingerprint());
+    }
+
+    /**
+     * @param array<string, string> $edit
+     */
+    #[Test]
+    #[TestWith([['@project/maintenance-title.twig' => 'Two']])]
+    #[TestWith([['@page/maintenance/maintenance.twig' => 'Two']])]
+    public function a_host_loader_without_folders_is_covered(array $edit): void
+    {
+        $fingerprint = fn(array $edit): string => (new MaintenanceRenderer(new Styleguide([
+            'twig' => new Environment(new ArrayLoader($edit + ['@project/maintenance-title.twig' => 'One', '@page/maintenance/maintenance.twig' => 'One'])),
+            'templates_path' => $this->tempDir . '/templates',
+            'static_path' => $this->tempDir,
+            'config_yaml' => $this->tempDir . '/styleguide.yaml',
+        ]), $this->tempDir . '/templates'))->fingerprint();
+        $before = $fingerprint([]);
+
+        self::assertNotSame($before, $fingerprint($edit));
+
+        // The files that such a loader most likely reads.
+        file_put_contents($this->tempDir . '/templates/page/maintenance/partial.twig', 'edited');
+        self::assertNotSame($before, $fingerprint([]));
+    }
+
+    /**
+     * A chain asks its loaders in order, so its first page wins; the partial
+     * beside the second one counts too.
+     */
+    #[Test]
+    public function a_host_chain_of_loaders_is_covered(): void
+    {
+        $fingerprint = function (string $page): string {
+            $folders = new FilesystemLoader();
+            $folders->addPath($this->tempDir . '/theme', 'page');
+            $chain = new ChainLoader([new ArrayLoader(['@page/maintenance/maintenance.twig' => $page]), $folders]);
+
+            return (new MaintenanceRenderer(new Styleguide([
+                'twig' => new Environment($chain),
+                'templates_path' => $this->tempDir . '/templates',
+                'static_path' => $this->tempDir,
+                'config_yaml' => $this->tempDir . '/styleguide.yaml',
+            ])))->fingerprint();
+        };
+        mkdir($this->tempDir . '/theme/maintenance', 0777, true);
+        file_put_contents($this->tempDir . '/theme/maintenance/maintenance.twig', 'hidden');
+        $before = $fingerprint('One');
+
+        self::assertNotSame($before, $fingerprint('Two'));
+        file_put_contents($this->tempDir . '/theme/maintenance/maintenance.twig', 'hidden, edited');
+        self::assertSame($before, $fingerprint('One'));
+        file_put_contents($this->tempDir . '/theme/maintenance/partial.twig', 'new');
+        self::assertNotSame($before, $fingerprint('One'));
+    }
+
+    /**
+     * Twig counts the folder from the root of the loader and does not tell that
+     * root, so only the templates folder leads to the file.
+     */
+    #[Test]
+    #[TestWith(['maintenance-title.twig'])]
+    #[TestWith(['maintenance-document.twig'])]
+    public function a_usual_file_is_covered_when_the_host_names_its_folder_relatively(string $file): void
+    {
+        $loader = new FilesystemLoader([], $this->tempDir);
+        $loader->addPath('templates', 'project');
+        $renderer = new MaintenanceRenderer(new Styleguide([
+            'twig' => new Environment($loader),
+            'templates_path' => $this->tempDir . '/templates',
+            'static_path' => $this->tempDir,
+            'config_yaml' => $this->tempDir . '/styleguide.yaml',
+        ]));
+        file_put_contents($this->tempDir . '/templates/' . $file, 'One');
+        $before = $renderer->fingerprint();
+        file_put_contents($this->tempDir . '/templates/' . $file, 'Two');
+
+        self::assertNotSame($before, $renderer->fingerprint());
+    }
+
+    #[Test]
+    public function every_folder_of_a_list_is_covered(): void
+    {
+        $config = $this->tempDir . '/styleguide.yaml';
+        file_put_contents($config, preg_replace('/^  templates_path: .*$/m', '  templates_path: [brand, templates]', (string) file_get_contents($config)));
+        mkdir($this->tempDir . '/brand/page/maintenance', 0777, true);
+        $fingerprint = static fn(): string => (new MaintenanceRenderer(Styleguide::fromYaml($config)))->fingerprint();
+        $before = $fingerprint();
+
+        file_put_contents($this->tempDir . '/templates/page/maintenance/maintenance.twig', 'edited');
+        self::assertNotSame($before, $base = $fingerprint());
+        file_put_contents($this->tempDir . '/brand/page/maintenance/maintenance.twig', 'stronger');
+        self::assertNotSame($base, $fingerprint());
+    }
+
+    #[Test]
+    public function the_command_renders_and_checks_the_named_locale(): void
+    {
+        $this->rendererWithCatalogues('en_US', ['lang/cs_CZ.mo' => self::mo(['' => "Content-Type: text/plain; charset=UTF-8\n", 'The site is briefly unavailable' => 'Mimo provoz'])]);
+        $argv = ['maintenance:render', '--config=' . $this->tempDir . '/catalogues.yaml', '--locale=cs_CZ'];
+
+        self::assertSame(0, $this->runCli($argv)[0]);
+        self::assertStringContainsString('<title>Mimo provoz</title>', (string) file_get_contents($this->tempDir . '/templates/' . MaintenanceRenderer::OUTPUT_RELATIVE));
+        self::assertSame(0, $this->runCli([...$argv, '--check'])[0]);
+
+        file_put_contents($this->tempDir . '/lang/cs_CZ.mo', 'edited');
+        self::assertSame(1, $this->runCli([...$argv, '--check'])[0]);
+    }
+
+    /**
+     * The value itself: a screen that a project committed must not read as
+     * stale because the package builds the same fingerprint another way.
+     */
+    #[Test]
+    public function the_fingerprint_of_an_unchanged_project_shell_stays(): void
+    {
+        file_put_contents($this->tempDir . '/templates/maintenance-document.twig', "<title>Own shell</title>\n");
+        $renderer = new MaintenanceRenderer(Styleguide::fromYaml($this->tempDir . '/styleguide.yaml'), $this->tempDir . '/templates');
+
+        self::assertSame('135fa4680e51c5ca52d68e60dbaab202', $renderer->fingerprint('en_US'));
+    }
+
+    /**
+     * The same for the packaged shell, whose hash changes with the package.
+     */
+    #[Test]
+    public function the_fingerprint_of_a_usual_project_is_made_of_its_files(): void
+    {
+        $page = $this->tempDir . '/templates/page/maintenance/maintenance.twig';
+        $expected = implode("\n", [
+            'renderer:' . MaintenanceRenderer::RENDERER_VERSION,
+            'catalogue:absent',
+            'page/maintenance/maintenance.twig:' . hash_file('sha256', $page),
+            'shell:' . hash_file('sha256', __DIR__ . '/../templates/' . MaintenanceRenderer::PACKAGE_TEMPLATE),
+        ]);
+        $renderer = new MaintenanceRenderer(Styleguide::fromYaml($this->tempDir . '/styleguide.yaml'), $this->tempDir . '/templates');
+
+        self::assertSame(substr(hash('sha256', $expected), 0, 32), $renderer->fingerprint('en_US'));
+    }
+
+    #[Test]
+    #[TestWith([null])]
+    #[TestWith(["{# empty #}\n"])]
+    public function the_default_title_is_translated_without_a_context(?string $file): void
+    {
+        $config = $this->tempDir . '/styleguide.yaml';
+        file_put_contents($config, str_replace("default_locale: en_US\n", "default_locale: cs_CZ\n  translations_path: lang\n", (string) file_get_contents($config)));
+        mkdir($this->tempDir . '/lang');
+        file_put_contents($this->tempDir . '/lang/cs_CZ.mo', self::mo([
+            '' => "Content-Type: text/plain; charset=UTF-8\n",
+            'The site is briefly unavailable' => 'Web je mimo provoz',
+        ]));
+        if ($file !== null) {
+            file_put_contents($this->tempDir . '/templates/maintenance-title.twig', $file);
+        }
+
+        $html = (new MaintenanceRenderer(Styleguide::fromYaml($config)))->render('', 'cs');
+
+        self::assertStringContainsString('<title>Web je mimo provoz</title>', $html);
+    }
+
+    /**
+     * A little-endian `.mo` file.
+     *
+     * @param array<string, string> $entries sorted by msgid, as gettext writes them
+     */
+    private static function mo(array $entries): string
+    {
+        $count = count($entries);
+        $strings = [...array_map(strval(...), array_keys($entries)), ...array_values($entries)];
+        $offset = 28 + 16 * $count;
+        $table = $data = '';
+        foreach ($strings as $string) {
+            $table .= pack('VV', strlen($string), $offset + strlen($data));
+            $data .= $string . "\0";
+        }
+
+        return pack('V7', 0x950412de, 0, $count, 28, 28 + 8 * $count, 0, 0) . $table . $data;
     }
 
     #[Test]

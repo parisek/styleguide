@@ -113,6 +113,14 @@ final class TranslationCatalog
     }
 
     /**
+     * The `.mo` file that a requested locale reads, or null when it reads none.
+     */
+    public function fileFor(string $requested): ?string
+    {
+        return $this->catalogueFiles[$this->resolveLocaleCode($requested) ?? ''] ?? null;
+    }
+
+    /**
      * Resolve a requested locale code (either form) to the exact discovered
      * catalogue code, or null when nothing matches. Throws when a bare
      * two-letter (or otherwise non-exact) code matches more than one
