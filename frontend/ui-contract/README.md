@@ -30,8 +30,8 @@ after `tokens.css`. The `--ui-*` names keep their values, and both sets can stay
 side by side while a tool moves from one to the other.
 
 Import it only when the tool uses stock components. The file sets the radius
-scale, so `rounded-sm` to `rounded-4xl` change in the whole tool. The styleguide
-does not import it yet.
+scale, so every radius utility of Tailwind changes in the whole tool. The
+styleguide does not import it yet.
 
 The values are the stock values. One differs: `--ring`. A stock control draws its
 focus ring at half opacity, and WCAG 2.1 (1.4.11) asks for 3:1.
