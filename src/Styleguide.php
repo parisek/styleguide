@@ -3473,7 +3473,9 @@ final class Styleguide
 
     /**
      * @internal Read by {@see MaintenanceRenderer}: the source that the loader
-     *           gives for a name, or null when it has none.
+     *           gives for a name, or null when it has none. The loader
+     *           remembers a miss, as it does for a render of this instance: a
+     *           file added later is in neither, so the two stay in step.
      */
     public function templateSource(string $name): ?string
     {
@@ -3504,12 +3506,26 @@ final class Styleguide
 
     /**
      * @internal Read by {@see MaintenanceRenderer}: the `.mo` file behind a
-     *           locale, `default_locale` for an empty one. Null without a
-     *           configured catalogue for it.
+     *           locale, `default_locale` for an empty one. Empty when there is
+     *           none.
+     *
+     * @param string $hostFolder where to look when no `translations_path` is
+     *                           set. A configured folder never falls back to it.
      */
-    public function catalogueFile(string $locale = ''): ?string
+    public function catalogueFile(string $locale, string $hostFolder): string
     {
-        return $this->translationCatalog?->fileFor('' !== $locale ? $locale : (string) $this->config['default_locale']);
+        $locale = '' !== $locale ? $locale : (string) $this->config['default_locale'];
+        if ($this->translationCatalog === null) {
+            return '' !== $hostFolder ? $hostFolder . '/' . $locale . '.mo' : '';
+        }
+
+        try {
+            return $this->translationCatalog->fileFor($locale) ?? '';
+        } catch (\RuntimeException) {
+            // An ambiguous code. A screen that translates something fails in its
+            // render; one that translates nothing must keep working.
+            return '';
+        }
     }
 
     /**

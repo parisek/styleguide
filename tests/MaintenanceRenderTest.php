@@ -546,6 +546,94 @@ final class MaintenanceRenderTest extends TestCase
         ];
         yield 'project shell' => [$catalogue, ['lang/en_US.mo' => ''], 'templates/maintenance-document.twig'];
         yield 'configured catalogue' => [$catalogue, [], 'lang/en_US.mo'];
+        yield 'component in another folder' => [$catalogue . "  namespaces: { component: parts }\n", ['lang/en_US.mo' => ''], 'parts/maintenance/maintenance.yaml'];
+        yield 'folder with brackets' => [$catalogue . "  namespaces: { page: 'pages[1]' }\n", ['lang/en_US.mo' => ''], 'pages[1]/maintenance/maintenance.twig'];
+    }
+
+    /**
+     * @param array<string, string> $catalogues
+     */
+    private function rendererWithCatalogues(string $locale, array $catalogues, ?string $folder = 'lang'): MaintenanceRenderer
+    {
+        $config = $this->tempDir . '/catalogues.yaml';
+        $set = "default_locale: $locale\n" . ($folder !== null ? "  translations_path: $folder\n" : '');
+        file_put_contents($config, str_replace("default_locale: en_US\n", $set, (string) file_get_contents($this->tempDir . '/styleguide.yaml')));
+        foreach ($catalogues as $file => $content) {
+            if (!is_dir(dirname($this->tempDir . '/' . $file))) {
+                mkdir(dirname($this->tempDir . '/' . $file));
+            }
+            file_put_contents($this->tempDir . '/' . $file, $content);
+        }
+
+        return new MaintenanceRenderer(Styleguide::fromYaml($config), $this->tempDir . '/templates');
+    }
+
+    #[Test]
+    public function the_catalogue_is_the_one_of_the_named_locale(): void
+    {
+        $files = ['lang/en_US.mo' => 'en', 'lang/cs_CZ.mo' => 'cs'];
+        $before = $this->rendererWithCatalogues('en_US', $files);
+        [$english, $czech] = [$before->fingerprint('en_US'), $before->fingerprint('cs_CZ')];
+
+        $after = $this->rendererWithCatalogues('en_US', ['lang/cs_CZ.mo' => 'cs, edited']);
+
+        self::assertSame($english, $after->fingerprint('en_US'));
+        self::assertNotSame($czech, $after->fingerprint('cs_CZ'));
+        self::assertSame($after->fingerprint('cs_CZ'), $after->fingerprint('cs'));
+    }
+
+    /**
+     * The render does not look in the conventional folder either.
+     */
+    #[Test]
+    public function a_configured_folder_does_not_fall_back_to_the_conventional_one(): void
+    {
+        $before = $this->rendererWithCatalogues('cs_CZ', ['lang/cs_CZ.mo' => 'cs', 'translations/cs_CZ.mo' => 'cs'])->fingerprint('cs_CZ');
+        unlink($this->tempDir . '/lang/cs_CZ.mo');
+
+        self::assertNotSame($before, $this->rendererWithCatalogues('cs_CZ', [])->fingerprint('cs_CZ'));
+    }
+
+    #[Test]
+    #[TestWith(['lang'])]
+    #[TestWith([null])]
+    public function an_empty_locale_is_the_default_one(?string $folder): void
+    {
+        $renderer = $this->rendererWithCatalogues('cs_CZ', ['translations/cs_CZ.mo' => 'cs', 'lang/cs_CZ.mo' => 'other'], $folder);
+
+        self::assertSame($renderer->fingerprint('cs_CZ'), $renderer->fingerprint());
+        self::assertNotSame($renderer->fingerprint('en_US'), $renderer->fingerprint());
+    }
+
+    #[Test]
+    public function an_ambiguous_locale_does_not_stop_a_screen_that_translates_nothing(): void
+    {
+        file_put_contents($this->tempDir . '/templates/maintenance-document.twig', "<title>Own shell</title>\n");
+        $renderer = $this->rendererWithCatalogues('pt', ['lang/pt_BR.mo' => 'br', 'lang/pt_PT.mo' => 'pt']);
+
+        self::assertStringContainsString('<title>Own shell</title>', $renderer->render('', 'pt', 'pt'));
+    }
+
+    /**
+     * Twig remembers that a file was missing. The fingerprint must not name a
+     * file that the same render did not read: the screen would lack the title
+     * and still read as current.
+     */
+    #[Test]
+    public function a_title_added_during_the_life_of_a_renderer_leaves_its_render_stale(): void
+    {
+        $config = $this->tempDir . '/styleguide.yaml';
+        $renderer = new MaintenanceRenderer(Styleguide::fromYaml($config));
+        $renderer->fingerprint();
+        file_put_contents($this->tempDir . '/templates/maintenance-title.twig', 'Back soon');
+
+        $html = $renderer->render('', 'en');
+
+        self::assertStringNotContainsString('Back soon', $html);
+        self::assertNotSame(
+            (new MaintenanceRenderer(Styleguide::fromYaml($config)))->fingerprint(),
+            MaintenanceRenderer::fingerprintOf($html),
+        );
     }
 
     /**

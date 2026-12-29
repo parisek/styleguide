@@ -136,11 +136,15 @@ final class MaintenanceRenderer
             }
             // Strongest folder first, as Twig searches them.
             foreach ($dirs as $dir) {
-                foreach (glob($dir . '/maintenance/*.{twig,yaml,yml}', GLOB_BRACE) ?: [] as $path) {
+                // Not glob(): it would read brackets in a folder name as a pattern.
+                $folder = $dir . '/maintenance';
+                foreach (is_dir($folder) ? (scandir($folder) ?: []) : [] as $file) {
                     // The rendered .html lives in one of these directories and
                     // is the thing being checked — hashing it into its own
                     // fingerprint would make every file agree with itself.
-                    $hashes[$namespace . '/maintenance/' . basename($path)] ??= self::hashOf($path);
+                    if (preg_match('/^[^.].*\.(twig|yaml|yml)$/', $file) === 1) {
+                        $hashes[$namespace . '/maintenance/' . $file] ??= self::hashOf($folder . '/' . $file);
+                    }
                 }
             }
         }
@@ -155,12 +159,12 @@ final class MaintenanceRenderer
             $hashes['title'] = hash('sha256', $title);
         }
 
-        $catalogue = $this->styleguide->catalogueFile($locale);
-        if (null !== $catalogue || '' !== $locale) {
-            // Without a catalogue of ours the host translates: the
-            // conventional folder is the best guess there is.
-            $hashes['catalogue'] = self::hashOf($catalogue ?? $root . '/../translations/' . $locale . '.mo');
-        }
+        // Without a configured folder the host translates: the conventional
+        // one is the best guess there is.
+        $hashes['catalogue'] = self::hashOf($this->styleguide->catalogueFile(
+            $locale,
+            '' !== $root ? $root . '/../translations' : '',
+        ));
 
         ksort($hashes);
 
