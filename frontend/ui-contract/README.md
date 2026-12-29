@@ -43,9 +43,10 @@ python3 scripts/ui-contract.py sync --to ../test-kit/frontend/ui-contract
 
 `sync` copies `contract.json`, the files that it lists and the licence, and
 writes `provenance.json`. It takes a commit of `origin/main` only. It writes
-nothing when a file of the copy was edited, when the receiver lists local
-changes, or when the contract changed without a higher version. `check` writes
-nothing at all. An older version passes; the output names the newer one.
+nothing when the copy or its record differs from the recorded commit, when the
+receiver lists local changes, or when the contract changed without a higher
+version. `check` writes nothing at all. An older version passes; the output
+names the newer one.
 
 The source commit belongs in receiver metadata, not in this source manifest.
 This avoids a self-referencing commit hash. Build distributions independently.

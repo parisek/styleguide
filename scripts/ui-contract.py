@@ -17,8 +17,8 @@ hash of each file.
 `check` writes nothing. It fails when a file of the copy is not the one of the
 recorded commit. An older version is allowed: it only says so.
 
-`sync` stops before it writes anything when a file of the copy was edited, when
-provenance.json lists local changes, when the version would go down, or when the
+`sync` stops before it writes anything when a file of the copy or its record is
+not the one of the recorded commit, when provenance.json lists local changes, when the version would go down, or when the
 contract changed under the same version. The same commit gives the same bytes. A
 copy whose files are current stays as it is, with the commit it names.
 
@@ -31,9 +31,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -54,10 +56,20 @@ class Failure(Exception):
 
 
 def git(repo: Path, *args: str) -> bytes:
-    result = subprocess.run(["git", "-C", str(repo), *args], capture_output=True)
+    # A partial clone would fetch a missing file by itself.
+    env = os.environ | {"GIT_NO_LAZY_FETCH": "1"}
+    result = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, env=env)
     if result.returncode != 0:
         raise Failure(f"git {args[0]} failed: {result.stderr.decode(errors='replace').strip()}")
     return result.stdout
+
+
+def regular_file(repo: Path, commit: str, path: str) -> bytes:
+    """The bytes of a file; `git show` also answers for a folder and for a link."""
+    entry = git(repo, "ls-tree", commit, "--", path).decode()
+    if not entry.startswith(("100644 ", "100755 ")):
+        raise Failure(f"{path} is not a regular file in {commit}")
+    return git(repo, "show", f"{commit}:{path}")
 
 
 def digest(content: bytes) -> str:
@@ -95,7 +107,7 @@ class Contract:
         if on_main.returncode != 0:
             raise Failure(f"commit {self.commit} is not on origin/main of this checkout; fetch first, or merge it")
 
-        manifest = git(repo, "show", f"{self.commit}:{FOLDER}/{MANIFEST}")
+        manifest = regular_file(repo, self.commit, f"{FOLDER}/{MANIFEST}")
         data = json_object(manifest, MANIFEST)
         self.version = version_of(data.get("version"), MANIFEST)
 
@@ -104,13 +116,16 @@ class Contract:
         names = data.get("files")
         if not isinstance(names, list) or not names:
             raise Failure(f"{MANIFEST} lists no files")
+        # On some disks a.css and A.css are one file.
+        taken = {name.casefold() for name in (MANIFEST, PROVENANCE, LICENSE)}
         for name in names:
-            if not isinstance(name, str) or not PLAIN_NAME.fullmatch(name) or name in (MANIFEST, PROVENANCE, LICENSE):
+            if not isinstance(name, str) or not PLAIN_NAME.fullmatch(name) or name.casefold() in taken:
                 raise Failure(f"{MANIFEST} lists a file that cannot be copied: {name!r}")
+            taken.add(name.casefold())
 
-        self.files = {name: git(repo, "show", f"{self.commit}:{FOLDER}/{name}") for name in names}
+        self.files = {name: regular_file(repo, self.commit, f"{FOLDER}/{name}") for name in names}
         self.files[MANIFEST] = manifest
-        self.licence = git(repo, "show", f"{self.commit}:{LICENSE}")
+        self.licence = regular_file(repo, self.commit, LICENSE)
 
     def hashes(self) -> dict[str, str]:
         return {name: digest(content) for name, content in self.files.items()}
@@ -169,15 +184,38 @@ class Copy:
         contents = {name: read(self.folder / name) for name in self.hashes}
         return [name for name, content in contents.items() if content is None or digest(content) != self.hashes[name]]
 
+    def problems(self, source: Contract) -> list[str]:
+        """What differs from SOURCE, the contract of the recorded commit.
+
+        The record alone proves nothing: whoever edits a file can edit its hash.
+        """
+        problems = [f"{name} is not the recorded file" for name in self.edited()]
+        if self.hashes != source.hashes() or self.version != source.version:
+            problems.append(f"{PROVENANCE} does not match commit {self.commit}")
+        return problems
+
+
+def write(folder: Path, files: dict[str, bytes], old: set[str]) -> None:
+    """Replace FILES in their order and remove OLD, or change nothing when FILES cannot be written.
+
+    A new file takes the place of the old one, so another name of the old file
+    (a hard link) keeps its content.
+    """
+    with tempfile.TemporaryDirectory(prefix=".ui-contract-", dir=folder) as staging:
+        for name, content in files.items():
+            (Path(staging) / name).write_bytes(content)
+        for name in files:
+            os.replace(Path(staging) / name, folder / name)
+    for name in old:
+        (folder / name).unlink()
+
 
 def check(repo: Path, folder: Path) -> str:
     copy = Copy(folder)
     if not copy.recorded:
         raise Failure(f"{folder} has no {PROVENANCE}")
     source = Contract(repo, copy.commit)
-    problems = [f"{name} is not the recorded file" for name in copy.edited()]
-    if copy.hashes != source.hashes() or copy.version != source.version:
-        problems.append(f"{PROVENANCE} does not match commit {copy.commit}")
+    problems = copy.problems(source)
     if read(folder / LICENSE) != source.licence:
         problems.append(f"{LICENSE} is not the one of the source")
     if problems:
@@ -185,7 +223,11 @@ def check(repo: Path, folder: Path) -> str:
 
     latest = Contract(repo, MAIN)
     if latest.hashes() == copy.hashes:
+        if latest.licence != source.licence:
+            return f"version {copy.version} is a clean copy; the source has another {LICENSE}"
         return f"version {copy.version} is current"
+    if latest.version == copy.version:
+        return f"version {copy.version} is a clean copy; the source changed without a new version"
     return f"version {copy.version} is a clean copy; version {latest.version} is available"
 
 
@@ -197,17 +239,23 @@ def sync(repo: Path, folder: Path, ref: str) -> str:
     if copy.recorded:
         if copy.local_changes:
             raise Failure(f"{PROVENANCE} lists local changes; bring them to the source or drop them first")
-        if edited := copy.edited():
-            raise Failure(f"edited or missing in the copy: {', '.join(edited)}; nothing was written")
+        recorded = Contract(repo, copy.commit)
+        if problems := copy.problems(recorded):
+            raise Failure(f"{'; '.join(problems)}; nothing was written")
         if number(source.version) < number(copy.version):
             raise Failure(f"the copy has version {copy.version}, commit {source.commit} has {source.version}")
         if source.version == copy.version and source.hashes() != copy.hashes:
             raise Failure(f"the contract changed but its version is still {source.version}; raise it in {MANIFEST}")
 
-    # A file that nobody recorded belongs to the receiver.
-    foreign = [name for name in source.files if name not in copy.hashes and read(folder / name) is not None]
+    # A file that nobody recorded belongs to the receiver. Without a record, one
+    # with the same bytes is what a first run left that broke off.
+    foreign = [
+        name
+        for name, content in source.files.items()
+        if name not in copy.hashes and read(folder / name) not in (None, content)
+    ]
     if licence is not None and licence != source.licence:
-        if not copy.recorded or licence != Contract(repo, copy.commit).licence:
+        if not copy.recorded or licence != recorded.licence:
             foreign.append(LICENSE)
     if foreign:
         raise Failure(f"already there and not from the source: {', '.join(foreign)}; nothing was written")
@@ -215,13 +263,11 @@ def sync(repo: Path, folder: Path, ref: str) -> str:
     if copy.hashes == source.hashes() and licence == source.licence:
         return f"version {copy.version} is current, nothing to do"
 
-    for name in copy.hashes.keys() - source.files.keys():
-        (folder / name).unlink()
-    for name, content in source.files.items():
-        (folder / name).write_bytes(content)
-    (folder / LICENSE).write_bytes(source.licence)
-    # Last: a run that breaks off leaves files that differ from the old record.
-    (folder / PROVENANCE).write_bytes(source.provenance())
+    write(
+        folder,
+        source.files | {LICENSE: source.licence, PROVENANCE: source.provenance()},
+        copy.hashes.keys() - source.files.keys(),
+    )
     return f"version {copy.version or 'none'} -> {source.version}, commit {source.commit}"
 
 
@@ -238,7 +284,7 @@ def main() -> int:
 
     try:
         done = check(args.repo, args.to) if args.command == "check" else sync(args.repo, args.to, args.ref)
-    except Failure as failure:
+    except (Failure, OSError) as failure:
         print(f"ui-contract: {failure}", file=sys.stderr)
         return 1
     print(f"ui-contract: {done}")

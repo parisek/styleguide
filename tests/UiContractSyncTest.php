@@ -204,14 +204,65 @@ final class UiContractSyncTest extends TestCase
     }
 
     #[Test]
-    public function an_edit_with_a_new_hash_in_the_record_is_found_by_check(): void
+    public function an_edit_with_a_new_hash_in_the_record_stops_both_commands(): void
     {
         $this->contract('0.1.0', ['tokens.css' => 'a']);
         $this->sync();
         file_put_contents($this->copy . '/tokens.css', 'mine');
         $contract = hash('sha256', $this->copied()['contract.json']);
         $this->editProvenance(['sha256' => ['tokens.css' => hash('sha256', 'mine'), 'contract.json' => $contract]]);
+        $this->contract('0.2.0', ['tokens.css' => 'b']);
         $this->assertStops('does not match commit', 'check');
+        $this->assertStops('does not match commit');
+    }
+
+    #[Test]
+    public function a_file_of_the_receiver_in_the_record_is_not_removed(): void
+    {
+        $this->contract('0.1.0', ['tokens.css' => 'a']);
+        $this->sync();
+        file_put_contents($this->copy . '/mine.css', 'mine');
+        $hashes = ['tokens.css' => hash('sha256', 'a'), 'contract.json' => hash('sha256', $this->copied()['contract.json'])];
+        $this->editProvenance(['sha256' => $hashes + ['mine.css' => hash('sha256', 'mine')]]);
+        $this->contract('0.2.0', ['tokens.css' => 'b']);
+        $this->assertStops('does not match commit');
+    }
+
+    #[Test]
+    public function another_name_of_a_replaced_file_keeps_its_content(): void
+    {
+        $this->contract('0.1.0', ['tokens.css' => 'a']);
+        $this->sync();
+        link($this->copy . '/tokens.css', $this->dir . '/other-name');
+        $this->contract('0.2.0', ['tokens.css' => 'b']);
+        $this->sync();
+        self::assertSame('b', $this->copied()['tokens.css']);
+        self::assertSame('a', file_get_contents($this->dir . '/other-name'));
+    }
+
+    #[Test]
+    public function a_folder_and_a_link_in_the_source_are_refused(): void
+    {
+        $folder = $this->repo . '/frontend/ui-contract';
+        mkdir("$folder/sub");
+        file_put_contents("$folder/sub/a", 'a');
+        $this->contract('0.1.0', [], ['sub']);
+        $this->assertStops('sub is not a regular file');
+        symlink('contract.json', "$folder/link.css");
+        $this->contract('0.2.0', [], ['link.css']);
+        $this->assertStops('link.css is not a regular file');
+    }
+
+    #[Test]
+    public function check_says_what_the_source_has_beyond_the_version(): void
+    {
+        $this->contract('0.1.0', ['tokens.css' => 'a']);
+        $this->sync();
+        file_put_contents($this->repo . '/LICENSE', "MIT 2027\n");
+        $this->contract('0.1.0', ['tokens.css' => 'a']);
+        self::assertStringContainsString('another LICENSE', $this->tool('check')[1]);
+        $this->contract('0.1.0', ['tokens.css' => 'b']);
+        self::assertStringContainsString('without a new version', $this->tool('check')[1]);
     }
 
     #[Test]
@@ -232,6 +283,65 @@ final class UiContractSyncTest extends TestCase
         file_put_contents($this->copy . '/LICENSE', 'other');
         $this->assertStops('tokens.css, LICENSE');
         $this->assertStops('no provenance.json', 'check');
+    }
+
+    #[Test]
+    public function a_first_copy_that_broke_off_is_completed_by_the_next_run(): void
+    {
+        $this->contract('0.1.0', ['tokens.css' => 'a', 'z.css' => 'z']);
+        // The disk is full at the last file, which must be the record.
+        $script = realpath(__DIR__ . '/../scripts/ui-contract.py');
+        $run = <<<'PY'
+            import importlib.util, os, sys
+            spec = importlib.util.spec_from_file_location("tool", sys.argv.pop(1))
+            tool = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(tool)
+            real, done = os.replace, []
+            def replace(source, target):
+                if len(done) == 4:
+                    raise OSError("full")
+                done.append(target)
+                real(source, target)
+            os.replace = replace
+            sys.exit(tool.main())
+            PY;
+        [$code, , $stderr] = $this->exec(['python3', '-I', '-B', '-c', $run, (string) $script, '--repo', $this->repo, 'sync', '--to', $this->copy]);
+        self::assertSame([1, "ui-contract: full\n"], [$code, $stderr]);
+        self::assertSame(['LICENSE', 'contract.json', 'tokens.css', 'z.css'], array_keys($this->copied()));
+
+        $this->sync();
+        self::assertSame(0, $this->tool('check')[0]);
+    }
+
+    /** @return iterable<string, array{array<string, mixed>, string}> */
+    public static function badRecords(): iterable
+    {
+        yield 'another source' => [['repository' => 'https://example.com/x'], 'another source'];
+        yield 'a short commit' => [['commit' => 'abc1234'], 'no full commit'];
+        yield 'another version' => [['contractVersion' => '0.0.9'], 'does not match commit'];
+        yield 'the licence among the hashes' => [['sha256' => ['LICENSE' => 'x']], 'no list of hashes'];
+        yield 'itself among the hashes' => [['sha256' => ['provenance.json' => 'x']], 'no list of hashes'];
+    }
+
+    /** @param array<string, mixed> $change */
+    #[Test]
+    #[DataProvider('badRecords')]
+    public function a_wrong_record_stops_both_commands(array $change, string $message): void
+    {
+        $this->contract('0.1.0', ['tokens.css' => 'a']);
+        $this->sync();
+        $this->editProvenance($change);
+        $this->assertStops($message);
+        $this->assertStops($message, 'check');
+    }
+
+    #[Test]
+    public function a_folder_that_is_a_link_is_refused(): void
+    {
+        $this->contract('0.1.0', ['tokens.css' => 'a']);
+        rename($this->copy, $this->dir . '/real');
+        symlink($this->dir . '/real', $this->copy);
+        $this->assertStops('is not a folder');
     }
 
     #[Test]
@@ -277,6 +387,10 @@ final class UiContractSyncTest extends TestCase
         yield 'an absolute path' => [['/tmp/tokens.css']];
         yield 'a sub folder' => [['a/tokens.css']];
         yield 'our record' => [['provenance.json']];
+        yield 'our record on a disk that ignores case' => [['Provenance.json']];
+        yield 'the licence' => [['license']];
+        yield 'the list itself' => [['Contract.json']];
+        yield 'one file twice' => [['tokens.css', 'Tokens.css']];
         yield 'no file' => [[]];
     }
 
