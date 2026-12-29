@@ -37,50 +37,20 @@ jobs:
       - name: Resolve tag and previous tag
         id: meta
         env:
-          INPUT_TAG: ${{ inputs.tag }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          if [ "$EVENT" = "workflow_dispatch" ]; then
-            TAG="$INPUT_TAG"
-            if ! printf '%s' "$TAG" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-              echo "::error::tag must match vX.Y.Z; got: $TAG"
-              exit 1
-            fi
-            if ! git rev-parse "$TAG" >/dev/null 2>&1; then
-              echo "::error::tag $TAG does not exist in this repository"
-              exit 1
-            fi
-          else
-            TAG="${GITHUB_REF#refs/tags/}"
-          fi
-          VERSION="${TAG#v}"
-          PREV=$(git tag --sort=-v:refname | grep -v "^${TAG}$" | head -1 || true)
-          {
-            echo "tag=${TAG}"
-            echo "version=${VERSION}"
-            echo "prev_tag=${PREV}"
-          } >> "$GITHUB_OUTPUT"
+          # The input of a manual run, or the pushed tag.
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: python3 scripts/release-guard.py resolve --tag "$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Build release notes
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           TAG: ${{ steps.meta.outputs.tag }}
-          VERSION: ${{ steps.meta.outputs.version }}
           PREV: ${{ steps.meta.outputs.prev_tag }}
         run: |
-          # Extract the CHANGELOG section for this version (between
-          # "## [VERSION]" and the next "## [" heading). Use the tag's
-          # CHANGELOG, not main's — manual re-runs against an older tag
-          # should pick up that tag's content, not whatever is on main now.
-          CHANGELOG=$(git show "${TAG}:CHANGELOG.md" 2>/dev/null \
-            | awk -v v="$VERSION" '
-              /^## \[/ {
-                if ($0 ~ "^## \\[" v "\\]") { found=1; next }
-                else if (found) { exit }
-              }
-              found { print }
-            ' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
+          # The section of this version from the CHANGELOG of the tag, not of
+          # main: a manual run for an older tag gets the text of that tag.
+          CHANGELOG=$(python3 scripts/release-guard.py notes --tag "$TAG")
 
           # PRs merged between previous tag and this tag — parse `(#N)`
           # suffixes from squash-merge commit subjects.
@@ -95,12 +65,10 @@ jobs:
           fi
 
           {
-            if [ -n "$CHANGELOG" ]; then
-              echo "## What's Changed"
-              echo
-              echo "$CHANGELOG"
-              echo
-            fi
+            echo "## What's Changed"
+            echo
+            echo "$CHANGELOG"
+            echo
             if [ -n "$PR_LIST" ]; then
               echo "## Pull Requests"
               echo
