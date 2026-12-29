@@ -81,13 +81,6 @@ final class MaintenanceRenderer
      */
     public const FINGERPRINT_MARKER = '@screen-fingerprint';
 
-    /**
-     * The fingerprint of the first render, by locale.
-     *
-     * @var array<string, string>
-     */
-    private array $rendered = [];
-
     public function __construct(private Styleguide $styleguide, private string $templatesPath = '') {}
 
     /**
@@ -122,9 +115,10 @@ final class MaintenanceRenderer
     /**
      * Hashes the fingerprint is built from, keyed by a stable label.
      *
-     * Everything is looked up where the render finds it, in the loader and in
-     * the configured catalogue folder: a path built here a second time misses
-     * a redirected namespace, and a changed screen would read as current.
+     * Everything is looked up where the render finds it, in the folders of the
+     * loader and in the configured catalogue folder: a path built here a second
+     * time misses a redirected namespace, and a changed screen would read as
+     * current.
      *
      * Sorted by label, so the order can never depend on the filesystem's.
      *
@@ -135,10 +129,18 @@ final class MaintenanceRenderer
         $root   = rtrim($this->templatesPath, '/');
         $hashes = [];
 
+        // Without a page the render fails, so nothing may stand in for it.
+        $hasPage = null !== $this->styleguide->templateSource(self::PAGE_TEMPLATE);
+
         foreach (['component', 'page'] as $namespace) {
-            $dirs = $this->styleguide->templateDirectories($namespace, 'maintenance/maintenance.twig');
-            // A host loader that reads no folder names none.
-            if ([] === $dirs && '' !== $root) {
+            // A host loader can serve a template without a folder. Its other
+            // files are most likely in the templates folder.
+            $main = $this->styleguide->templateSource('@' . $namespace . '/maintenance/maintenance.twig');
+            if (null !== $main) {
+                $hashes[$namespace . '/maintenance/maintenance.twig'] = hash('sha256', $main);
+            }
+            $dirs = $this->styleguide->templateDirectories($namespace);
+            if ([] === $dirs && $hasPage && '' !== $root) {
                 $dirs = [$root . '/' . $namespace];
             }
             // Strongest folder first, as Twig searches them.
@@ -156,7 +158,8 @@ final class MaintenanceRenderer
             }
         }
 
-        $hashes['shell'] = hash('sha256', (string) $this->styleguide->templateSource($this->template()));
+        $hashes['shell'] = hash('sha256', $this->styleguide->templateSource(self::PROJECT_TEMPLATE)
+            ?? (string) $this->styleguide->templateSource(self::PACKAGE_TEMPLATE));
 
         // Only when there is one, so a screen without it stays current. With a
         // project shell too: that shell may include the packaged one, and a
@@ -206,11 +209,6 @@ final class MaintenanceRenderer
             ));
         }
 
-        // Twig and the catalogue read a file once, so a second render still
-        // shows the files of the first one. It must not carry the fingerprint
-        // of newer files, or an old screen would read as current.
-        $fingerprint = $this->rendered[$locale] ??= $this->fingerprint($locale);
-
         $html = $this->styleguide->renderTemplate($this->template(), [
             'stylesheet' => self::selfContain($css),
             'langcode' => $langcode,
@@ -223,7 +221,7 @@ final class MaintenanceRenderer
         return rtrim($html, "\n") . sprintf(
             "\n<!-- %s %s -->\n",
             self::FINGERPRINT_MARKER,
-            $fingerprint,
+            $this->fingerprint($locale),
         );
     }
 

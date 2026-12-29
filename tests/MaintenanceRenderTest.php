@@ -12,6 +12,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Twig\Environment;
+use Twig\Loader\ArrayLoader;
+use Twig\Loader\ChainLoader;
 use Twig\Loader\FilesystemLoader;
 
 /**
@@ -620,73 +622,91 @@ final class MaintenanceRenderTest extends TestCase
      * Asking for the fingerprint must not change what a later render finds.
      */
     #[Test]
-    public function a_fingerprint_does_not_hide_a_title_that_is_added_before_the_render(): void
+    public function a_fingerprint_does_not_hide_a_file_that_is_added_before_the_render(): void
     {
         $config = $this->tempDir . '/styleguide.yaml';
         $renderer = new MaintenanceRenderer(Styleguide::fromYaml($config));
         $before = $renderer->fingerprint();
         file_put_contents($this->tempDir . '/templates/maintenance-title.twig', 'Back soon');
+        file_put_contents($this->tempDir . '/templates/maintenance-document.twig', "Own shell {% include 'maintenance-document.twig' %}");
 
         self::assertNotSame($before, $renderer->fingerprint());
         $html = $renderer->render('', 'en');
 
+        self::assertStringContainsString('Own shell', $html);
         self::assertStringContainsString('<title>Back soon</title>', $html);
         self::assertSame((new MaintenanceRenderer(Styleguide::fromYaml($config)))->fingerprint(), MaintenanceRenderer::fingerprintOf($html));
     }
 
     /**
-     * A second render of one renderer repeats what the first one read. With the
-     * fingerprint of the newer file it would read as current.
+     * The render fails without the folder, so a copy in the conventional place
+     * must not make the committed screen read as current.
      */
     #[Test]
-    public function a_second_render_of_old_files_is_stale(): void
+    public function a_configured_template_folder_that_is_gone_is_a_change(): void
     {
-        $catalogue = static fn(string $title): array => ['lang/cs_CZ.mo' => self::mo(['' => "Content-Type: text/plain; charset=UTF-8\n", 'The site is briefly unavailable' => $title])];
-        $renderer = $this->rendererWithCatalogues('cs_CZ', $catalogue('Stará'));
-        $renderer->render('', 'cs', 'cs_CZ');
+        $config = $this->tempDir . '/styleguide.yaml';
+        file_put_contents($config, str_replace("bootstrap:\n", "bootstrap:\n  namespaces: { page: pages }\n", (string) file_get_contents($config)));
+        mkdir($this->tempDir . '/pages/maintenance', 0777, true);
+        copy($this->tempDir . '/templates/page/maintenance/maintenance.twig', $this->tempDir . '/pages/maintenance/maintenance.twig');
+        $renderer = fn(): MaintenanceRenderer => new MaintenanceRenderer(Styleguide::fromYaml($config), $this->tempDir . '/templates');
+        $before = $renderer()->fingerprint();
+        rename($this->tempDir . '/pages', $this->tempDir . '/gone');
 
-        $fresh = $this->rendererWithCatalogues('cs_CZ', $catalogue('Nová'));
-        $second = $renderer->render('', 'cs', 'cs_CZ');
-
-        self::assertStringContainsString('<title>Stará</title>', $second);
-        self::assertNotSame($fresh->fingerprint('cs_CZ'), MaintenanceRenderer::fingerprintOf($second));
-        self::assertStringContainsString('<title>Nová</title>', $new = $fresh->render('', 'cs', 'cs_CZ'));
-        self::assertSame($fresh->fingerprint('cs_CZ'), MaintenanceRenderer::fingerprintOf($new));
+        self::assertNotSame($before, $renderer()->fingerprint());
     }
 
     /**
-     * Twig counts these folders from the root of the loader, which it does not
-     * tell, and not from the working directory.
+     * @param array<string, string> $edit
      */
     #[Test]
-    public function a_host_loader_with_its_own_root_is_covered(): void
+    #[TestWith([['@project/maintenance-title.twig' => 'Two']])]
+    #[TestWith([['@page/maintenance/maintenance.twig' => 'Two']])]
+    public function a_host_loader_without_folders_is_covered(array $edit): void
     {
-        $loader = new FilesystemLoader([], $this->tempDir);
-        foreach (['page', 'component'] as $namespace) {
-            mkdir($this->tempDir . "/theme/$namespace/maintenance", 0777, true);
-            file_put_contents($this->tempDir . "/theme/$namespace/maintenance/maintenance.twig", $namespace);
-            $loader->addPath("theme/$namespace", $namespace);
-        }
-        $styleguide = new Styleguide(['twig' => new Environment($loader), 'templates_path' => $this->tempDir . '/templates', 'static_path' => $this->tempDir, 'config_yaml' => $this->tempDir . '/styleguide.yaml']);
-        $renderer = new MaintenanceRenderer($styleguide, $this->tempDir . '/templates');
+        $fingerprint = fn(array $edit): string => (new MaintenanceRenderer(new Styleguide([
+            'twig' => new Environment(new ArrayLoader($edit + ['@project/maintenance-title.twig' => 'One', '@page/maintenance/maintenance.twig' => 'One'])),
+            'templates_path' => $this->tempDir . '/templates',
+            'static_path' => $this->tempDir,
+            'config_yaml' => $this->tempDir . '/styleguide.yaml',
+        ]), $this->tempDir . '/templates'))->fingerprint();
+        $before = $fingerprint([]);
 
-        foreach (['page/maintenance/maintenance.twig', 'component/maintenance/maintenance.yaml'] as $file) {
-            $before = $renderer->fingerprint();
-            file_put_contents($this->tempDir . '/theme/' . $file, 'edited');
-            self::assertNotSame($before, $renderer->fingerprint(), $file);
-        }
+        self::assertNotSame($before, $fingerprint($edit));
+
+        // The files that such a loader most likely reads.
+        file_put_contents($this->tempDir . '/templates/page/maintenance/partial.twig', 'edited');
+        self::assertNotSame($before, $fingerprint([]));
     }
 
+    /**
+     * A chain asks its loaders in order, so its first page wins; the partial
+     * beside the second one counts too.
+     */
     #[Test]
-    public function a_folder_that_is_gone_does_not_stop_the_fingerprint(): void
+    public function a_host_chain_of_loaders_is_covered(): void
     {
-        mkdir($this->tempDir . '/gone');
-        $loader = new FilesystemLoader([$this->tempDir . '/templates', $this->tempDir . '/gone']);
-        $renderer = new MaintenanceRenderer(new Styleguide(['twig' => new Environment($loader), 'templates_path' => $this->tempDir . '/templates', 'static_path' => $this->tempDir, 'config_yaml' => $this->tempDir . '/styleguide.yaml']), $this->tempDir . '/templates');
-        $before = $renderer->fingerprint();
-        rmdir($this->tempDir . '/gone');
+        $fingerprint = function (string $page): string {
+            $folders = new FilesystemLoader();
+            $folders->addPath($this->tempDir . '/theme', 'page');
+            $chain = new ChainLoader([new ArrayLoader(['@page/maintenance/maintenance.twig' => $page]), $folders]);
 
-        self::assertSame($before, $renderer->fingerprint());
+            return (new MaintenanceRenderer(new Styleguide([
+                'twig' => new Environment($chain),
+                'templates_path' => $this->tempDir . '/templates',
+                'static_path' => $this->tempDir,
+                'config_yaml' => $this->tempDir . '/styleguide.yaml',
+            ])))->fingerprint();
+        };
+        mkdir($this->tempDir . '/theme/maintenance', 0777, true);
+        file_put_contents($this->tempDir . '/theme/maintenance/maintenance.twig', 'hidden');
+        $before = $fingerprint('One');
+
+        self::assertNotSame($before, $fingerprint('Two'));
+        file_put_contents($this->tempDir . '/theme/maintenance/maintenance.twig', 'hidden, edited');
+        self::assertSame($before, $fingerprint('One'));
+        file_put_contents($this->tempDir . '/theme/maintenance/partial.twig', 'new');
+        self::assertNotSame($before, $fingerprint('One'));
     }
 
     #[Test]

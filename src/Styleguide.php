@@ -3472,37 +3472,41 @@ final class Styleguide
     }
 
     /**
-     * @internal Read by {@see MaintenanceRenderer}: the source that the loader
-     *           gives for a name, or null when it has none. A copy of the
-     *           loader is asked, because a loader remembers a miss: a question
-     *           here must not hide a file that is added before the render.
+     * @internal Read by {@see MaintenanceRenderer}: the source behind a name,
+     *           or null when there is none. It walks the loaders in the order
+     *           of Twig but reads the folders itself, because a folder loader
+     *           remembers a miss and a later render would not see a new file.
      */
     public function templateSource(string $name): ?string
     {
-        $loader = self::loaderWithoutMemory($this->twig->getLoader());
+        [$namespace, $file] = str_starts_with($name, '@')
+            ? explode('/', substr($name, 1), 2)
+            : [FilesystemLoader::MAIN_NAMESPACE, $name];
 
-        return $loader->exists($name) ? $loader->getSourceContext($name)->getCode() : null;
-    }
+        $read = static function (LoaderInterface $loader) use (&$read, $name, $namespace, $file): ?string {
+            if ($loader instanceof ChainLoader) {
+                foreach ($loader->getLoaders() as $inner) {
+                    if (null !== $source = $read($inner)) {
+                        return $source;
+                    }
+                }
 
-    private static function loaderWithoutMemory(LoaderInterface $loader): LoaderInterface
-    {
-        if ($loader instanceof ChainLoader) {
-            return new ChainLoader(array_map(self::loaderWithoutMemory(...), array_values($loader->getLoaders())));
-        }
-        if (!$loader instanceof FilesystemLoader) {
-            return $loader;
-        }
-        $copy = clone $loader;
-        try {
-            foreach ($copy->getNamespaces() as $namespace) {
-                $copy->setPaths($copy->getPaths($namespace), $namespace);
+                return null;
             }
-        } catch (LoaderError) {
-            // A folder that is gone. Twig skips it in a render, so do we.
-            return $loader;
-        }
+            if ($loader instanceof FilesystemLoader) {
+                foreach ($loader->getPaths($namespace) as $path) {
+                    if (is_file($path . '/' . $file)) {
+                        return (string) file_get_contents($path . '/' . $file);
+                    }
+                }
 
-        return $copy;
+                return null;
+            }
+
+            return $loader->exists($name) ? $loader->getSourceContext($name)->getCode() : null;
+        };
+
+        return $read($this->twig->getLoader());
     }
 
     /**
@@ -3510,13 +3514,9 @@ final class Styleguide
      *           namespace in the order Twig searches them. Empty for a loader
      *           that reads no folders.
      *
-     * @param string $known a template of the namespace. A host loader may count
-     *                      a folder from a root that it does not tell; the
-     *                      place of this template then shows the folder.
-     *
      * @return list<string>
      */
-    public function templateDirectories(string $namespace, string $known): array
+    public function templateDirectories(string $namespace): array
     {
         $collect = static function (LoaderInterface $loader) use (&$collect, $namespace): array {
             return match (true) {
@@ -3526,16 +3526,7 @@ final class Styleguide
             };
         };
 
-        $loader = $this->twig->getLoader();
-        $named = $collect($loader);
-        $found = array_filter($named, is_dir(...));
-        $name = '@' . $namespace . '/' . $known;
-        if (count($found) < count($named) && $loader->exists($name)) {
-            $path = $loader->getSourceContext($name)->getPath();
-            array_unshift($found, substr($path, 0, -strlen('/' . $known)));
-        }
-
-        return array_values($found);
+        return array_values($collect($this->twig->getLoader()));
     }
 
     /**
