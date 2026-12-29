@@ -914,8 +914,8 @@ shows an error banner during the one outage it exists for.
 `MaintenanceRenderer::selfContain()` makes it safe: every `@font-face` rule is
 removed, and every remaining `url()` that is not a `data:` URI becomes `none`.
 Since 1.45.1 an `@import` is removed in every form, an `image-set()` with an
-external address becomes `none` as a whole, an address written with CSS escapes
-counts, and `</style` in the CSS cannot end the element.
+external address becomes `none` as a whole, also with a value that the text
+does not show (`var()`), an address written with CSS escapes counts, and `</style` in the CSS cannot end the element.
 Background images, cursors and vendor spinners reach for the same unreachable
 server a font would. The shipped shell adds no script and no font of its own.
 
@@ -985,7 +985,7 @@ $html = (new MaintenanceRenderer(Styleguide::fromYaml($config)))
 | `template(): string` | Which shell this render uses — the project's, when it has one. |
 | `selfContain(string $css): string` | Static. Both of the below, and escapes `</style`, so the result can go into a `<style>` element. |
 | `stripFontFaces(string $css): string` | Static. Case-insensitive; scans the rule body, so a brace inside a quoted value cannot end it early. |
-| `stripExternalUrls(string $css): string` | Static. Rewrites an external `url()` or `image-set()` to `none` and removes every `@import`. Leaves `data:` URIs alone. |
+| `stripExternalUrls(string $css): string` | Static. Rewrites an external `url()` or `image-set()` to `none` and removes every `@import`. Leaves `data:` URIs alone, except in an `image-set()` that also uses `var()` or a function of the stylesheet. |
 | `PAGE_TEMPLATE`, `PACKAGE_TEMPLATE`, `PROJECT_TEMPLATE` | The three template names above. |
 | `OUTPUT_RELATIVE` | Default output path, relative to `templates_path`. |
 | `fingerprint(string $locale = ''): string` | 32 hex chars over the inputs above. An empty locale means `default_locale`. |

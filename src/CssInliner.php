@@ -222,6 +222,10 @@ final class CssInliner
 
             return ['at', $name, $end];
         }
+        // One token to a browser, which reads what follows as a new one.
+        if (substr($this->css, $i, 4) === '<!--') {
+            return ['text', '', $i + 4];
+        }
         // A number runs into its unit here, so `1url(` is no `url(`, which is
         // how a browser reads it as well.
         if ($this->isIdentAt($i)) {
