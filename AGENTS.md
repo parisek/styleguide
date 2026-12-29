@@ -252,7 +252,7 @@ up via webhook.
 **Don't hand-stamp a heading or tag by hand.** That path still works, and this
 section documented it until 2026-07 — from before `release-stamp.yml` existed —
 but it skips the workflow's guards (version format, non-empty `[Unreleased]`,
-test + PHPStan before the tag).
+a green `Tests` run of the exact commit before the tag).
 
 `composer.json` carries no `version` field; Packagist derives versions from git
 tags exclusively (see CHANGELOG `[0.1.2]`). Don't reintroduce it.
