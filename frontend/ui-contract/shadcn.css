@@ -1,7 +1,7 @@
 /* The theme of shadcn-vue, style new-york-v4 with zinc colors, under its own names. A receiver that uses stock
    components imports this file after Tailwind and tokens.css. The styleguide does not import it yet. The values are the
-   stock values. One differs: --ring. A stock control draws its focus ring at half opacity, and the stock value then has
-   less than 3:1 on its background. */
+   stock values. One differs: --ring, and --sidebar-ring follows it. A stock control draws its focus ring at half
+   opacity, and the stock value then has less than 3:1 on its background. */
 :root {
     --background: oklch(1 0 0);
     --foreground: oklch(0.141 0.005 285.823);

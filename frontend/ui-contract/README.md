@@ -1,6 +1,7 @@
 # Tools UI contract 0.2.0
 
-The contract names existing styleguide chrome values. It does not restyle project
+`tokens.css` names existing styleguide chrome values. `shadcn.css` holds the theme
+of stock shadcn-vue components (see below). The contract does not restyle project
 components inside preview iframes. The receiving tool uses Tailwind 4 and imports
 `tokens.css` after Tailwind. Its source scan includes its own Vue and JS files.
 
@@ -29,12 +30,17 @@ for a receiver that uses stock components of shadcn-vue. The receiver imports it
 after `tokens.css`. The `--ui-*` names keep their values, and both sets can stay
 side by side while a tool moves from one to the other.
 
-Import it only when the tool uses stock components. The file sets the radius
-scale, so every radius utility of Tailwind changes in the whole tool. The
-styleguide does not import it yet.
+Import it only when the tool uses stock components. The file sets the steps `sm`
+to `4xl` of the radius scale, so they change in the whole tool. The styleguide
+does not import it yet.
 
-The values are the stock values. One differs: `--ring`. A stock control draws its
-focus ring at half opacity, and WCAG 2.1 (1.4.11) asks for 3:1.
+The file holds no base layer. The receiver adds the one of shadcn-vue: the color
+of a line and of an outline on each element, and the background and the text
+color of the page. Without it a line of a stock component takes the text color.
+
+The values are the stock values. One differs: `--ring`. `--sidebar-ring` follows
+it. A stock control draws its focus ring at half opacity, and WCAG 2.1 (1.4.11)
+asks for 3:1.
 
 | Theme | Stock value | Contrast | Value here | Contrast |
 | --- | --- | --- | --- | --- |
