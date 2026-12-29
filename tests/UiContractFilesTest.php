@@ -44,6 +44,9 @@ final class UiContractFilesTest extends TestCase
         foreach ($names as $name) {
             self::assertSame("var({$name})", $theme['--color-' . substr($name, 2)] ?? null);
         }
+        $radius = array_map(static fn(string $step): string => "--radius-{$step}", ['sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl']);
+        $colors = array_map(static fn(string $name): string => '--color-' . substr($name, 2), $names);
+        self::assertEqualsCanonicalizing([...$colors, ...$radius], array_keys($theme));
         // Each name of the theme reads a name that the file defines.
         foreach ($theme as $name => $value) {
             self::assertMatchesRegularExpression('/var\((--[a-z0-9-]+)\)/', $value, $name);
