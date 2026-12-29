@@ -8,6 +8,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+## [1.45.0] - 2026-12-29
+
 ### Added
 
 - **A project can supply the tab title of the outage screen** (#310). The optional template `maintenance-title.twig` in the templates folder holds it, so the project's own string tools see the text. Before, the title was a string that only the package contained: an extractor that removes unused entries dropped its translation, and the next `maintenance:render` gave a translated page with an English title. Without the file the title is the same as before; a file with that name in the templates folder is now the title. **The packaged shell changed, so `maintenance:render --check` reports a committed screen as stale once: render it again.** A project with its own `maintenance-document.twig` and no title file sees no change from this.
@@ -2147,7 +2149,8 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 - **DOKUMENTACE sidebar group** — collapsible sidebar section grouping Foundations, Overview, and doc entries. Controlled by a new `nav.docs` i18n key (cs: `Dokumentace`, en: `Documentation`). The group is always present in the sidebar; doc entries appear below foundations + overview when `templates/doc/` is populated.
 - **General `responsive` front-comment flag** — new optional boolean YAML metadata key applicable to component, page, and doc templates (default `true`). When set to `false`, the SPA hides the responsive-width toolbar for that entry, useful for docs or fixed-layout demos where viewport resizing has no meaning.
 
-[Unreleased]: https://github.com/parisek/styleguide/compare/v1.44.2...HEAD
+[Unreleased]: https://github.com/parisek/styleguide/compare/v1.45.0...HEAD
+[1.45.0]: https://github.com/parisek/styleguide/compare/v1.44.2...v1.45.0
 [1.44.2]: https://github.com/parisek/styleguide/compare/v1.44.1...v1.44.2
 [1.44.1]: https://github.com/parisek/styleguide/compare/v1.44.0...v1.44.1
 [1.44.0]: https://github.com/parisek/styleguide/compare/v1.43.0...v1.44.0
