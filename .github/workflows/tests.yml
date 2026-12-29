@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Stamp Release wants a run for the newest commit of main. A push that a
+  # workflow made with its own token starts none, so a person starts it.
+  workflow_dispatch:
 
 # A new push to the same branch / PR cancels the previous run.
 # `github.workflow` and `github.ref` are sanitised by GitHub.

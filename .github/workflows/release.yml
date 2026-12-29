@@ -4,9 +4,9 @@ name: Release
 #  1. `push` of a `vX.Y.Z` tag (manual `git push origin vX.Y.Z` from a maintainer's
 #     terminal) — runs end-to-end automatically.
 #  2. `workflow_dispatch` (Run workflow button in Actions UI) with a `tag` input —
-#     re-generates the GitHub Release for any existing tag. Useful when an earlier
-#     run failed, when release notes need refreshing, or when manually back-filling
-#     an older tag.
+#     re-generates the GitHub Release for a tag that is on main and has notes in its
+#     CHANGELOG. Useful when an earlier run failed, when release notes need
+#     refreshing, or when manually back-filling an older tag.
 #  3. Cross-workflow dispatch from `release-stamp.yml` (which can't rely on its own
 #     tag push to fire this workflow — pushes made by the default GITHUB_TOKEN
 #     don't trigger downstream workflows by design). The stamp workflow calls

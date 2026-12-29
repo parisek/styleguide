@@ -6,8 +6,8 @@ name: Stamp Release
 # from CHANGELOG.
 #
 # The job can write to main, so it installs nothing: code of a dependency could
-# read the token. The tests are those of `tests.yml`. It ran for the same commit
-# when that came to main, and the job wants that run green.
+# read the token. The tests are those of `tests.yml`; the job wants a green run
+# of them on main for the same commit.
 
 on:
   workflow_dispatch:
@@ -47,7 +47,7 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           RUNS="$RUNNER_TEMP/runs.json"
-          gh api "repos/${REPO}/actions/workflows/tests.yml/runs?head_sha=${SHA}&event=push&branch=main&per_page=100" > "$RUNS"
+          gh api "repos/${REPO}/actions/workflows/tests.yml/runs?head_sha=${SHA}&branch=main&per_page=100" > "$RUNS"
           python3 scripts/release-guard.py stamp --version "$VERSION" --ref "$REF" --sha "$SHA" --runs "$RUNS"
 
       - name: Stamp CHANGELOG
@@ -94,8 +94,10 @@ jobs:
           git commit -m "Release ${VERSION}"
           git tag "v${VERSION}"
           python3 scripts/release-guard.py race --version "$VERSION" --sha "$SHA"
-          # Atomic: main never carries a stamped CHANGELOG without its tag.
-          git push --atomic origin HEAD:main "v${VERSION}" || {
+          # Atomic: main never carries a stamped CHANGELOG without its tag. The
+          # lease refuses the push when main is not at SHA any more, also when it
+          # went back, so a withdrawn commit does not return.
+          git push --atomic --force-with-lease="refs/heads/main:${SHA}" origin HEAD:refs/heads/main "refs/tags/v${VERSION}" || {
             echo "::error::the push was refused, so main and the tags are as before. If main moved, stamp again."
             exit 1
           }
