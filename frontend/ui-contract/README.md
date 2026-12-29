@@ -38,6 +38,14 @@ The file holds no base layer. The receiver adds the one of shadcn-vue: the color
 of a line and of an outline on each element, and the background and the text
 color of the page. Without it a line of a stock component takes the text color.
 
+Stock components use the `dark:` variant, which follows the system by default.
+A receiver with its own theme switch sets it to the class of the contract, after
+the import of Tailwind. Else these utilities and the colors can disagree.
+
+```css
+@custom-variant dark (&:where(.dark, .dark *));
+```
+
 The values are the stock values. One differs: `--ring`. `--sidebar-ring` follows
 it. A stock control draws its focus ring at half opacity, and WCAG 2.1 (1.4.11)
 asks for 3:1.
