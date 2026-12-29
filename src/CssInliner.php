@@ -48,7 +48,8 @@ final class CssInliner
      */
     public static function strip(string $css, array $atRules, bool $addresses): string
     {
-        return (new self($css))->run($atRules, $addresses);
+        // CSS does the same with a NUL before it reads anything.
+        return (new self(str_replace("\0", "\u{FFFD}", $css)))->run($atRules, $addresses);
     }
 
     /**
@@ -102,11 +103,15 @@ final class CssInliner
      */
     private function wouldJoin(string $before, int $after): bool
     {
-        $last = substr($before, -1);
         $next = $this->css[$after] ?? '';
+        if (str_ends_with($before, '/')) {
+            return $next === '*';
+        }
 
-        return $last === '/' && $next === '*'
-            || preg_match('/[\w@#\\\\\x80-\xff-]/', $last) === 1 && ($next === '(' || $this->isIdentAt($after));
+        // An escape in hex digits takes one whitespace character with it, which
+        // may stand before the rule or after it.
+        return $next !== '' && ($this->isIdentAt($after) || strpbrk($next, '(' . self::WHITESPACE) !== false)
+            && preg_match('/([\w@#\x80-\xff-]|\\\\[0-9a-f]{1,6}(\r\n|[ \t\n\r\f]))$/iD', substr($before, -10)) === 1;
     }
 
     /**
@@ -121,7 +126,7 @@ final class CssInliner
                 // `type("image/avif")` names a format.
                 $end = $this->endOfBlock($end - 1);
             } elseif ($type === 'function' && $i >= $gradientEnd) {
-                if (str_ends_with($value, '-gradient')) {
+                if (preg_match('/^(-(webkit|moz|o)-)?(repeating-)?(linear|radial|conic)-gradient$/', $value) === 1) {
                     // Holds colours and lengths, so a variable is one of them.
                     $gradientEnd = $this->endOfBlock($end - 1);
                 } elseif (!in_array($value, self::KNOWN_FUNCTIONS, true)) {
@@ -138,7 +143,6 @@ final class CssInliner
 
     private static function isData(string $address): bool
     {
-        // Not a NUL: CSS reads it as U+FFFD, and the address is a relative one.
         return strncasecmp(ltrim($address, "\x01..\x20"), 'data:', 5) === 0;
     }
 
