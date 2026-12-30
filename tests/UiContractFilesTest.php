@@ -49,7 +49,7 @@ final class UiContractFilesTest extends TestCase
         self::assertEqualsCanonicalizing([...$colors, ...$radius], array_keys($theme));
         // A radius step reads only --radius. The loop above holds the colors.
         foreach ($radius as $name) {
-            self::assertMatchesRegularExpression('/^(var\(--radius\)|calc\(var\(--radius\) [*+-] [\d.]+(px)?\))$/', $theme[$name], $name);
+            self::assertMatchesRegularExpression('/^(var\(--radius\)|calc\(var\(--radius\) (\* \d+(\.\d+)?|[+-] \d+(\.\d+)?(px|rem))\))$/', $theme[$name], $name);
         }
     }
 
@@ -95,7 +95,7 @@ final class UiContractFilesTest extends TestCase
         self::assertSame(3, substr_count($css, '{'));
         foreach ([':root', '.dark'] as $selector) {
             foreach (self::block($selector) as $name => $value) {
-                $pattern = $name === '--radius' ? '/^[\d.]+rem$/' : '/^(oklch\([\d.]+ [\d.]+ [\d.]+( \/ \d+%)?\)|var\(--color-zinc-(50|[1-9]00|950)\)|var\(--ring\))$/';
+                $pattern = $name === '--radius' ? '/^\d+(\.\d+)?rem$/' : '/^(oklch\(\d(\.\d+)? \d(\.\d+)? \d{1,3}(\.\d+)?( \/ \d{1,2}%)?\)|var\(--color-zinc-(50|[1-9]00|950)\)|var\(--ring\))$/';
                 self::assertMatchesRegularExpression($pattern, $value, "{$selector}: {$name}");
             }
         }
