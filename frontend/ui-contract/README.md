@@ -1,6 +1,7 @@
-# Tools UI contract 0.1.0
+# Tools UI contract 0.2.0
 
-The contract names existing styleguide chrome values. It does not restyle project
+`tokens.css` names existing styleguide chrome values. `shadcn.css` holds the theme
+of stock shadcn-vue components (see below). The contract does not restyle project
 components inside preview iframes. The receiving tool uses Tailwind 4 and imports
 `tokens.css` after Tailwind. Its source scan includes its own Vue and JS files.
 
@@ -21,9 +22,54 @@ dark, and system preference, storage fallback, focus behavior, and semantics.
 Text labels remain visible. A receiving tool defines its own diagnostic meanings.
 A report class must not depend on a color token.
 
+## The shadcn-vue theme
+
+`shadcn.css` holds the theme of shadcn-vue under its own names (`--background`,
+`--primary`, `--ring`, `--radius`), style `new-york-v4` with zinc colors. It is
+for a receiver that uses stock components of shadcn-vue. The receiver imports it
+after `tokens.css`. The `--ui-*` names keep their values, and both sets can stay
+side by side while a tool moves from one to the other.
+
+Import it only when the tool uses stock components. The file sets the steps `sm`
+to `4xl` of the radius scale, so they change in the whole tool. The styleguide
+does not import it yet.
+
+The file holds no base layer. The receiver adds the one of shadcn-vue: the color
+of a line and of an outline on each element, and the background and the text
+color of the page. Without it a line of a stock component takes the text color.
+
+Stock components use the `dark:` variant, which follows the system by default.
+A receiver with its own theme switch sets it to the class of the contract, after
+the import of Tailwind. Else these utilities and the colors can disagree.
+
+```css
+@custom-variant dark (&:where(.dark, .dark *));
+```
+
+The values are the stock values. Two differ: `--ring`, which `--sidebar-ring`
+follows, and the light `--muted-foreground`. A stock control draws its focus ring
+at half opacity, and WCAG 2.1 (1.4.11) asks for 3:1.
+
+| Theme | Stock value | Contrast | Value here | Contrast |
+| --- | --- | --- | --- | --- |
+| Light, on white | zinc-400 | 1.55:1 | zinc-900 | 3.38:1 |
+| Dark, on zinc-950 | zinc-500 | 1.84:1 | zinc-300 | 3.94:1 |
+
+The stock `destructive` button and an invalid field draw their own ring from
+`--destructive` and not from `--ring`. This table does not cover them.
+
+Normal text needs 4.5:1 (WCAG 2.1, 1.4.3). The stock light `--muted-foreground`,
+`oklch(0.552 0.016 285.938)`, has 4.39:1 on `--muted`, `--secondary` and
+`--accent`, which share one value. The value here, with the lightness 0.54, has
+4.61:1 on them and 5.08:1 on white. The dark value is the stock value, with
+5.66:1.
+
+The focused destructive item of a stock menu is not covered. It draws
+`--destructive` on a 10% tint of the same color, with 3.99:1 in the light theme.
+
 ## Synchronization
 
-Copy only `tokens.css` and `contract.json` from one reviewed source commit.
+Copy only `tokens.css`, `shadcn.css` and `contract.json` from one reviewed source commit.
 Record the source repository, full commit, contract version, file hashes, and MIT
 licence in receiver metadata. Include the licence in the receiving repository.
 Do not copy catalog stores, routing, preview relays, or application state.

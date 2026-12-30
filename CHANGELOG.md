@@ -8,6 +8,10 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 ## [Unreleased]
 
+### Added
+
+- **The tools UI contract 0.2.0 holds the shadcn-vue theme** (#361). The new file `frontend/ui-contract/shadcn.css` is for a tool that uses stock shadcn-vue components, test-kit first. The chrome of the styleguide does not import it, so nothing changes in the catalogue.
+
 ## [1.45.1] - 2026-12-29
 
 ### Fixed

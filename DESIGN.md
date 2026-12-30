@@ -8,7 +8,7 @@ The chrome is a quiet frame around the project's own components. It must never c
 
 ## Tokens
 
-The tokens are the tools UI contract in `frontend/ui-contract/` (ADR-0010). `tokens.css` is the source of truth; test-kit vendors it.
+The tokens are the tools UI contract in `frontend/ui-contract/` (ADR-0010). `tokens.css` is the source of truth; test-kit vendors it. `shadcn.css` in the same folder holds the shadcn-vue theme for a tool that uses stock components. This chrome does not import it.
 
 | Role | Light | Dark | Utility |
 | --- | --- | --- | --- |
