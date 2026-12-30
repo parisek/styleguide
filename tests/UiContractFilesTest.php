@@ -47,11 +47,9 @@ final class UiContractFilesTest extends TestCase
         $radius = array_map(static fn(string $step): string => "--radius-{$step}", ['sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl']);
         $colors = array_map(static fn(string $name): string => '--color-' . substr($name, 2), $names);
         self::assertEqualsCanonicalizing([...$colors, ...$radius], array_keys($theme));
-        // Each name of the theme reads a name that the file defines.
-        foreach ($theme as $name => $value) {
-            self::assertMatchesRegularExpression('/var\((--[a-z0-9-]+)\)/', $value, $name);
-            preg_match('/var\((--[a-z0-9-]+)\)/', $value, $found);
-            self::assertArrayHasKey($found[1], $light, $name);
+        // A radius step reads only --radius. The loop above holds the colors.
+        foreach ($radius as $name) {
+            self::assertMatchesRegularExpression('/^(var\(--radius\)|calc\(var\(--radius\) [*+-] [\d.]+(px)?\))$/', $theme[$name], $name);
         }
     }
 
@@ -97,7 +95,7 @@ final class UiContractFilesTest extends TestCase
         self::assertSame(3, substr_count($css, '{'));
         foreach ([':root', '.dark'] as $selector) {
             foreach (self::block($selector) as $name => $value) {
-                $pattern = $name === '--radius' ? '/^[\d.]+rem$/' : '/^(oklch\([\d.]+ [\d.]+ [\d.]+( \/ \d+%)?\)|var\(--color-zinc-\d+\)|var\(--ring\))$/';
+                $pattern = $name === '--radius' ? '/^[\d.]+rem$/' : '/^(oklch\([\d.]+ [\d.]+ [\d.]+( \/ \d+%)?\)|var\(--color-zinc-(50|[1-9]00|950)\)|var\(--ring\))$/';
                 self::assertMatchesRegularExpression($pattern, $value, "{$selector}: {$name}");
             }
         }
