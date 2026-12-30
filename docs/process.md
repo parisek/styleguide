@@ -95,7 +95,7 @@ A record counts as an approval only with verdict `fits`, a reviewer other than `
 
 The validator also reads the older markers `<!-- test-kit-review -->` and `<!-- styleguide-review -->`, so records posted before the standard still count.
 
-Codex runs on the owner's machine with the owner's own Codex account, never in a cloud session. Where the gate script exists, it also sets the commit status `review/codex` on the reviewed SHA.
+Codex runs with the owner's own Codex account, on the owner's machine or in a cloud session where the owner signed it in with a one-time device code. The sign-in stays in that session: no session copies it, stores it or asks for it in a chat. Where the gate script exists, it also sets the commit status `review/codex` on the reviewed SHA.
 
 ## 6. Issues, decisions and milestones
 
