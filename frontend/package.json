@@ -28,13 +28,5 @@
     },
     "engines": {
         "node": ">=22.18.0"
-    },
-    "overrides": {
-        "js-beautify": {
-            "glob": "^14.0.7"
-        },
-        "editorconfig": {
-            "minimatch": "^11.0.10"
-        }
     }
 }
