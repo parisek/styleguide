@@ -6,7 +6,7 @@ import FoundationsView from './FoundationsView.vue';
 import { useI18nStore } from '../stores/i18n.js';
 import { useUiStore } from '../stores/ui.js';
 
-function mountView(type = 'foundations') {
+function mountView(type = 'foundations', options = {}) {
     setActivePinia(createPinia());
     useI18nStore().strings = { nav: { foundations: 'Foundations', icons: 'Icons' } };
     const Host = defineComponent({
@@ -15,7 +15,7 @@ function mountView(type = 'foundations') {
             return () => h(FoundationsView);
         },
     });
-    return mount(Host);
+    return mount(Host, options);
 }
 
 describe('FoundationsView', () => {
@@ -30,12 +30,16 @@ describe('FoundationsView', () => {
     });
 
     it('shows the loading overlay while ui.isPreviewLoading is true, hides it on iframe load', async () => {
-        const wrapper = mountView();
+        // Styles compute only in an attached document, and without them
+        // isVisible() is always true.
+        const wrapper = mountView('foundations', { attachTo: document.body });
         const ui = useUiStore();
         ui.isPreviewLoading = true;
         await wrapper.vm.$nextTick();
         expect(wrapper.find('[data-testid="foundations-loading"]').isVisible()).toBe(true);
         await wrapper.find('iframe').trigger('load');
         expect(ui.isPreviewLoading).toBe(false);
+        expect(wrapper.find('[data-testid="foundations-loading"]').isVisible()).toBe(false);
+        wrapper.unmount();
     });
 });

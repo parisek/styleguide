@@ -93,7 +93,7 @@ describe('ViewportToolbar — width checklist', () => {
     });
 
     it('a tick adds a width, keeps the menu open, and the trigger names the set', async () => {
-        const wrapper = mountWithViewport();
+        const wrapper = mountWithViewport('component', 'hero', { attach: true });
         const menu = await openMenu(wrapper);
         await row(wrapper, 'viewport-preset-tablet').trigger('click');
         await wrapper.get('[data-testid="viewport-trigger"]').trigger('click');
@@ -103,6 +103,7 @@ describe('ViewportToolbar — width checklist', () => {
         expect(boxOf(wrapper, 'viewport-preset-mobile-s').attributes('aria-checked')).toBe('true');
         expect(wrapper.get('[data-testid="viewport-trigger-word"]').text()).toBe('2 widths');
         expect(wrapper.get('[data-testid="viewport-trigger-dims"]').text()).toBe('320 · 768');
+        wrapper.unmount();
     });
 
     it('Shift+click on a row adds, as its box does', async () => {
