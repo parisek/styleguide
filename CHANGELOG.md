@@ -12,6 +12,10 @@ Releases before [0.4.0] have moved to [`CHANGELOG-archive.md`](CHANGELOG-archive
 
 - **The tools UI contract 0.2.0 holds the shadcn-vue theme** (#361). The new file `frontend/ui-contract/shadcn.css` is for a tool that uses stock shadcn-vue components, test-kit first. The chrome of the styleguide does not import it, so nothing changes in the catalogue.
 
+### Fixed
+
+- **A fragment link inside a web component stays in the preview in Chromium 161.** With `iframe.base_href` set, a click on `<a href="#x">` in an open shadow root opened the base URL instead of scrolling. Chromium 161 names the shadow host, not the link, as the source of the navigation, and the render relay did not know it.
+
 ## [1.45.1] - 2026-12-29
 
 ### Fixed
