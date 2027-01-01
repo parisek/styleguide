@@ -98,7 +98,7 @@ describe('GridView', () => {
 
     it('lays the tiles out in as many equal columns as fit', async () => {
         const { wrapper } = await mountGrid();
-        expect(wrapper.find('[data-testid="grid-tiles"]').attributes('style')).toContain('repeat(4, minmax(0, 1fr))');
+        expect(wrapper.find('[data-testid="grid-tiles"]').attributes('style')).toMatch(/repeat\(4, minmax\(0(px)?, 1fr\)\)/);
     });
 
     it('offers the phone, tablet and desktop widths, the widest pressed at first', async () => {

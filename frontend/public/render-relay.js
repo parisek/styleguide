@@ -47,6 +47,20 @@
         return null;
     }
 
+    // What `NavigateEvent.sourceElement` can be for a navigation of this link:
+    // the link, or a shadow host around it. Chromium 161 reports the host in
+    // place of an element inside a shadow root; Chromium 159 reports the link.
+    function sourcesOf(link) {
+        var sources = [link];
+        var root = link.getRootNode();
+        // Not `root.host`: on a document, `<form name="host">` is that property.
+        while (root instanceof ShadowRoot) {
+            sources.push(root.host);
+            root = root.host.getRootNode();
+        }
+        return sources;
+    }
+
     // For a fragment-only link that the `<base>` sends to another document:
     // where the browser would go (`from`) and where it should go (`to`).
     function fragmentOf(e, link) {
@@ -91,13 +105,14 @@
             var link = anchorOf(click);
             var noted = link ? fragmentOf(click, link) : null;
             if (!noted) return;
+            var sources = sourcesOf(link);
             // Only the link's own navigation counts. A project handler may move
             // the URL itself in the same click (`history.pushState()` or
             // `replaceState()`, with or without preventing the default): that
             // navigation passes, and the listener waits for the link's one.
             function isTheLink(e) {
                 if (e.destination.url !== noted.from) return false;
-                if ('sourceElement' in e) return e.sourceElement === link;
+                if ('sourceElement' in e) return sources.indexOf(e.sourceElement) !== -1;
                 return e.userInitiated !== false;
             }
             var timer;

@@ -42,7 +42,7 @@ function mountWithViewport(type = 'component', slug = 'hero', { items, variant, 
             return () => h(ViewportToolbar);
         },
     });
-    // Focus moves only in an attached document.
+    // Focus moves and styles compute only in an attached document.
     return mount(Host, attach ? { attachTo: document.body } : {});
 }
 
@@ -83,16 +83,17 @@ describe('ViewportToolbar — width checklist', () => {
     });
 
     it('a click on the row shows that width alone and closes the menu', async () => {
-        const wrapper = mountWithViewport();
+        const wrapper = mountWithViewport('component', 'hero', { attach: true });
         const menu = await openMenu(wrapper);
         await row(wrapper, 'viewport-preset-tablet').trigger('click');
         expect(useUiStore().previewWidth).toBe('768px');
         expect(boxOf(wrapper, 'viewport-preset-tablet').attributes('aria-checked')).toBe('true');
         expect(menu.isVisible()).toBe(false);
+        wrapper.unmount();
     });
 
     it('a tick adds a width, keeps the menu open, and the trigger names the set', async () => {
-        const wrapper = mountWithViewport();
+        const wrapper = mountWithViewport('component', 'hero', { attach: true });
         const menu = await openMenu(wrapper);
         await row(wrapper, 'viewport-preset-tablet').trigger('click');
         await wrapper.get('[data-testid="viewport-trigger"]').trigger('click');
@@ -102,6 +103,7 @@ describe('ViewportToolbar — width checklist', () => {
         expect(boxOf(wrapper, 'viewport-preset-mobile-s').attributes('aria-checked')).toBe('true');
         expect(wrapper.get('[data-testid="viewport-trigger-word"]').text()).toBe('2 widths');
         expect(wrapper.get('[data-testid="viewport-trigger-dims"]').text()).toBe('320 · 768');
+        wrapper.unmount();
     });
 
     it('Shift+click on a row adds, as its box does', async () => {
@@ -190,11 +192,12 @@ describe('ViewportToolbar — width checklist', () => {
     });
 
     it('closes when the focus leaves the popover', async () => {
-        const wrapper = mountWithViewport();
+        const wrapper = mountWithViewport('component', 'hero', { attach: true });
         const menu = await openMenu(wrapper);
         const outside = document.createElement('button');
         await wrapper.get('[data-testid="custom-width-input"]').trigger('focusout', { relatedTarget: outside });
         expect(menu.isVisible()).toBe(false);
+        wrapper.unmount();
     });
 
     it('hides "Compare all" when the project has one width', async () => {
