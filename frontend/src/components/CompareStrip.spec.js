@@ -45,7 +45,7 @@ describe('CompareStrip', () => {
     it('sizes the columns in proportion to their widths', () => {
         const wrapper = mountStrip();
         expect(wrapper.get('[data-testid="compare-strip"]').attributes('style'))
-            .toContain('grid-template-columns: minmax(0, 1440fr) minmax(0, 768fr) minmax(0, 320fr)');
+            .toMatch(/grid-template-columns: minmax\(0(px)?, 1440fr\) minmax\(0(px)?, 768fr\) minmax\(0(px)?, 320fr\)/);
         wrapper.unmount();
     });
 

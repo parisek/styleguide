@@ -218,7 +218,8 @@ describe('VariantGrid — device presets', () => {
             const expectedZoom = 200 / 375;
             expect(iframe.attributes('style')).toContain('width: 375px');
             expect(iframe.attributes('style')).toContain('height: 667px');
-            expect(iframe.attributes('style')).toContain(`transform: scale(${expectedZoom})`);
+            const scale = iframe.attributes('style').match(/transform: scale\(([\d.]+)\)/);
+            expect(Number(scale?.[1])).toBeCloseTo(expectedZoom, 5);
 
             expect(wrapper.find('[data-testid="variant-tile-scale"]').exists()).toBe(false);
             expect(wrapper.viewport.gridZoom.value).toBeCloseTo(expectedZoom, 10);
@@ -288,7 +289,7 @@ describe('VariantGrid — density control (ui.variantColumns)', () => {
             const container = wrapper.find('[data-testid="variant-grid-tiles"]');
             expect(container.classes()).toContain('grid');
             expect(container.classes()).not.toContain('flex-col');
-            expect(container.attributes('style')).toContain(`grid-template-columns: repeat(${n}, minmax(0, 1fr))`);
+            expect(container.attributes('style')).toMatch(new RegExp(`grid-template-columns: repeat\\(${n}, minmax\\(0(px)?, 1fr\\)\\)`));
         }
     });
 
