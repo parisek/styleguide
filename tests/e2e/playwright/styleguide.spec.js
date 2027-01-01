@@ -470,6 +470,17 @@ test.describe('Styleguide SPA', () => {
             });
             return '#sg-case >> text=In shadow';
         },
+        'a link in nested open shadow roots': async (page) => {
+            await page.evaluate(() => {
+                const host = document.createElement('div');
+                host.id = 'sg-case';
+                const inner = document.createElement('div');
+                host.attachShadow({ mode: 'open' }).append(inner);
+                inner.attachShadow({ mode: 'open' }).innerHTML = '<a href="#sg-fragment-target">In nested shadow</a>';
+                document.body.prepend(host);
+            });
+            return '#sg-case >> text=In nested shadow';
+        },
         'an SVG link with only xlink:href': async (page) => {
             await page.evaluate(() => {
                 const ns = 'http://www.w3.org/2000/svg';
