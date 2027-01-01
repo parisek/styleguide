@@ -481,6 +481,15 @@ test.describe('Styleguide SPA', () => {
             });
             return '#sg-case >> text=In nested shadow';
         },
+        'a link in a render with a form named host': async (page) => {
+            // `document.host` is then the form, not undefined.
+            await page.evaluate(() => {
+                const form = document.createElement('form');
+                form.name = 'host';
+                document.body.prepend(form);
+            });
+            return '#sg-fragment-link';
+        },
         'an SVG link with only xlink:href': async (page) => {
             await page.evaluate(() => {
                 const ns = 'http://www.w3.org/2000/svg';

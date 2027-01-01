@@ -53,7 +53,8 @@
     function sourcesOf(link) {
         var sources = [link];
         var root = link.getRootNode();
-        while (root.host) {
+        // Not `root.host`: on a document, `<form name="host">` is that property.
+        while (root instanceof ShadowRoot) {
             sources.push(root.host);
             root = root.host.getRootNode();
         }
